@@ -8,6 +8,7 @@ import { INDEXAR, WEB_DIR, sitioDe } from "./config.ts";
 import * as datos from "./db.ts";
 import { FOTOS_DIR } from "./db.ts";
 import { comprimir, enviar } from "./http.ts";
+import { paginaListaTexto } from "./listaTexto.ts";
 
 const TIPOS_MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -77,13 +78,14 @@ export function servirSitio(req: IncomingMessage, res: ServerResponse, url: URL)
   }
   if (ruta === "/sitemap.xml" && INDEXAR) {
     res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" });
-    res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${sitioDe(req)}/</loc><changefreq>daily</changefreq></url></urlset>\n`);
+    res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${sitioDe(req)}/</loc><changefreq>daily</changefreq></url><url><loc>${sitioDe(req)}/avisos</loc><changefreq>daily</changefreq></url></urlset>\n`);
     return;
   }
   // Safari, WhatsApp y muchos navegadores piden estos íconos en la raíz aunque la página diga dónde están:
   // se sirven los que ya tenemos (antes daban 404 en cada visita).
   const icono = ruta === "/favicon.ico" ? "/assets/img/favicon-32.png" : /^\/apple-touch-icon(-precomposed)?(-\d+x\d+)?\.png$/.test(ruta) ? "/assets/img/apple-touch-icon.png" : "";
   if (icono && servirArchivo(res, WEB_DIR, icono, "public, max-age=86400")) return;
+  if (ruta === "/avisos" || ruta === "/avisos/") return paginaListaTexto(req, res);
   const compartir = /^\/a\/(\d{1,9})\/?$/.exec(ruta);
   if (compartir) return paginaCompartir(req, res, Number(compartir[1]), url.searchParams.get("de") ?? "");
   if (ruta.startsWith("/fotos/") && servirArchivo(res, FOTOS_DIR, ruta.slice("/fotos".length), "public, max-age=31536000, immutable")) return;
