@@ -12,7 +12,7 @@ import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
 
 const VACIOS: Filtros = { rubro: "", pueblo: "", q: "", tipo: "", op: "", max: "", moneda: "USD", permuta: false, financia: false, orden: "" };
-const PESTANAS = [["buscar", "Todo"], ["inmuebles", "Inmuebles"], ["vehiculos", "Vehículos"]] as const;
+const PESTANAS = [["buscar", "Todo"], ["inmuebles", "Inmuebles"], ["vehiculos", "Vehículos"], ["vacaciones", "Vacaciones"], ["agro", "Maquinaria"]] as const;
 
 /** El pueblo elegido se mantiene al pasar de un rubro a otro (Inmuebles → Vehículos) mientras la página esté abierta. */
 let puebloRecordado = "";
@@ -51,7 +51,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
   const conMapa = MAPA_ACTIVO && (rubro === "" || rubro === "inmuebles");
   const [enMapa, setEnMapa] = useState(() => conMapa && vistaRecordada === "mapa");
   const verEnMapa = (si: boolean) => { vistaRecordada = si ? "mapa" : "lista"; setEnMapa(si); };
-  const [masAbierto, setMasAbierto] = useState(() => window.matchMedia?.("(min-width: 900px)").matches ?? false);
+  const hoja = useRef<HTMLDialogElement>(null);
 
   // Si cambia la ruta (otro rubro u otro atajo), se reinician los filtros.
   const primera = useRef(true);
@@ -100,25 +100,39 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
     prepararBusqueda({ rubro: opcion ?? "", que, presupuesto: f.max ? `hasta ${f.moneda === "ARS" ? "$" : "USD"} ${fmtNum(Number(f.max))}` : "" });
   }, [rubro, f, etiquetaAtajo]);
   const limpiar = () => { puebloRecordado = ""; setF({ ...VACIOS, rubro }); setQEscrito(""); setLimite(POR_PAGINA); };
+  // Lo que está filtrando ahora, a la vista y con × para sacarlo (los atajos ya se ven marcados en su fila).
+  const delAtajo = atajoActivo === "venta" || atajoActivo === "alquiler" ? "op" : atajoActivo ? "tipo" : "";
+  const activos: [string, () => void][] = [
+    ...(f.pueblo ? [[`📍 ${f.pueblo === OTRO_PUEBLO ? "Otros pueblos" : f.pueblo}`, () => cambiar("pueblo", "")] as [string, () => void]] : []),
+    ...(f.tipo && delAtajo !== "tipo" ? [[f.tipo, () => cambiar("tipo", "")] as [string, () => void]] : []),
+    ...(f.op && delAtajo !== "op" ? [[f.op === "venta" ? "En venta" : "En alquiler", () => cambiar("op", "")] as [string, () => void]] : []),
+    ...(f.max ? [[`Hasta ${f.moneda === "ARS" ? "$" : "USD"} ${fmtNum(Number(f.max))}`, () => cambiar("max", "")] as [string, () => void]] : []),
+    ...(f.permuta ? [["Acepta permuta", () => cambiar("permuta", false)] as [string, () => void]] : []),
+    ...(f.financia ? [["Financia", () => cambiar("financia", false)] as [string, () => void]] : []),
+    ...(f.orden ? [[f.orden === "barato" ? "Más baratos primero" : "Más caros primero", () => cambiar("orden", "")] as [string, () => void]] : []),
+    ...(f.q ? [[`“${f.q}”`, () => { setQEscrito(""); cambiar("q", ""); }] as [string, () => void]] : []),
+  ];
 
   return (
     <div className="wrap">
-      <nav className="crumbs" aria-label="Estás en"><a href={ir("inicio")}>Inicio</a> › <span>{R ? R.nombre : "Todos los avisos"}</span></nav>
-      <div className="page-h">
+      <div className="page-h compacto">
         <h1>{titulo}</h1>
-        <p>{R ? R.descripcion : "Casas, autos y más de Chabás y la zona. Filtrá y hablá directo con el dueño."}{" "}
-          <a className="pub-link" href={ir("publicar", rubro)}>¿Tenés algo para vender? Publicalo gratis</a></p>
       </div>
-      <div className="pueblo-filtro" role="group" aria-label="Filtrar por pueblo">
-        <span className="pf-l">Pueblo:</span>
-        {OPCIONES_PUEBLO.map(([v, t]) => (
-          <button key={t} type="button" className="chip" aria-pressed={f.pueblo === v} onClick={() => cambiar("pueblo", v)}>{t}</button>
-        ))}
-      </div>
-      <nav className="subnav tabs" aria-label="Rubros">
-        {PESTANAS.map(([k, t]) => <a key={k} href={ir(k)} aria-current={(rubro || "buscar") === k ? "page" : undefined}>{t}</a>)}
-      </nav>
-      <div className="atajos" role="group" aria-label="Atajos">
+
+      {/* Arriba, solo lo esencial: buscar, un botón de filtros y una fila de atajos. Lo demás va en la hoja de filtros. */}
+      <form className="busca-fila" role="search" aria-label="Buscar en estos avisos" onSubmit={(e) => e.preventDefault()}>
+        <label className="busca-caja">
+          <span className="sr">Buscar por palabra</span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.6-4.6" /></svg>
+          <input type="search" id="q" maxLength={60} placeholder="Buscar: patio, 4x4, pala…" autoComplete="off" value={qEscrito} onChange={(e) => setQEscrito(e.target.value)} />
+        </label>
+        <button type="button" className="btn-filtros" aria-haspopup="dialog" onClick={() => hoja.current?.showModal()}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+          Filtros{activos.length > 0 && <span className="btn-filtros-n">{activos.length}</span>}
+        </button>
+      </form>
+
+      <div className="atajos fila" role="group" aria-label="Atajos">
         {atajos.map(([k, t]) => (
           <button key={k} type="button" className="atajo" aria-pressed={atajoActivo === k}
             onClick={() => { setLimite(POR_PAGINA); setF((x) => ({ ...(atajoActivo === k ? { ...VACIOS, rubro } : aplicarAtajo(rubro, k)), pueblo: x.pueblo })); setQEscrito(""); }}>
@@ -126,60 +140,87 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
           </button>
         ))}
       </div>
-      <div className="filtros-layout">
-        <form className="filtros" role="search" aria-label="Filtrar avisos" onSubmit={(e) => e.preventDefault()}>
-          <div>
-            <label className="lbl" htmlFor="q">Buscar por palabra</label>
-            <input type="search" id="q" maxLength={60} placeholder="Ej: patio, 4x4, pala" autoComplete="off" value={qEscrito} onChange={(e) => setQEscrito(e.target.value)} />
+
+      {activos.length > 0 && (
+        <div className="activos" role="group" aria-label="Filtros aplicados">
+          {activos.map(([t, quitar]) => (
+            <button key={t} type="button" className="activo" onClick={quitar} aria-label={`Quitar filtro: ${t}`}>{t}<span aria-hidden="true">×</span></button>
+          ))}
+          {activos.length > 1 && <button type="button" className="linkbtn" onClick={limpiar}>Borrar todo</button>}
+        </div>
+      )}
+
+      <dialog ref={hoja} className="hoja-filtros" aria-labelledby="hf-t" onClick={(e) => { if (e.target === hoja.current) hoja.current?.close(); }}>
+        <div className="hf-in" tabIndex={-1} autoFocus>
+          <div className="hf-cab">
+            <h2 id="hf-t">Filtros</h2>
+            <button type="button" className="menu-x" aria-label="Cerrar los filtros" onClick={() => hoja.current?.close()}>×</button>
           </div>
-          <details className="mas-filtros" open={masAbierto} onToggle={(e) => setMasAbierto(e.currentTarget.open)}>
-            <summary>Más filtros: tipo, precio, permuta</summary>
-            <div className="mf-in">
-              <div>
-                <label className="lbl" htmlFor="tipo">Tipo</label>
-                <select id="tipo" value={f.tipo} onChange={(e) => cambiar("tipo", e.target.value)}>
-                  <option value="">Todos los tipos</option>
-                  {tipos.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
-              {(rubro === "" || rubro === "inmuebles") && (
-                <fieldset>
-                  <legend className="lbl">Venta o alquiler</legend>
-                  <div className="seg">
-                    {([["", "Todo"], ["venta", "Venta"], ["alquiler", "Alquiler"]] as const).map(([v, t]) => (
-                      <label key={v}><input type="radio" name="op" value={v} checked={f.op === v} onChange={() => cambiar("op", v)} /><span>{t}</span></label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <div className="precio-row">
-                <div>
-                  <label className="lbl" htmlFor="max">Precio hasta</label>
-                  <input type="text" id="max" inputMode="numeric" maxLength={12} placeholder="Ej: 20000" value={f.max}
-                    onChange={(e) => cambiar("max", e.target.value.replace(/\D+/g, ""))} />
-                </div>
-                <div>
-                  <label className="lbl" htmlFor="moneda">En</label>
-                  <select id="moneda" value={f.moneda} onChange={(e) => cambiar("moneda", e.target.value === "ARS" ? "ARS" : "USD")}>
-                    <option value="USD">Dólares</option><option value="ARS">Pesos</option>
-                  </select>
-                </div>
-              </div>
-              <label className="check"><input type="checkbox" checked={f.permuta} onChange={(e) => cambiar("permuta", e.target.checked)} /> Acepta permuta</label>
-              <label className="check"><input type="checkbox" checked={f.financia} onChange={(e) => cambiar("financia", e.target.checked)} /> Financia</label>
-              <div>
-                <label className="lbl" htmlFor="orden">Ordenar</label>
-                <select id="orden" value={f.orden} onChange={(e) => cambiar("orden", e.target.value === "barato" || e.target.value === "caro" ? e.target.value : "")}>
-                  <option value="">Más nuevos primero</option>
-                  <option value="barato">Precio: de menor a mayor</option>
-                  <option value="caro">Precio: de mayor a menor</option>
-                </select>
-              </div>
-              {d && (f.orden || f.max) && <p className="small">Para comparar precios en dólares y en pesos tomamos el dólar a ${fmtNum(d.dolar)}.</p>}
+          <fieldset>
+            <legend className="lbl">Pueblo</legend>
+            <div className="hf-chips">
+              {OPCIONES_PUEBLO.map(([v, t]) => (
+                <button key={t} type="button" className="chip" aria-pressed={f.pueblo === v} onClick={() => cambiar("pueblo", v)}>{t}</button>
+              ))}
             </div>
-          </details>
-          {hayFiltros && <button type="button" className="linkbtn" onClick={limpiar}>Borrar filtros</button>}
-        </form>
+          </fieldset>
+          <fieldset>
+            <legend className="lbl">Qué</legend>
+            <div className="hf-chips">
+              {PESTANAS.map(([k, t]) => <a key={k} className="chip" href={ir(k)} aria-current={(rubro || "buscar") === k ? "page" : undefined}>{t}</a>)}
+            </div>
+          </fieldset>
+          <div>
+            <label className="lbl" htmlFor="tipo">Tipo</label>
+            <select id="tipo" value={f.tipo} onChange={(e) => cambiar("tipo", e.target.value)}>
+              <option value="">Todos los tipos</option>
+              {tipos.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          {(rubro === "" || rubro === "inmuebles") && (
+            <fieldset>
+              <legend className="lbl">Venta o alquiler</legend>
+              <div className="seg">
+                {([["", "Todo"], ["venta", "Venta"], ["alquiler", "Alquiler"]] as const).map(([v, t]) => (
+                  <label key={v}><input type="radio" name="op" value={v} checked={f.op === v} onChange={() => cambiar("op", v)} /><span>{t}</span></label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <div className="precio-row">
+            <div>
+              <label className="lbl" htmlFor="max">Precio hasta</label>
+              <input type="text" id="max" inputMode="numeric" maxLength={12} placeholder="Ej: 20000" value={f.max}
+                onChange={(e) => cambiar("max", e.target.value.replace(/\D+/g, ""))} />
+            </div>
+            <div>
+              <label className="lbl" htmlFor="moneda">En</label>
+              <select id="moneda" value={f.moneda} onChange={(e) => cambiar("moneda", e.target.value === "ARS" ? "ARS" : "USD")}>
+                <option value="USD">Dólares</option><option value="ARS">Pesos</option>
+              </select>
+            </div>
+          </div>
+          {rubro !== "vacaciones" && <>
+            <label className="check"><input type="checkbox" checked={f.permuta} onChange={(e) => cambiar("permuta", e.target.checked)} /> Acepta permuta</label>
+            <label className="check"><input type="checkbox" checked={f.financia} onChange={(e) => cambiar("financia", e.target.checked)} /> Financia</label>
+          </>}
+          <div>
+            <label className="lbl" htmlFor="orden">Ordenar</label>
+            <select id="orden" value={f.orden} onChange={(e) => cambiar("orden", e.target.value === "barato" || e.target.value === "caro" ? e.target.value : "")}>
+              <option value="">Más nuevos primero</option>
+              <option value="barato">Precio: de menor a mayor</option>
+              <option value="caro">Precio: de mayor a menor</option>
+            </select>
+          </div>
+          {d && (f.orden || f.max) && <p className="small">Para comparar precios en dólares y en pesos tomamos el dólar a ${fmtNum(d.dolar)}.</p>}
+          <div className="hf-pie">
+            <button type="button" className="btn btn-line" onClick={limpiar}>Borrar</button>
+            <button type="button" className="btn btn-main" onClick={() => hoja.current?.close()}>{d ? `Ver ${plural(d.total, "aviso", "avisos")}` : "Ver avisos"}</button>
+          </div>
+        </div>
+      </dialog>
+
+      <div className="resultados">
         <div>
           {d && d.soloEjemplos && d.total > 0 && (
             <p className="banda-ej"><span className="badge">Ejemplos</span> Todavía no hay avisos reales: estos son de muestra. <a href={ir("publicar")}>Publicá el primero, es gratis</a></p>
@@ -211,6 +252,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
                 {d.total > d.avisos.length && (
                   <div className="ver-mas"><button type="button" className="btn btn-line" onClick={() => setLimite((l) => l + POR_PAGINA)}>Ver más avisos</button></div>
                 )}
+                <p className="pub-pie">¿Tenés algo para vender o alquilar? <a href={ir("publicar", rubro)}>Publicalo gratis</a></p>
               </>
             )
           )}

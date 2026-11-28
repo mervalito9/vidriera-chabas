@@ -1,13 +1,18 @@
 import { useEffect, useRef } from "react";
 import { WA_NUMERO } from "../../../shared/config.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
-import { SE_BUSCAN_ACTIVO } from "../seBuscan.ts";
 import { ir } from "../router.ts";
+import type { RubroId } from "../../../shared/tipos.ts";
+import { IconoRubro } from "./Iconos.tsx";
 
-const SECCIONES: [string, [string, string][]][] = [
-  ["Buscar", [["inmuebles--alquiler", "Alquileres"], ["inmuebles--venta", "Casas y terrenos en venta"], ["vehiculos", "Autos, camionetas y motos"], ["vacaciones", "Alquileres para vacaciones"], ["buscar", "Todos los avisos"]]],
-  ["Se busca", [...(SE_BUSCAN_ACTIVO ? [["se-buscan", "Lo que busca la gente"] as [string, string]] : []), ["busco", "Dejar mi pedido"]]],
-  ["Vidriera", [["como-funciona", "Cómo funciona"], ["preguntas", "Preguntas frecuentes"]]],
+/** Accesos con ícono: lo que más se busca, a un toque. */
+const ACCESOS: [string, string, RubroId | "todo"][] = [
+  ["inmuebles--alquiler", "Alquileres", "inmuebles"],
+  ["inmuebles--venta", "Casas y terrenos", "inmuebles"],
+  ["vehiculos", "Vehículos", "vehiculos"],
+  ["vacaciones", "Vacaciones", "vacaciones"],
+  ["agro", "Maquinaria agro", "agro"],
+  ["buscar", "Ver todo", "todo"],
 ];
 
 /** Botón ☰ y menú lateral con todas las secciones (el clásico de cualquier sitio en el celular). */
@@ -30,20 +35,29 @@ export function Menu({ ruta }: { ruta: string }) {
       </button>
       {/* Tocar afuera del panel (el fondo oscuro) también cierra */}
       <dialog ref={dialogo} className="menu" aria-label="Menú" onClick={(e) => { if (e.target === dialogo.current) cerrar(); }}>
-        <div className="menu-in">
+        <div className="menu-in" tabIndex={-1} autoFocus>
           <div className="menu-cab">
-            <a href={ir("inicio")} className="menu-inicio" aria-current={actual("inicio")}>Inicio</a>
+            <a href={ir("inicio")} className="menu-inicio" aria-current={actual("inicio")}><img src="assets/img/icono-app.svg" alt="" width="28" height="28" />Inicio</a>
             <button type="button" className="menu-x" aria-label="Cerrar el menú" onClick={cerrar}>×</button>
           </div>
           <a className="btn btn-main menu-publicar" href={ir("publicar")}>Publicar gratis</a>
-          {SECCIONES.map(([titulo, links]) => (
-            <nav key={titulo} aria-label={titulo}>
-              <p className="menu-t">{titulo}</p>
-              {links.map(([k, t]) => <a key={k} href={`#${k}`} aria-current={actual(k)}>{t}</a>)}
-            </nav>
-          ))}
+          <nav aria-label="Buscar avisos">
+            <p className="menu-t2">¿Qué buscás?</p>
+            <div className="menu-tiles">
+              {ACCESOS.map(([k, t, ico]) => (
+                <a key={k} href={`#${k}`} aria-current={actual(k)}>
+                  <span className="menu-ico" aria-hidden="true">{ico === "todo" ? <span className="menu-todo">⋯</span> : <IconoRubro rubro={ico} color="#17150F" />}</span>
+                  {t}
+                </a>
+              ))}
+            </div>
+          </nav>
+          <nav aria-label="Se busca" className="menu-sb">
+            <a href={ir("se-buscan")} aria-current={actual("se-buscan")}><b>Se busca</b><span>Lo que anda buscando la gente</span></a>
+            <a href={ir("busco")} aria-current={actual("busco")}><b>Dejar mi pedido</b><span>Te aviso cuando aparezca</span></a>
+          </nav>
           <a className="btn btn-wa menu-wa" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, "Hola Felipe! Te escribo por Vidriera Chabás.")}>Escribinos por WhatsApp</a>
-          <p className="menu-pie"><a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
+          <p className="menu-pie"><a href={ir("como-funciona")}>Cómo funciona</a> · <a href={ir("preguntas")}>Preguntas</a> · <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
         </div>
       </dialog>
     </>
