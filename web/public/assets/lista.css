@@ -1,0 +1,14 @@
+@font-face{font-family:Inter;src:url(/assets/fonts/inter-regular.woff) format("woff");font-weight:400}
+@font-face{font-family:Inter;src:url(/assets/fonts/inter-semibold.woff) format("woff");font-weight:600}
+@font-face{font-family:Inter;src:url(/assets/fonts/inter-extrabold.woff) format("woff");font-weight:800}
+*{box-sizing:border-box}body{margin:0;background:#F2ECDF;color:#17150F;font:400 16px/1.5 Inter,system-ui,sans-serif}
+a{color:#A9461F}main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid rgba(23,21,15,.12)}
+.cab img{height:34px;width:auto}.btn{display:inline-block;padding:10px 16px;border-radius:999px;background:#C4572F;color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+h1{font-weight:800;font-size:1.7rem;line-height:1.15;margin:22px 0 8px}h2{font-weight:800;font-size:1.3rem;margin:30px 0 4px}
+.chico{color:#5E584B;font-size:.92rem;margin:4px 0}
+article{display:grid;grid-template-columns:96px 1fr;gap:12px;background:#FBF8F1;border-radius:16px;padding:12px;margin:12px 0}
+article .foto{width:96px;height:96px;border-radius:12px;object-fit:cover;background:#E6DDCB}
+h3{font-size:1rem;font-weight:800;margin:0 0 2px;line-height:1.25}h3 a{color:#17150F;text-decoration:none}
+article p{margin:3px 0;font-size:.93rem}.precio{font-weight:800;color:#A9461F}
+.fotos a{margin-right:6px}ul{padding-left:18px}li{margin:6px 0}
