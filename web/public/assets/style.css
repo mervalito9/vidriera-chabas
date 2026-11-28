@@ -1173,3 +1173,46 @@ button.cal-dia { cursor: pointer; }
 .resultados .res-bar a { padding: 6px 0; font-size: .92rem; color: var(--tinta-2); }
 .resultados .banda-ej { margin: 6px 0; }
 .menu .menu-tiles a { flex-direction: row; align-items: center; min-height: 64px; gap: 10px; font-size: .98rem; line-height: 1.2; }
+
+/* ---------- Barra fija abajo (celular) ---------- */
+.barra-abajo { display: none; }
+@media (max-width: 899px) {
+  .barra-abajo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 44; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: rgba(251,248,241,.96); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid rgba(23,21,15,.1); box-shadow: 0 -6px 20px rgba(23,21,15,.06); }
+  .barra-abajo a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; justify-content: center; color: #6B6455; text-decoration: none; font: 600 .72rem/1.1 var(--sans); border-radius: 12px; }
+  .barra-abajo a[aria-current=page] { color: var(--terra-txt); }
+  .barra-abajo a[aria-current=page] .ba-ico { background: var(--terra-claro); }
+  .ba-ico { display: grid; place-items: center; width: 48px; height: 30px; border-radius: 999px; transition: background .2s ease; }
+  .barra-abajo .ba-publicar .ba-ico { width: 52px; height: 52px; margin-top: -22px; border-radius: 50%; background: var(--terra); color: #fff; box-shadow: 0 8px 18px rgba(196,87,47,.4), 0 0 0 4px rgba(251,248,241,.96); }
+  .barra-abajo .ba-publicar { color: var(--terra-txt); }
+  .barra-abajo .ba-publicar[aria-current=page] .ba-ico { background: var(--terra); }
+  .barra-abajo a:active .ba-ico { transform: scale(.92); }
+  /* Con la barra, la fila de accesos de arriba sobra; la pastilla y la tarjeta suben para no taparla */
+  .con-barra .subnav:not(.tabs) { display: none; }
+  .con-barra .burbuja { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .con-barra .tarjeta-nov { bottom: calc(156px + env(safe-area-inset-bottom)); }
+  .con-barra footer { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+/* Botón Menú con etiqueta */
+.menu-btn { width: auto; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; }
+.menu-rayas { display: grid; gap: 4px; }
+.menu-rayas span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--tinta); }
+.menu-etq { font: 700 .92rem var(--sans); color: var(--tinta); }
+.atajo-pueblo { font-weight: 700; }
+.atajo-pueblo[aria-pressed=true] { background: var(--tinta); color: var(--crema); border-color: var(--tinta); }
+.fin-lista { margin: 22px 0 6px; padding: 18px; border-radius: 20px; background: var(--papel); text-align: center; display: grid; gap: 10px; justify-items: center; }
+.fin-lista p { margin: 0; color: var(--tinta-2); }
+.fin-lista p b { color: var(--tinta); }
+.fin-lista .pub-pie { margin: 4px 0 0; font-size: .92rem; }
+.menu-btn .menu-rayas, .menu-btn .menu-etq { width: auto; height: auto; background: none; border-radius: 0; }
+.menu-btn .menu-rayas span { width: 18px; height: 2px; border-radius: 2px; background: var(--tinta); }
+.menu-btn .menu-rayas { display: grid; gap: 4px; }
+@media (max-width: 899px) {
+  /* Con la barra fija, la pastilla queda como círculo con número: los mensajes los trae la tarjeta que sube sola */
+  .con-barra .burbuja.abierta .burbuja-pill { width: 62px; padding-right: 9px; animation: none; }
+  .con-barra .burbuja .burbuja-msj { display: none; }
+}
+@media (max-width: 899px) {
+  /* En los listados el "atrás" del celular alcanza: el Volver solo ocupa lugar */
+  .con-barra .volver-row { display: none; }
+}
+@media (max-width: 899px) { .con-barra .listado-cab { padding-top: 14px; } }

@@ -103,7 +103,6 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
   // Lo que está filtrando ahora, a la vista y con × para sacarlo (los atajos ya se ven marcados en su fila).
   const delAtajo = atajoActivo === "venta" || atajoActivo === "alquiler" ? "op" : atajoActivo ? "tipo" : "";
   const activos: [string, () => void][] = [
-    ...(f.pueblo ? [[`📍 ${f.pueblo === OTRO_PUEBLO ? "Otros pueblos" : f.pueblo}`, () => cambiar("pueblo", "")] as [string, () => void]] : []),
     ...(f.tipo && delAtajo !== "tipo" ? [[f.tipo, () => cambiar("tipo", "")] as [string, () => void]] : []),
     ...(f.op && delAtajo !== "op" ? [[f.op === "venta" ? "En venta" : "En alquiler", () => cambiar("op", "")] as [string, () => void]] : []),
     ...(f.max ? [[`Hasta ${f.moneda === "ARS" ? "$" : "USD"} ${fmtNum(Number(f.max))}`, () => cambiar("max", "")] as [string, () => void]] : []),
@@ -128,11 +127,14 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
         </label>
         <button type="button" className="btn-filtros" aria-haspopup="dialog" onClick={() => hoja.current?.showModal()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-          Filtros{activos.length > 0 && <span className="btn-filtros-n">{activos.length}</span>}
+          Filtros{activos.length + (f.pueblo ? 1 : 0) > 0 && <span className="btn-filtros-n">{activos.length + (f.pueblo ? 1 : 0)}</span>}
         </button>
       </form>
 
       <div className="atajos fila" role="group" aria-label="Atajos">
+        <button type="button" className="atajo atajo-pueblo" aria-pressed={!!f.pueblo} aria-haspopup="dialog" onClick={() => hoja.current?.showModal()}>
+          📍 {f.pueblo ? (f.pueblo === OTRO_PUEBLO ? "Otros pueblos" : f.pueblo) : "Todos los pueblos"} <span aria-hidden="true">▾</span>
+        </button>
         {atajos.map(([k, t]) => (
           <button key={k} type="button" className="atajo" aria-pressed={atajoActivo === k}
             onClick={() => { setLimite(POR_PAGINA); setF((x) => ({ ...(atajoActivo === k ? { ...VACIOS, rubro } : aplicarAtajo(rubro, k)), pueblo: x.pueblo })); setQEscrito(""); }}>
@@ -243,7 +245,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
             d.total === 0 && !enMapa ? (
               <Vacio buscando
                 texto={f.pueblo && !(f.q || f.max || f.permuta || f.financia) ? `Todavía no hay ${etiquetaAtajo?.toLowerCase() ?? "avisos de esto"} en ${lugar}.` : hayFiltros ? "No hay avisos con esos filtros." : "Todavía no hay avisos de esto."}
-                extra={f.pueblo ? <button type="button" className="btn btn-line" onClick={() => cambiar("pueblo", "")}>Ver en todos los pueblos</button> : undefined} />
+                extra={f.pueblo ? <button type="button" className="btn btn-line" onClick={() => cambiar("pueblo", "")}>Ver en todos los pueblos</button> : hayFiltros ? <button type="button" className="btn btn-line" onClick={limpiar}>Sacar los filtros</button> : undefined} />
             ) : enMapa ? (
               <MapaListado avisos={d.avisos} pueblo={f.pueblo} texto={f.q} />
             ) : (
@@ -252,7 +254,11 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
                 {d.total > d.avisos.length && (
                   <div className="ver-mas"><button type="button" className="btn btn-line" onClick={() => setLimite((l) => l + POR_PAGINA)}>Ver más avisos</button></div>
                 )}
-                <p className="pub-pie">¿Tenés algo para vender o alquilar? <a href={ir("publicar", rubro)}>Publicalo gratis</a></p>
+                <div className="fin-lista">
+                  <p><b>¿No encontraste lo que buscás?</b> Dejá tu pedido y te aviso por WhatsApp cuando aparezca.</p>
+                  <a className="btn btn-line" href={ir("busco")}>Dejar mi pedido</a>
+                  <p className="pub-pie">¿Tenés algo para vender o alquilar? <a href={ir("publicar", rubro)}>Publicalo gratis</a></p>
+                </div>
               </>
             )
           )}

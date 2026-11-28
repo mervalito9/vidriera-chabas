@@ -31,7 +31,8 @@ export function Menu({ ruta }: { ruta: string }) {
   return (
     <>
       <button type="button" className="menu-btn" aria-label="Abrir el menú" aria-haspopup="dialog" onClick={abrir}>
-        <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+        <span className="menu-rayas" aria-hidden="true"><span /><span /><span /></span>
+        <span className="menu-etq">Menú</span>
       </button>
       {/* Tocar afuera del panel (el fondo oscuro) también cierra */}
       <dialog ref={dialogo} className="menu" aria-label="Menú" onClick={(e) => { if (e.target === dialogo.current) cerrar(); }}>

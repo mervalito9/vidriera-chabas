@@ -1,4 +1,5 @@
 import { enTemporada } from "../../../shared/vacaciones.ts";
+import { BarraAbajo, conBarraAbajo } from "./BarraAbajo.tsx";
 import { useRef, type ReactNode } from "react";
 import { ir, navegar, salirDePantalla } from "../router.ts";
 import { Menu } from "./Menu.tsx";
@@ -25,7 +26,7 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
   if (ruta === "admin") return <main ref={main} id="contenido" tabIndex={-1} className="pn-main">{children}</main>;
 
   return (
-    <>
+    <div className={conBarraAbajo(ruta) ? "con-barra" : undefined}>
       <button type="button" className="skip" onClick={() => main.current?.focus()}>Saltar al contenido</button>
       <header className="top">
         <div className="wrap">
@@ -80,6 +81,7 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
           {soloEjemplos && <p className="legal">Sitio recién lanzado: los avisos marcados "Ejemplo" son de muestra.</p>}
         </div>
       </footer>
-    </>
+      <BarraAbajo ruta={ruta} />
+    </div>
   );
 }
