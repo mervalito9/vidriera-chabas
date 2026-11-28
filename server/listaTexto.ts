@@ -35,8 +35,16 @@ ${a.fotos.length ? `<p class="chico fotos">Fotos (${a.fotos.length}): ${a.fotos.
 </div></article>`;
 }
 
+// Se arma como mucho una vez por minuto (por si alguien la pide en cantidad, el servidor no recalcula cada vez).
+let guardada: { sitio: string; hecha: number; html: Buffer } | null = null;
+
 export function paginaListaTexto(req: IncomingMessage, res: ServerResponse): void {
   const sitio = sitioDe(req);
+  if (!guardada || guardada.sitio !== sitio || Date.now() - guardada.hecha > 60_000) guardada = { sitio, hecha: Date.now(), html: armar(sitio) };
+  enviar(res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" }, guardada.html);
+}
+
+function armar(sitio: string): Buffer {
   const lista = datos.listarPublicos({ ...SIN_FILTROS }, 1000, 0);
   const reales = lista.soloEjemplos ? [] : lista.avisos;
   const seBuscan = datos.listarSeBuscan();
@@ -61,5 +69,5 @@ export function paginaListaTexto(req: IncomingMessage, res: ServerResponse): voi
 ${reales.length ? bloques : "<p>Todavía no hay avisos publicados.</p>"}
 ${busquedas}
 </main></body></html>`;
-  enviar(res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" }, Buffer.from(html));
+  return Buffer.from(html);
 }
