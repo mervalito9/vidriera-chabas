@@ -17,7 +17,7 @@ export function Publicar({ rubro }: { rubro: string }) {
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<ErrorCampo[]>([]);
   const [error, setError] = useState("");
-  const [resultado, setResultado] = useState<{ tipo: "ok"; id: number } | { tipo: "whatsapp" } | null>(null);
+  const [resultado, setResultado] = useState<{ tipo: "ok"; id: number; confirmarWA?: boolean } | { tipo: "whatsapp" } | null>(null);
   const linkMensaje = linkWA(WA_NUMERO, mensajeWhatsApp(v));
 
   const enviar = async (a: NuevoAviso) => {
@@ -29,8 +29,8 @@ export function Publicar({ rubro }: { rubro: string }) {
     setError("");
     setErrores([]);
     try {
-      const r = await publicar(a);
-      setResultado({ tipo: "ok", id: r.id });
+      const r = await publicar(a, true);
+      setResultado({ tipo: "ok", id: r.id, confirmarWA: r.confirmarWA });
       window.scrollTo(0, 0);
     } catch (e) {
       if (e instanceof SinServidor) setResultado({ tipo: "whatsapp" });
@@ -48,8 +48,8 @@ export function Publicar({ rubro }: { rubro: string }) {
       <div className="wrap prose listo">
         <img src="assets/img/isotipo-claro.svg" alt="" width={80} height={91} />
         <h1>¡Listo! Recibimos <em>tu aviso.</em></h1>
-        <p>Lo revisamos y, cuando esté publicado, te avisamos por WhatsApp.</p>
-        {numeroWA(WA_NUMERO) && (
+        <p>{resultado.confirmarWA ? "Recibimos tu aviso. Revisá tu WhatsApp para responder la confirmación. La publicación queda pendiente de revisión." : "Lo revisamos y, cuando esté publicado, te avisamos por WhatsApp."}</p>
+        {!resultado.confirmarWA && numeroWA(WA_NUMERO) && (
           <p><a className="btn btn-wa" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola! Acabo de mandar mi aviso (n.º ${resultado.id}) en Vidriera Chabás.`)}>Avisarle a Vidriera por WhatsApp</a></p>
         )}
         <p><a className="btn btn-line" href={ir("inicio")}>Volver al inicio</a></p>
@@ -97,7 +97,7 @@ export function Publicar({ rubro }: { rubro: string }) {
               {hayServidor && numeroWA(WA_NUMERO) && (
                 <p className="ayuda">¿Te cuesta cargarlo? <a href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandanos los datos por WhatsApp</a> y lo armamos nosotros.</p>
               )}
-              <p className="small">Tu aviso dura 90 días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
+              <p className="small">Al enviar autorizás a Vidriera Chabás a escribirte por WhatsApp para confirmar este aviso. Tu aviso dura 90 días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
             </>
           }
         />

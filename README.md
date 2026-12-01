@@ -102,3 +102,10 @@ Otros comandos: `npm test` (pruebas del backend; la de las imágenes para redes 
 `npm run build -- --vista-previa` arma `web/dist-vista-previa`: la misma web con los avisos de ejemplo, y publicar por WhatsApp. Es la que se ve en el link de Claude.
 
 > Términos y Privacidad son borradores: que los revise un abogado antes de lanzar.
+
+### Confirmación automática de avisos por WhatsApp
+
+En Meta, registrar el número emisor en WhatsApp Business Platform y aprobar una plantilla con un parámetro en el cuerpo (título del aviso) y dos respuestas rápidas en este orden:
+«Vidriera Chabás recibió el aviso “{{1}}” con este número de contacto. ¿Lo enviaste vos?» — «Sí, es mío» / «No fui yo».
+Configurar en el servicio WA_CLOUD_TOKEN, WA_PHONE_ID, WA_APP_SECRET, WA_WEBHOOK_VERIFY, WA_GRAPH_VERSION (versión habilitada, con prefijo v), WA_PLANTILLA y WA_IDIOMA (nombre y código exactos aprobados). Registrar el callback HTTPS /api/whatsapp/webhook, suscribir el campo messages y la aplicación a la cuenta de WhatsApp Business. Los secretos van solo en el entorno.
+Los avisos nuevos del formulario generan un envío cuando la configuración está completa. El panel muestra el resultado. Los estados de entrega incierta o número modificado requieren revisión manual. Ninguna respuesta publica el aviso.

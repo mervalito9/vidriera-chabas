@@ -95,6 +95,7 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
         <h1>{a.titulo}</h1>
         <span className={`pn-chip ${a.estado === "publicado" ? "pub" : a.estado === "pendiente" ? "pen" : "ven"}`}>{a.estado === "publicado" ? "Publicado" : a.estado === "pendiente" ? "Pendiente" : a.estado === "vendido" ? "Vendido" : "Rechazado"}</span>
       </div>
+      {a.estado === "pendiente" && <p><strong>Confirmación por WhatsApp</strong> · {a.confirmacionWA || "Sin confirmación registrada"}</p>}
       <PanelMejora a={a} activo={m.activo} mejora={m.mejora} usando={usando} onUsar={usar} onOriginal={original} onSumar={sumar} rehacer={m.rehacer} error={m.error} />
       <div className="pn-edit">
         <div className="pn-edit-form pn-caja">

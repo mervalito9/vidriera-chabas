@@ -9,6 +9,7 @@ import { FOTOS_DIR } from "../db.ts";
 import * as estad from "../estad.ts";
 import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
 import { guardarFotos } from "../imagenes.ts";
+import { waActivo } from "../confirmacionWA.ts";
 import { mejorarEnSegundoPlano } from "../mejoras.ts";
 import { notificar } from "../notificar.ts";
 import { filtrosDe, idDe, type Rutas } from "./comun.ts";
@@ -63,12 +64,14 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
     if (subidasEnCurso >= MAX_SUBIDAS_A_LA_VEZ) throw new ErrorHttp(503, "Hay mucha gente publicando. Probá de nuevo en un minuto.");
     subidasEnCurso++;
     try {
-      const r = validarAviso(await leerJson(req, MAX_CON_FOTOS), { exigirFotos: true });
+      const cuerpo = await leerJson(req, MAX_CON_FOTOS);
+      const confirmarWA = waActivo && (cuerpo as { aceptaConfirmacionWA?: boolean } | null)?.aceptaConfirmacionWA === true;
+      const r = validarAviso(cuerpo, { exigirFotos: true });
       if (!r.ok) throw new ErrorHttp(422, "Revisá los datos marcados.", r.errores);
       const archivos = guardarFotos(r.valor.fotos);
       // "Publicado por" lo pone solo el panel: un vecino no puede decir que es una inmobiliaria.
-      const id = datos.crearAviso({ ...r.valor, anunciante: "", quien: "dueno" }, archivos, { estado: "pendiente" });
-      json(res, 201, { id });
+      const id = datos.crearAviso({ ...r.valor, anunciante: "", quien: "dueno" }, archivos, { estado: "pendiente", confirmarWA });
+      json(res, 201, { id, confirmarWA });
       notificar.avisoNuevo(r.valor, id, sitioDe(req));
       mejorarEnSegundoPlano(id);
       return true;
