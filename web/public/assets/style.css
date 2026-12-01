@@ -1054,6 +1054,7 @@ footer { padding-bottom: 90px; }
 .vac-franja-txt b { font-size: 1.1rem; }
 .vac-franja-txt span { color: #4A3F32; font-size: .93rem; }
 .vac-franja-ir { margin-left: auto; position: relative; z-index: 1; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--tinta); color: var(--crema); font-weight: 800; }
+@media (max-width: 899px) { .wrap:has(> .vac-franja) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vac-franja-sol { animation: none; } }
 /* Filtros de vacaciones: una fila que se desliza, no tres renglones */
 .vac-filtros { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; margin-right: calc(-1 * var(--pad, 16px)); }
