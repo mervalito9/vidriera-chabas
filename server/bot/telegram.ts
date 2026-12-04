@@ -13,6 +13,8 @@ export interface MensajeTelegram {
   from?: { id: number; is_bot?: boolean };
   chat: { id: number; type: string };
   text?: string;
+  reply_to_message?: MensajeTelegram;
+  reply_markup?: { inline_keyboard: { callback_data?: string }[][] };
   caption?: string;
   photo?: FotoTelegram[];
   document?: { file_id: string; mime_type?: string; file_size?: number };
@@ -24,12 +26,14 @@ export interface MensajeTelegram {
 export interface UpdateTelegram {
   update_id: number;
   message?: MensajeTelegram;
+  callback_query?: { id: string; from: { id: number }; data?: string; message?: MensajeTelegram };
 }
 
 export interface TelegramApi {
   /** Pide mensajes nuevos y espera hasta `segundos` si no hay (long polling). */
   getUpdates(offset: number, segundos: number): Promise<UpdateTelegram[]>;
-  sendMessage(chatId: number, texto: string): Promise<void>;
+  sendMessage(chatId: number, texto: string, pedido?: number): Promise<void>;
+  responderBoton?(id: string, texto: string): Promise<void>;
   /** Muestra «escribiendo…» unos segundos (opcional). */
   escribiendo?(chatId: number): Promise<void>;
   /** Baja un archivo de Telegram. Falla si pesa más de `maxBytes`. */
@@ -61,14 +65,18 @@ export function crearTelegram(token: string, f: typeof fetch = fetch): TelegramA
   }
 
   return {
-    getUpdates: (offset, segundos) => llamar<UpdateTelegram[]>("getUpdates", { offset, timeout: segundos, allowed_updates: ["message"] }, (segundos + 15) * 1000),
+    getUpdates: (offset, segundos) => llamar<UpdateTelegram[]>("getUpdates", { offset, timeout: segundos, allowed_updates: ["message", "callback_query"] }, (segundos + 15) * 1000),
 
     async escribiendo(chatId) {
       await llamar("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
     },
-    async sendMessage(chatId, texto) {
+    async responderBoton(id, texto) {
+      await llamar("answerCallbackQuery", { callback_query_id: id, text: texto });
+    },
+    async sendMessage(chatId, texto, pedido) {
       for (let i = 0; i < texto.length || i === 0; i += MAX_TEXTO) {
-        await llamar("sendMessage", { chat_id: chatId, text: texto.slice(i, i + MAX_TEXTO), disable_web_page_preview: true });
+        await llamar("sendMessage", { chat_id: chatId, text: texto.slice(i, i + MAX_TEXTO), disable_web_page_preview: true,
+          reply_markup: pedido ? { inline_keyboard: [[{ text: "OK · Publicar en Se busca", callback_data: "buscar:" + pedido }]] } : undefined });
       }
     },
 

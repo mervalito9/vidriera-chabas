@@ -70,3 +70,21 @@ test("el token se reconoce aunque se haya pegado con texto de más", () => {
   assert.equal(tokenDe(`TELEGRAM_BOT_TOKEN=${t}\nTELEGRAM_USER_ID=5\nSITE_URL=https://x.ar`), t);
   assert.equal(tokenDe("cualquier cosa"), "");
 });
+
+test("el OK por botón o respuesta apunta al pedido exacto y exige chat privado autorizado", async () => {
+  const { manejarAprobacion } = await import("../server/bot/aprobarBusqueda.ts");
+  const { tg, enviados } = simulado();
+  const chat = { id: 7, type: "private" };
+  const mensaje = { message_id: 8, chat, from: { id: 99 }, reply_markup: { inline_keyboard: [[{ callback_data: "buscar:43" }]] } };
+  const permitidos = new Set([7]);
+  const ids: number[] = [];
+  const aprobar = (id: number) => { ids.push(id); return "Listo"; };
+  const boton = { id: "abc", from: { id: 7 }, data: "buscar:43", message: mensaje };
+  await manejarAprobacion({ update_id: 1, callback_query: { ...boton, from: { id: 8 } } }, tg, permitidos, 99, aprobar);
+  await manejarAprobacion({ update_id: 2, callback_query: boton }, tg, permitidos, 99, aprobar);
+  const ok = { message_id: 9, chat, from: { id: 7 }, text: "ok", reply_to_message: mensaje };
+  await manejarAprobacion({ update_id: 3, message: ok }, tg, permitidos, 99, aprobar);
+  assert.equal(await manejarAprobacion({ update_id: 4, message: { ...ok, reply_to_message: undefined } }, tg, permitidos, 99, aprobar), false);
+  assert.deepEqual(ids,[43,43]);
+  assert.equal(enviados.length,2);
+});

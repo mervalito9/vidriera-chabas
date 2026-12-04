@@ -8,8 +8,9 @@ import { crearAccesoSitio } from "./sitio.ts";
 import { crearClaude, crearOpenRouter } from "./claude.ts";
 import { crearConsultasClaude, crearConsultasOpenRouter } from "./consultas.ts";
 import { fotoDelSitio } from "./datosSitio.ts";
+import { manejarAprobacion } from "./aprobarBusqueda.ts";
 import { crearTelegram } from "./telegram.ts";
-import { crearAviso, DATA_DIR } from "../db.ts";
+import { aprobarBusquedaTelegram, crearAviso, DATA_DIR } from "../db.ts";
 import { guardarFotos } from "../imagenes.ts";
 import { tokenDe } from "../notificar.ts";
 
@@ -28,7 +29,7 @@ export function iniciarBot(): boolean {
   // OpenRouter (la misma clave que el asistente del panel) o la API de Claude directa.
   const claveOR = (process.env.OPENROUTER_API_KEY ?? "").trim();
   const clave = (process.env.ANTHROPIC_API_KEY ?? "").trim();
-  if (permitidos.size === 0 || (!claveOR && !clave)) {
+  if (permitidos.size === 0) {
     console.warn("Asistente de Telegram: falta TELEGRAM_USER_ID o la clave de IA (OPENROUTER_API_KEY), no se activa (los avisos de novedades andan igual).");
     return false;
   }
@@ -50,7 +51,7 @@ export function iniciarBot(): boolean {
       })
     : null;
   agente?.retomar();
-  const asistente = agente ?? crearAsistente({
+  const asistente = agente ?? (clave ? crearAsistente({
     tg,
     armar: claveOR
       ? crearOpenRouter(claveOR, process.env.OPENROUTER_MODEL || "anthropic/claude-haiku-5.5", fetch, process.env.OPENROUTER_BASE_URL || undefined)
@@ -64,7 +65,7 @@ export function iniciarBot(): boolean {
       : crearConsultasClaude(clave, process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"),
     datosSitio: fotoDelSitio,
     esperaAutoMs: 6000,
-  });
+  }) : null);
 
   void (async () => {
     let offset = 0;
@@ -75,7 +76,8 @@ export function iniciarBot(): boolean {
         for (const u of novedades) {
           offset = u.update_id + 1;
           try {
-            await asistente.manejar(u);
+            if (await manejarAprobacion(u, tg, permitidos, Number(token.split(":")[0]), aprobarBusquedaTelegram)) continue;
+            await asistente?.manejar(u);
           } catch (err) {
             console.error(new Date().toISOString(), "bot: error con un mensaje:", err instanceof Error ? err.message : "error");
           }

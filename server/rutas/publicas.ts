@@ -86,8 +86,9 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
     limiteBusqueda(ip);
     const r = validarBusqueda(await leerJson(req, MAX_JSON));
     if (!r.ok) throw new ErrorHttp(422, "Revisá los datos marcados.", r.errores);
-    json(res, 201, { id: datos.crearBusqueda(r.valor) });
-    notificar.busquedaNueva(r.valor, sitioDe(req));
+    const id = datos.crearBusqueda(r.valor);
+    json(res, 201, { id });
+    notificar.busquedaNueva(r.valor, sitioDe(req), id);
     return true;
   }
   return false;

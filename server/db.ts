@@ -115,6 +115,7 @@ for (const [col, def] of [
   ["detalle", "TEXT NOT NULL DEFAULT ''"],
   ["directo", "INTEGER NOT NULL DEFAULT 0"],
   ["permiso", "INTEGER NOT NULL DEFAULT 0"],
+  ["pendiente_telegram", "INTEGER NOT NULL DEFAULT 0"],
 ] as const) {
   const hay = (db.prepare("PRAGMA table_info(busquedas)").all() as { name: string }[]).some((c) => c.name === col);
   if (!hay) db.exec(`ALTER TABLE busquedas ADD COLUMN ${col} ${def}`);
@@ -432,7 +433,7 @@ export function borrarAviso(id: number): string[] {
 }
 
 export function crearBusqueda(b: NuevaBusqueda): number {
-  const r = db.prepare("INSERT INTO busquedas (rubro, que, presupuesto, nombre, telefono, permiso) VALUES (?,?,?,?,?,?)").run(b.rubro, b.que, b.presupuesto, b.nombre, b.telefono, b.permiso ? 1 : 0);
+  const r = db.prepare("INSERT INTO busquedas (rubro, que, presupuesto, nombre, telefono, permiso, pendiente_telegram) VALUES (?,?,?,?,?,?,?)").run(b.rubro, b.que, b.presupuesto, b.nombre, b.telefono, b.permiso ? 1 : 0, b.permiso ? 1 : 0);
   return Number(r.lastInsertRowid);
 }
 
@@ -450,12 +451,22 @@ export function crearBusquedaPublica(b: BusquedaPublica): number {
   return Number(r.lastInsertRowid);
 }
 
+/** Solo aprueba una vez, y únicamente si el pedido sigue tal como se notificó. */
+export function aprobarBusquedaTelegram(id: number): string {
+  const cambio = db.prepare(`UPDATE busquedas SET publica_desde=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+    titulo=rubro, detalle=que || CASE WHEN presupuesto='' THEN '' ELSE ' · Presupuesto: ' || presupuesto END,
+    pendiente_telegram=0
+    WHERE id=? AND permiso=1 AND pendiente_telegram=1 AND publica_desde IS NULL`).run(id);
+  return cambio.changes ? `Pedido #${id} publicado en Se busca.` : `Pedido #${id}: ya fue revisado o no está disponible para aprobar.`;
+}
+
 /** Muestra u oculta una búsqueda en el sitio, o cambia lo que dice. Mostrar de nuevo la renueva por otros 30 días. */
 export function cambiarBusqueda(id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean }): "ok" | "no-esta" | "sin-permiso" {
   const antes = db.prepare("SELECT permiso FROM busquedas WHERE id = ?").get(id) as Fila | undefined;
   if (!antes) return "no-esta";
   // Una búsqueda que dejó un vecino solo se muestra si aceptó que se muestre.
   if (c.publica === true && num(antes.permiso) !== 1) return "sin-permiso";
+  db.prepare("UPDATE busquedas SET pendiente_telegram=0 WHERE id=?").run(id);
   if (c.publica === true) {
     db.prepare("UPDATE busquedas SET publica_desde = ?, titulo = CASE WHEN titulo = '' THEN substr(que, 1, 60) ELSE titulo END WHERE id = ?").run(new Date().toISOString(), id);
   } else if (c.publica === false) {

@@ -11,7 +11,7 @@ const TOPE_POR_HORA = 20;
 
 export interface Notificador {
   avisoNuevo(a: Pick<NuevoAviso, "rubro" | "operacion" | "titulo" | "precio" | "moneda" | "pueblo" | "nombre" | "telefono">, id: number, sitio: string): void;
-  busquedaNueva(b: NuevaBusqueda, sitio: string): void;
+  busquedaNueva(b: NuevaBusqueda, sitio: string, id?: number): void;
   mejoraLista(a: AvisoAdmin, p: PropuestaMejora, sitio: string): void;
 }
 
@@ -43,16 +43,17 @@ export function textoAvisoNuevo(a: Parameters<Notificador["avisoNuevo"]>[0], id:
   ].join("\n");
 }
 
-export function textoBusquedaNueva(b: NuevaBusqueda, sitio: string): string {
+export function textoBusquedaNueva(b: NuevaBusqueda, sitio: string, id?: number): string {
   const rubro = RUBROS[b.rubro as RubroId]?.nombre ?? b.rubro;
   return [
-    "🔎 Alguien dejó una búsqueda",
+    `🔎 ${rubro || "Pedido"} · ${b.que}`,
     "",
-    `${rubro ? `${rubro}: ` : ""}${corto(b.que, 300)}`,
+    id ? `Pedido #${id}` : "",
     b.presupuesto ? `Presupuesto: ${corto(b.presupuesto, 80)}` : "",
     "",
     `De: ${corto(b.nombre, 60) || "sin nombre"} · ${whatsapp(b.telefono)}`,
-    `La ves en ${sitio || "el sitio"}/#admin`,
+    b.permiso ? "Autorizó publicar el pedido. Revisá el texto antes de dar el OK." : "Pedido privado: la persona no autorizó publicarlo.",
+    `Panel: ${sitio || "el sitio"}/#admin--busquedas`,
   ]
     .filter((l, i, todas) => l !== "" || todas[i - 1] !== "")
     .join("\n");
@@ -79,7 +80,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
   let enviados = 0;
   let callados = 0;
 
-  function mandar(texto: string): void {
+  function mandar(texto: string, pedido?: number): void {
     const t = ahora();
     if (t - ventana > 3_600_000) {
       if (callados > 0) texto = `(En la última hora no te mandé ${callados} avisos más por el tope. Revisá el panel.)\n\n${texto}`;
@@ -93,7 +94,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
     }
     enviados++;
     for (const chat of destinos) {
-      tg.sendMessage(chat, texto).catch((err: unknown) => {
+      tg.sendMessage(chat, texto, pedido).catch((err: unknown) => {
         console.error(new Date().toISOString(), "aviso por Telegram:", err instanceof Error ? err.message : "error");
       });
     }
@@ -101,7 +102,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
 
   return {
     avisoNuevo: (a, id, sitio) => mandar(textoAvisoNuevo(a, id, sitio)),
-    busquedaNueva: (b, sitio) => mandar(textoBusquedaNueva(b, sitio)),
+    busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), b.permiso ? id : undefined),
     mejoraLista: (a, p, sitio) => mandar(textoMejoraLista(a, p, sitio)),
   };
 }
