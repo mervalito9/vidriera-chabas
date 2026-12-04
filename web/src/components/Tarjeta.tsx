@@ -27,10 +27,10 @@ export function Tarjeta({ aviso: a, previa, nuevo }: { aviso: AvisoPublico; prev
         {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" className="foto-entra" style={{ objectPosition: posicionFoco(a.foco) }} ref={fotoLista} onLoad={(e) => e.currentTarget.classList.add("lista")} /> : <div className="sin-foto">Sin foto</div>}
         {a.fotos.length > 1 && <span className="n-fotos">{a.fotos.length} fotos</span>}
         <div className="tags">
+          <span className={`tag tag-operacion ${a.operacion === "alquiler" || a.rubro === "vacaciones" ? "tag-alquiler" : "tag-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : a.operacion === "alquiler" ? "Alquiler" : "Venta"}</span>
           {a.ejemplo && <span className="tag tag-ej">Ejemplo</span>}
           {nuevo && <span className="tag tag-nuevo">Nuevo</span>}
           {a.reservado && <span className="tag tag-res">Reservado</span>}
-          <span className="tag">{a.rubro === "vacaciones" ? "Vacaciones" : a.operacion === "alquiler" ? "Alquiler" : "Venta"}</span>
           {a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior && <span className="tag tag-baja">Bajó de precio</span>}
         </div>
       </div>

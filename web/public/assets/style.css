@@ -1231,3 +1231,17 @@ button.cal-dia { cursor: pointer; }
   .con-barra .hero.corto ~ .ejemplos .novedades { margin: 0 0 6px; }
   .con-barra .hero.corto ~ .ejemplos .pestanas-home { margin-bottom: 8px; }
 }
+
+/* La operación encabeza las etiquetas aunque el aviso sea nuevo o esté reservado. */
+.card .tags { right: 10px; }
+.card .tag.tag-operacion {
+  font-size: .94rem;
+  font-weight: 800;
+  line-height: 1.1;
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 255, 255, .75);
+  box-shadow: 0 1px 4px rgba(23, 21, 15, .3);
+  color: #fff;
+}
+.tag-venta { background: var(--tinta); }
+.tag-alquiler { background: var(--terra-txt); }
