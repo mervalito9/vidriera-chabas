@@ -1217,3 +1217,17 @@ button.cal-dia { cursor: pointer; }
   .con-barra .volver-row { display: none; }
 }
 @media (max-width: 899px) { .con-barra .listado-cab { padding-top: 14px; } }
+
+/* En la portada móvil, Publicar ya está en la barra y las fotos tienen prioridad. */
+@media (max-width: 699px) {
+  .con-barra .hero.corto .publicar-home,
+  .con-barra .hero.corto .dudas-wa,
+  .con-barra .hero.corto .sub { display: none; }
+  .con-barra .hero.corto h1 { max-width: none; margin: 0 0 8px; }
+  .con-barra .hero.corto .buscador { margin: 0; padding: 4px; }
+  .con-barra .hero.corto .buscador .btn { min-height: 44px; }
+  .con-barra .hero.corto ~ .ejemplos { padding-top: 0; }
+  .con-barra .hero.corto ~ .ejemplos .sec-h { margin: 8px 0 4px; }
+  .con-barra .hero.corto ~ .ejemplos .novedades { margin: 0 0 6px; }
+  .con-barra .hero.corto ~ .ejemplos .pestanas-home { margin-bottom: 8px; }
+}
