@@ -216,7 +216,7 @@ function BotonWA({ c, corto, quien }: { c: EstadoContacto; corto?: boolean; quie
     <a className="btn btn-wa" href={c.url} target="_blank" rel="noopener noreferrer">{corto ? "Abrir" : `Abrir WhatsApp ${conQuien(quien)}`.trim()}</a>
   ) : (
     <button type="button" className="btn btn-wa" onClick={() => void c.pedir()} disabled={c.estado === "pidiendo"}>
-      {c.estado === "pidiendo" ? "Un segundo…" : corto ? "WhatsApp" : `Hablar por WhatsApp ${conQuien(quien)}`.trim()}
+      {c.estado === "pidiendo" ? "Un segundo…" : corto ? "Consultar" : "Consultar por WhatsApp"}
     </button>
   );
 }
@@ -225,7 +225,7 @@ function Contacto({ a, c, refBoton }: { a: AvisoPublico; c: EstadoContacto; refB
   if (a.ejemplo)
     return (
       <div className="contacto">
-        <button type="button" className="btn btn-wa" disabled>Hablar por WhatsApp con el dueño</button>
+        <button type="button" className="btn btn-wa" disabled>Consultar por WhatsApp</button>
         <p className="nota-ej">Aviso de ejemplo: está para que veas cómo se ve. No tiene un dueño real para contactar.</p>
       </div>
     );

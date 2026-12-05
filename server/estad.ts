@@ -135,7 +135,7 @@ export function registrarEvento(req: IncomingMessage, e: string): void {
   if (primeraVez(fecha, `${visitante(req, fecha)}:e${e}`)) sumar(fecha, `ev:${e}`);
 }
 
-/** Un clic en "Hablar por WhatsApp". Una vez por persona, aviso y día. Devuelve si contó. */
+/** Un clic en "Consultar por WhatsApp". Una vez por persona, aviso y día. Devuelve si contó. */
 export function registrarContacto(req: IncomingMessage, avisoId: number): boolean {
   const fecha = hoy();
   const a = infoAviso(avisoId);

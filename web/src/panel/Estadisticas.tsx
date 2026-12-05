@@ -37,7 +37,7 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
       <div className="estad-num">
         <Numero titulo="Visitas" ayuda="Personas por día (la misma persona en dos días cuenta dos veces)" valor={d.total.personas} antes={d.anterior?.personas} />
         <Numero titulo="Avisos vistos" ayuda="Una vez por persona, aviso y día" valor={d.total.vistas} antes={d.anterior?.vistas} />
-        <Numero titulo="Contactos por WhatsApp" ayuda="Toques en «Hablar por WhatsApp». Una vez por persona, aviso y día" valor={d.total.contactos} antes={d.anterior?.contactos} fuerte />
+        <Numero titulo="Contactos por WhatsApp" ayuda="Toques en «Consultar por WhatsApp». Una vez por persona, aviso y día" valor={d.total.contactos} antes={d.anterior?.contactos} fuerte />
         <div className="estad-tile">
           <span className="estad-t">Avisos</span>
           <b className="estad-v">{fmtNum(d.avisosEstado.publicado ?? 0)}</b>

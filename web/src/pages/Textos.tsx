@@ -57,7 +57,7 @@ export function Privacidad() {
       <h2>Para qué</h2>
       <p>Para publicar tu aviso y que los interesados te puedan escribir, o para avisarte cuando aparezca lo que buscás. Además guardamos los cambios de precio de cada aviso para armar un historial de precios de la zona (sin datos personales). No vendemos ni compartimos tus datos.</p>
       <h2>Qué se ve en tu aviso</h2>
-      <p>Se ve tu primer nombre, como «Publica: …», para que quien te escriba sepa con quién habla. Tu WhatsApp no aparece escrito en la página: el servidor lo entrega recién cuando alguien toca "Hablar por WhatsApp" en tu aviso.</p>
+      <p>Se ve tu primer nombre, como «Publica: …», para que quien te escriba sepa con quién habla. Tu WhatsApp no aparece escrito en la página: el servidor lo entrega recién cuando alguien toca "Consultar por WhatsApp" en tu aviso.</p>
       <h2>Cookies y estadísticas</h2>
       {CLARITY_ID ? (
         <p>Para mejorar el sitio usamos <a href="https://clarity.microsoft.com" target="_blank" rel="noopener noreferrer">Microsoft Clarity</a>, que registra de forma anónima cómo se usa la página: por dónde se mueve la gente, hasta dónde baja y qué toca. Usa cookies propias de Clarity. Lo que se escribe en los formularios no se graba, y no lo usamos para publicidad. Podés ver cómo trata los datos en la <a href="https://privacy.microsoft.com/es-es/privacystatement" target="_blank" rel="noopener noreferrer">declaración de privacidad de Microsoft</a>. Fuera de eso, el sitio no usa publicidad de terceros; la otra cookie es la del panel de administración.</p>
