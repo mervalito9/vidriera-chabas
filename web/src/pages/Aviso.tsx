@@ -13,6 +13,7 @@ import { CalendarioAviso } from "../components/Calendario.tsx";
 import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
+import { PORTADA_B } from "../pruebas.ts";
 
 /** La única página de aviso: se llena con los datos que devuelve el backend para ese id. */
 export function Aviso({ id }: { id: number }) {
@@ -54,6 +55,21 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
   const R = RUBROS[a.rubro];
   const fotos = a.fotos.map(fotoSegura).filter(Boolean);
   const [foto, setFoto] = useState(0);
+  // Deslizar la foto con el dedo (sin abrir el visor): si el gesto fue un deslizamiento, el toque no abre la foto grande.
+  const gesto = useRef<{ x: number; y: number } | null>(null);
+  const deslizo = useRef(false);
+  const desliza = {
+    onPointerDown: (e: PE<HTMLDivElement>) => { gesto.current = { x: e.clientX, y: e.clientY }; deslizo.current = false; },
+    onPointerUp: (e: PE<HTMLDivElement>) => {
+      const g = gesto.current; gesto.current = null;
+      if (!g || fotos.length < 2) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        deslizo.current = true;
+        setFoto((f) => (f + (dx < 0 ? 1 : -1) + fotos.length) % fotos.length);
+      }
+    },
+  };
   const [grande, setGrande] = useState(false);
   const contacto = useContacto(a);
   const refBoton = useRef<HTMLDivElement>(null);
@@ -68,10 +84,11 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
       </nav>
       <div className="aviso-grid">
         <div className="galeria">
-          <div className="foto-main">
+          <div className="foto-main" {...desliza}>
+            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.hash = ir("inicio"); }}>‹</button>}
             {fotos[foto] ? (
               <>
-                <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => setGrande(true)}>
+                <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
                   <img src={fotos[foto]} alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined} />
                 </button>
                 <span className="foto-lupa" aria-hidden="true">Tocá para verla entera</span>

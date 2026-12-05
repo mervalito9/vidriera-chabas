@@ -1335,3 +1335,16 @@ button.cal-dia { cursor: pointer; }
 }
 .tag-venta { background: var(--tinta); }
 .tag-alquiler { background: var(--terra-txt); }
+/* Ficha con la portada B, en el celular: foto a lo ancho que se desliza, botón de volver sobre la foto y los datos en una hoja */
+.pb-volver { display: none; }
+@media (max-width: 699px) {
+  .con-portada-b .foto-main { touch-action: pan-y; }
+  /* Solo en la ficha de un aviso: el botón de volver va sobre la foto */
+  .con-portada-b:has(.aviso-grid) .subnav, .con-portada-b main:has(.aviso-grid) .volver-row, .con-portada-b main:has(.aviso-grid) .crumbs { display: none; }
+  .con-portada-b .galeria { margin: 0 -16px; max-width: none; width: calc(100% + 32px); }
+  .con-portada-b .galeria .foto-main { border-radius: 0; box-shadow: none; }
+  .con-portada-b .galeria .thumbs { padding-inline: 16px; }
+  .con-portada-b .pb-volver { display: grid; place-items: center; position: absolute; left: 12px; top: 12px; z-index: 3; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(251,248,241,.95); color: var(--tinta); font: 700 1.7rem/1 var(--sans); padding-bottom: 3px; box-shadow: 0 2px 10px rgba(23,21,15,.25); cursor: pointer; }
+  .con-portada-b .foto-main .foto-num { left: auto; right: 12px; }
+  .con-portada-b .aviso-info { position: relative; margin-top: 14px; }
+}
