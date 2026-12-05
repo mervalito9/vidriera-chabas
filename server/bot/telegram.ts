@@ -32,7 +32,7 @@ export interface UpdateTelegram {
 export interface TelegramApi {
   /** Pide mensajes nuevos y espera hasta `segundos` si no hay (long polling). */
   getUpdates(offset: number, segundos: number): Promise<UpdateTelegram[]>;
-  sendMessage(chatId: number, texto: string, pedido?: number): Promise<void>;
+  sendMessage(chatId: number, texto: string, pedido?: number, etiqueta?: string): Promise<void>;
   responderBoton?(id: string, texto: string): Promise<void>;
   /** Muestra «escribiendo…» unos segundos (opcional). */
   escribiendo?(chatId: number): Promise<void>;
@@ -73,10 +73,10 @@ export function crearTelegram(token: string, f: typeof fetch = fetch): TelegramA
     async responderBoton(id, texto) {
       await llamar("answerCallbackQuery", { callback_query_id: id, text: texto });
     },
-    async sendMessage(chatId, texto, pedido) {
+    async sendMessage(chatId, texto, pedido, etiqueta) {
       for (let i = 0; i < texto.length || i === 0; i += MAX_TEXTO) {
         await llamar("sendMessage", { chat_id: chatId, text: texto.slice(i, i + MAX_TEXTO), disable_web_page_preview: true,
-          reply_markup: pedido ? { inline_keyboard: [[{ text: "OK · Publicar en Se busca", callback_data: "buscar:" + pedido }]] } : undefined });
+          reply_markup: pedido ? { inline_keyboard: [[{ text: etiqueta || "OK · Publicar en Se busca", callback_data: "buscar:" + pedido }]] } : undefined });
       }
     },
 

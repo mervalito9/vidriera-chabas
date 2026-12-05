@@ -85,7 +85,12 @@ export function Busquedas({ busquedas, accion }: { busquedas: Busqueda[] | null;
                     <button type="button" className="pn-btn" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: !visible }))}>
                       {visible ? "Ocultar" : quedan !== null ? "Mostrar de nuevo" : "Mostrar en el sitio"}
                     </button>
-                  ) : <span className="pn-gris">No aceptó que se muestre</span>}
+                  ) : (
+                    <>
+                      {b.telefono && <a className="pn-btn" target="_blank" rel="noopener noreferrer" href={linkWA(b.telefono, `Hola ${b.nombre}! Soy Felipe, de Vidriera Chabás. ¿Te parece si publico tu búsqueda en el sitio, sin tu nombre ni tu teléfono? Así los dueños que tengan algo me escriben y te paso el dato.`)}>Pedirle permiso</a>}
+                      <Confirmar texto="Me dijo que sí · Mostrar" onSi={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true, conPermiso: true }))} />
+                    </>
+                  )}
                   <Confirmar texto="Borrar" onSi={() => void accion(() => admin.borrarBusqueda(b.id))} />
                 </div>
               </div>

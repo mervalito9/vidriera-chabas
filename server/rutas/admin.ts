@@ -82,6 +82,7 @@ export const rutasAdmin: Rutas = async (p) => {
         titulo: typeof c.titulo === "string" ? recortar(c.titulo, 60) : undefined,
         detalle: typeof c.detalle === "string" ? recortar(c.detalle, 80) : undefined,
         directo: typeof c.directo === "boolean" ? c.directo : undefined,
+        conPermiso: c.conPermiso === true,
       });
       if (r === "no-esta") throw new ErrorHttp(404, "Esa búsqueda ya no está.");
       if (r === "sin-permiso") throw new ErrorHttp(409, "Esta persona no aceptó que su búsqueda se muestre en el sitio.");

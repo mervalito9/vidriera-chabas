@@ -52,7 +52,7 @@ export function textoBusquedaNueva(b: NuevaBusqueda, sitio: string, id?: number)
     b.presupuesto ? `Presupuesto: ${corto(b.presupuesto, 80)}` : "",
     "",
     `De: ${corto(b.nombre, 60) || "sin nombre"} · ${whatsapp(b.telefono)}`,
-    b.permiso ? "Autorizó publicar el pedido. Revisá el texto antes de dar el OK." : "Pedido privado: la persona no autorizó publicarlo.",
+    b.permiso ? "Autorizó publicar el pedido. Revisá el texto antes de dar el OK." : "No marcó que se publique. Preguntale por WhatsApp y, si te dice que sí, tocá el botón (sale sin nombre ni teléfono).",
     `Panel: ${sitio || "el sitio"}/#admin--busquedas`,
   ]
     .filter((l, i, todas) => l !== "" || todas[i - 1] !== "")
@@ -80,7 +80,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
   let enviados = 0;
   let callados = 0;
 
-  function mandar(texto: string, pedido?: number): void {
+  function mandar(texto: string, pedido?: number, etiqueta?: string): void {
     const t = ahora();
     if (t - ventana > 3_600_000) {
       if (callados > 0) texto = `(En la última hora no te mandé ${callados} avisos más por el tope. Revisá el panel.)\n\n${texto}`;
@@ -94,7 +94,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
     }
     enviados++;
     for (const chat of destinos) {
-      tg.sendMessage(chat, texto, pedido).catch((err: unknown) => {
+      tg.sendMessage(chat, texto, pedido, etiqueta).catch((err: unknown) => {
         console.error(new Date().toISOString(), "aviso por Telegram:", err instanceof Error ? err.message : "error");
       });
     }
@@ -102,7 +102,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
 
   return {
     avisoNuevo: (a, id, sitio) => mandar(textoAvisoNuevo(a, id, sitio)),
-    busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), b.permiso ? id : undefined),
+    busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), id, b.permiso ? undefined : "Me dijo que sí · Publicar"),
     mejoraLista: (a, p, sitio) => mandar(textoMejoraLista(a, p, sitio)),
   };
 }

@@ -34,6 +34,9 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
         <p className="estad-alerta"><b>{pendientes} {pendientes === 1 ? "aviso espera" : "avisos esperan"} tu revisión.</b> <button type="button" className="btn btn-line" onClick={irPendientes}>Ver pendientes</button></p>
       )}
 
+      {d.salud && <Salud s={d.salud} />}
+      {d.eventos?.length > 0 && <PortadaAB eventos={d.eventos} />}
+
       <div className="estad-num">
         <Numero titulo="Visitas" ayuda="Personas por día (la misma persona en dos días cuenta dos veces)" valor={d.total.personas} antes={d.anterior?.personas} />
         <Numero titulo="Avisos vistos" ayuda="Una vez por persona, aviso y día" valor={d.total.vistas} antes={d.anterior?.vistas} />
@@ -74,9 +77,6 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
           )}
         </section>
       )}
-
-      {d.salud && <Salud s={d.salud} />}
-      {d.eventos?.length > 0 && <PortadaAB eventos={d.eventos} />}
 
       {sinDatos ? (
         <p className="estad-vacio">Todavía no hay visitas medidas en este período. Se empiezan a contar desde ahora: volvé en unos días.</p>

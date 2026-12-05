@@ -175,6 +175,6 @@ export const admin = {
   actividad: (periodo: string) => pedir<ResumenActividad>("GET", `admin/actividad?periodo=${periodo}`),
   estadisticas: (dias: number) => pedir<ResumenEstadisticas>("GET", `admin/estadisticas?dias=${dias}`),
   crearBusquedaPublica: (b: BusquedaPublica) => pedir<{ id: number }>("POST", "admin/busquedas", b),
-  cambiarBusqueda: (id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean }) => pedir<{ ok: boolean }>("PATCH", `admin/busquedas/${id}`, c),
+  cambiarBusqueda: (id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean; conPermiso?: boolean }) => pedir<{ ok: boolean }>("PATCH", `admin/busquedas/${id}`, c),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
 };

@@ -444,7 +444,7 @@ export function borrarAviso(id: number): string[] {
 }
 
 export function crearBusqueda(b: NuevaBusqueda): number {
-  const r = db.prepare("INSERT INTO busquedas (rubro, que, presupuesto, nombre, telefono, permiso, pendiente_telegram) VALUES (?,?,?,?,?,?,?)").run(b.rubro, b.que, b.presupuesto, b.nombre, b.telefono, b.permiso ? 1 : 0, b.permiso ? 1 : 0);
+  const r = db.prepare("INSERT INTO busquedas (rubro, que, presupuesto, nombre, telefono, permiso, pendiente_telegram) VALUES (?,?,?,?,?,?,?)").run(b.rubro, b.que, b.presupuesto, b.nombre, b.telefono, b.permiso ? 1 : 0, 1);
   return Number(r.lastInsertRowid);
 }
 
@@ -466,15 +466,17 @@ export function crearBusquedaPublica(b: BusquedaPublica): number {
 export function aprobarBusquedaTelegram(id: number): string {
   const cambio = db.prepare(`UPDATE busquedas SET publica_desde=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
     titulo=rubro, detalle=que || CASE WHEN presupuesto='' THEN '' ELSE ' · Presupuesto: ' || presupuesto END,
-    pendiente_telegram=0
-    WHERE id=? AND permiso=1 AND pendiente_telegram=1 AND publica_desde IS NULL`).run(id);
+    pendiente_telegram=0, permiso=1
+    WHERE id=? AND pendiente_telegram=1 AND publica_desde IS NULL`).run(id);
   return cambio.changes ? `Pedido #${id} publicado en Se busca.` : `Pedido #${id}: ya fue revisado o no está disponible para aprobar.`;
 }
 
 /** Muestra u oculta una búsqueda en el sitio, o cambia lo que dice. Mostrar de nuevo la renueva por otros 30 días. */
-export function cambiarBusqueda(id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean }): "ok" | "no-esta" | "sin-permiso" {
+export function cambiarBusqueda(id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean; conPermiso?: boolean }): "ok" | "no-esta" | "sin-permiso" {
   const antes = db.prepare("SELECT permiso FROM busquedas WHERE id = ?").get(id) as Fila | undefined;
   if (!antes) return "no-esta";
+  // Felipe le preguntó por WhatsApp y le dijo que sí: queda anotado el permiso.
+  if (c.conPermiso === true) { db.prepare("UPDATE busquedas SET permiso=1 WHERE id=?").run(id); antes.permiso = 1; }
   // Una búsqueda que dejó un vecino solo se muestra si aceptó que se muestre.
   if (c.publica === true && num(antes.permiso) !== 1) return "sin-permiso";
   db.prepare("UPDATE busquedas SET pendiente_telegram=0 WHERE id=?").run(id);

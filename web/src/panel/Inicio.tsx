@@ -72,6 +72,8 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
         <Num t="Disco" v={act ? `${Math.round(act.salud.baseMB + act.salud.fotosMB)} MB` : "–"} pie={act ? `de ${act.salud.limiteMB} MB` : ""} barra={act ? (act.salud.baseMB + act.salud.fotosMB) / act.salud.limiteMB : undefined} />
       </div>
 
+      {e?.salud && <SaludCorta e={e} />}
+
       <div className="pn-fila2">
         <section className="pn-caja">
           <div className="pn-caja-h"><h2>Visitas por día</h2><a href={ir("admin", "estad")}>Ver estadísticas</a></div>
@@ -138,4 +140,23 @@ function diaSemana(fecha: string): string {
   const [a, m, d] = fecha.split("-").map(Number);
   const dia = new Date(a ?? 2026, (m ?? 1) - 1, d ?? 1).getDay();
   return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][dia]} ${d}`;
+}
+
+/** Lo nuevo de las estadísticas, a la vista apenas se abre el panel: la métrica principal y la portada. */
+function SaludCorta({ e }: { e: ResumenEstadisticas }) {
+  const s = e.salud;
+  const ev = (k: string) => e.eventos.filter((x) => x.clave === k).reduce((t, x) => t + x.n, 0);
+  const tocan = e.eventos.filter((x) => x.clave.startsWith("b:aviso:")).reduce((t, x) => t + x.n, 0);
+  const ven = ev("b:ve");
+  return (
+    <section className="pn-caja pn-salud">
+      <div className="pn-caja-h"><h2>❤️ Cómo anda el sitio</h2><a href={ir("admin", "estad")}>Ver todo</a></div>
+      <div className="pn-salud-fila">
+        <p><b>{s.avisosEvaluados ? `${Math.round((s.conContactoEn7Dias / s.avisosEvaluados) * 100)}%` : "–"}</b><span>de los avisos recibió un WhatsApp en su primera semana{s.avisosEvaluados ? ` (${s.conContactoEn7Dias} de ${s.avisosEvaluados})` : ""}</span></p>
+        <p><b>{s.contactosCada100Aperturas ?? "–"}</b><span>contactos cada 100 veces que abren un aviso</span></p>
+        <p><b>{ven ? `${Math.min(100, Math.round((tocan / ven) * 100))}%` : "–"}</b><span>de los que ven la portada tocan un aviso (7 días{ven ? `, ${ven} personas` : ""})</span></p>
+      </div>
+      {s.sinContacto.length > 0 && <p className="pn-gris">Sin contactos en su primera semana: {s.sinContacto.slice(0, 3).map((a) => `${a.titulo} (${a.problema})`).join(" · ")}</p>}
+    </section>
+  );
 }
