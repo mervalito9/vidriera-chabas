@@ -7,7 +7,8 @@ import { listarAvisos } from "../api.ts";
 import { IconoBuscar, IconoMas, IconoRubro } from "../components/Iconos.tsx";
 import { Preguntas } from "../components/Preguntas.tsx";
 import { SeBuscanPortada } from "../components/SeBuscan.tsx";
-import { FEED, PORTADA_NUEVA } from "../pruebas.ts";
+import { FEED, PORTADA_B, PORTADA_NUEVA } from "../pruebas.ts";
+import { InicioB } from "./InicioB.tsx";
 import { SE_BUSCAN_ACTIVO } from "../seBuscan.ts";
 import { Tarjeta, Vacio } from "../components/Tarjeta.tsx";
 import { useAparecer, useCarga, useTitulo } from "../hooks.ts";
@@ -53,6 +54,10 @@ const visitaAnterior: number | null = (() => {
 })();
 
 export function Inicio() {
+  return PORTADA_B ? <InicioB /> : <InicioA />;
+}
+
+function InicioA() {
   useTitulo("");
   const lista = useCarga(() => listarAvisos({}, 60), []);
   const datos = lista.estado === "listo" ? lista.datos : null;

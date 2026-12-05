@@ -1,0 +1,151 @@
+// Portada B ("como en el video"): buscador siempre a mano, categorías que se tocan, avisos de a dos por fila
+// con foto, operación, precio, dato clave y pueblo, y los primeros que rotan cada 6 horas.
+// En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
+import { useMemo, useState, type FormEvent } from "react";
+import type { AvisoPublico } from "../../../shared/tipos.ts";
+import { NOVEDAD_MS, rotar, turnoDe } from "../../../shared/rotacion.ts";
+import { slug } from "../../../shared/texto.ts";
+import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
+import { listarAvisos, seBuscan } from "../api.ts";
+import { IconoBuscar, IconoMas } from "../components/Iconos.tsx";
+import { posicionFoco } from "../components/form/Encuadre.tsx";
+import { partirDetalle } from "../components/SeBuscan.tsx";
+import { Cargando, Vacio } from "../components/Tarjeta.tsx";
+import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
+import { useCarga, useTitulo } from "../hooks.ts";
+import { ir } from "../router.ts";
+import { buscarDesdePortada } from "./Listado.tsx";
+
+const p = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const ICONOS = {
+  todos: <svg {...p}><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>,
+  casa: <svg {...p}><path d="M3.5 11 12 4l8.5 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5h4v5" /></svg>,
+  llave: <svg {...p}><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l2 2M14 9l2 2" /></svg>,
+  terreno: <svg {...p}><path d="M3 19h18" /><path d="M5 19v-7M9.5 19v-7M14.5 19v-7M19 19v-7" /><path d="M5 14h14M5 16.5h14" /><path d="M12 12V5l4 2-4 2" /></svg>,
+  auto: <svg {...p}><path d="M4 16v-3.5l2-4.5h12l2 4.5V16" /><path d="M3 16h18v2H3z" /><circle cx="7.5" cy="16.5" r="1.8" /><circle cx="16.5" cy="16.5" r="1.8" /><path d="M6.5 12h11" /></svg>,
+  moto: <svg {...p}><circle cx="5.5" cy="16" r="3.5" /><circle cx="18.5" cy="16" r="3.5" /><path d="M5.5 16 9 11h5l4.5 5M14 11l-1.5-4H15M9 11l1.5 3" /></svg>,
+  sol: <svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>,
+  pin: <svg {...p} width="14" height="14" strokeWidth={2.4}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" /><circle cx="12" cy="10" r="2.3" /></svg>,
+  megafono: <svg {...p} width="18" height="18"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M16 9a4 4 0 0 1 0 6" /></svg>,
+};
+
+type Cat = "todos" | "casa" | "alquiler" | "terreno" | "vehiculos" | "moto";
+const CATS: [Cat, string, keyof typeof ICONOS, (a: AvisoPublico) => boolean][] = [
+  ["todos", "Todos", "todos", () => true],
+  ["casa", "Casas", "casa", (a) => a.rubro === "inmuebles" && slug(a.tipo) === "casa"],
+  ["alquiler", "Alquileres", "llave", (a) => a.rubro === "inmuebles" && a.operacion === "alquiler"],
+  ["terreno", "Terrenos", "terreno", (a) => a.rubro === "inmuebles" && slug(a.tipo) === "terreno"],
+  ["vehiculos", "Vehículos", "auto", (a) => a.rubro === "vehiculos"],
+  ["moto", "Motos", "moto", (a) => a.rubro === "vehiculos" && slug(a.tipo) === "moto"],
+];
+
+/** Sin el año ni los km al principio o al final: van en la línea de abajo. */
+export const tituloCorto = (t: string): string =>
+  t.replace(/^(19|20)\d{2}\s+/, "").replace(/\s*·\s*[\d.]+\s*km\s*$/i, "").replace(/\s*·\s*(año\s*)?(19|20)\d{2}\s*$/i, "").trim() || t;
+
+/** El dato que más ayuda a decidir: año y km en vehículos; dormitorios, baños o m² en inmuebles. */
+export function datoClave(a: Pick<AvisoPublico, "rubro" | "titulo" | "datos">): string {
+  const todo = [a.titulo, ...a.datos].join(" · ");
+  if (a.rubro === "vehiculos" || a.rubro === "agro") {
+    const anio = /\b(19[4-9]\d|20[0-4]\d)\b/.exec(todo)?.[0];
+    const km = /(\d{1,3}(?:\.\d{3})+|\d+)\s?km\b/i.exec(todo);
+    const horas = /(\d[\d.]*)\s?(hs|horas)\b/i.exec(todo);
+    return [anio, km ? `${km[1]} km` : horas ? `${horas[1]} h` : ""].filter(Boolean).join(" · ");
+  }
+  if (a.rubro === "vacaciones") return datosVisibles(a).filter((d) => /personas|dormitorio/i.test(d)).slice(0, 2).join(" · ");
+  const d = a.datos.find((x) => /^\d+\s+dormitorios?$/i.test(x))?.replace(/dormitorios?/i, "dorm.");
+  const b = a.datos.find((x) => /^\d+\s+baños?$/i.test(x));
+  const m = a.datos.find((x) => /m²$/i.test(x));
+  return [d, b, m].filter(Boolean).slice(0, 2).join(" · ");
+}
+
+const GUARDADA = "vidriera-portada-cat";
+const leerCat = (): Cat => { try { return (sessionStorage.getItem(GUARDADA) as Cat) || "todos"; } catch { return "todos"; } };
+
+function TarjetaB({ a, nuevo }: { a: AvisoPublico; nuevo: boolean }) {
+  const foto = fotoSegura(a.fotos[0] ?? "");
+  const suf = sufijo(a).replace(/^por /, "/");
+  const alquila = a.rubro === "vacaciones" || a.operacion === "alquiler";
+  const bajo = a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior;
+  const clave = datoClave(a);
+  return (
+    <a className="pb-card" href={ir("aviso", a.id)}>
+      <div className="pb-ph">
+        {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
+        <div className="pb-tags">
+          <span className={`tag ${alquila ? "op-alq" : "op-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : alquila ? "Alquiler" : "Venta"}</span>
+          {a.reservado && <span className="tag tag-res">Reservado</span>}
+          {!a.reservado && nuevo && <span className="tag tag-nuevo">Nuevo</span>}
+          {!a.reservado && !nuevo && bajo && <span className="tag tag-baja">Bajó</span>}
+        </div>
+      </div>
+      <div className="pb-body">
+        <p className="pb-precio">{precioTexto(a)}{suf && <span> {suf}</span>}</p>
+        <h3 className="pb-tit">{tituloCorto(a.titulo)}</h3>
+        {clave && <p className="pb-clave">{clave}</p>}
+        <p className="pb-lugar">{ICONOS.pin}{a.pueblo}</p>
+      </div>
+    </a>
+  );
+}
+
+export function InicioB() {
+  useTitulo("");
+  const lista = useCarga(() => listarAvisos({}, 60), []);
+  const pedidos = useCarga(() => seBuscan(), []);
+  const [cat, setCat] = useState<Cat>(leerCat);
+  const [texto, setTexto] = useState("");
+  const ahora = useMemo(() => Date.now(), []);
+  const datos = lista.estado === "listo" ? lista.datos : null;
+  const reales = datos && !datos.soloEjemplos ? datos.avisos : [];
+  const cats = CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
+  const actual = cats.some((c) => c.id === cat) ? cat : "todos";
+  const orden = useMemo(() => rotar(reales.filter(CATS.find((c) => c[0] === actual)![3]), ahora), [reales, actual, ahora]);
+  const elegir = (c: Cat) => { setCat(c); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
+  const buscar = (e: FormEvent) => { e.preventDefault(); buscarDesdePortada(texto); };
+  const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[Math.abs(turnoDe(ahora)) % pedidos.datos.length] : null;
+  const nombre = cats.find((c) => c.id === actual)?.nombre ?? "Todos";
+
+  const tarjetas = orden.map((a) => <TarjetaB key={a.id} a={a} nuevo={ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />);
+  if (sb && orden.length > 4) {
+    const { presupuesto, resto } = partirDetalle(sb.detalle);
+    const otros = pedidos.estado === "listo" ? pedidos.datos.length - 1 : 0;
+    tarjetas.splice(4, 0, (
+      <a key="sebusca" className="pb-sebusca" href={ir("se-buscan")}>
+        <span className="pb-sb-t">{ICONOS.megafono}Se busca</span>
+        <b>{sb.titulo}{resto ? `: ${resto.charAt(0).toLowerCase()}${resto.slice(1)}` : ""}{presupuesto ? `, ${presupuesto.toLowerCase()}` : ""}</b>
+        <span>{otros > 0 ? `Y ${otros} ${otros === 1 ? "pedido" : "pedidos"} más de gente de la zona. ` : ""}¿Tenés uno? →</span>
+      </a>
+    ));
+  }
+
+  return (
+    <div className="portada-b">
+      <div className="pb-fija">
+        <form className="buscador wrap" role="search" onSubmit={buscar}>
+          <label className="sr" htmlFor="buscar-home">¿Qué buscás?</label>
+          <input id="buscar-home" type="search" maxLength={60} enterKeyHint="search" placeholder="¿Qué buscás? Casa, terreno, Hilux…" autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <button type="submit" className="btn btn-dark"><IconoBuscar /><span>Buscar</span></button>
+        </form>
+      </div>
+      <section className="wrap pb-intro">
+        <p className="pb-lema">Casas, autos y más de <em>Chabás y la zona</em>, directo con el dueño.</p>
+        <a className="btn btn-main pb-publicar" href={ir("publicar")}><IconoMas />Publicar gratis</a>
+      </section>
+      <nav className="pb-cats" aria-label="Categorías">
+        {cats.map((c) => (
+          <button key={c.id} type="button" className={c.id === actual ? "pb-cat activa" : "pb-cat"} aria-pressed={c.id === actual} onClick={() => elegir(c.id)}>
+            <span className="pb-cat-ico">{ICONOS[c.ico]}</span>{c.nombre}
+          </button>
+        ))}
+        {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")}><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
+      </nav>
+      <section className="wrap" aria-labelledby="pb-titulo">
+        <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>
+        {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className="pb-grid">{tarjetas}</div>}
+        {datos && datos.total > reales.length && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
+        <a className="pb-pedido" href={ir("busco")}><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca →</span></a>
+      </section>
+    </div>
+  );
+}

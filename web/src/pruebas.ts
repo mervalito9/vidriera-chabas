@@ -19,3 +19,8 @@ export const FEED = true;
 export const PORTADA_NUEVA = true;
 // Los estilos de la versión nueva cuelgan de estas clases.
 document.documentElement.classList.add("portada-nueva", "portada-feed");
+
+/** Portada B («como en el video»): buscador fijo, categorías que se tocan, avisos de a dos y rotación cada 6 horas.
+ *  En prueba: solo con vidrierachabas.ar/?portadab=1 (y ?portadab=0 la apaga). */
+export const PORTADA_B = enPrueba("portadab");
+if (PORTADA_B) document.documentElement.classList.add("con-portada-b");

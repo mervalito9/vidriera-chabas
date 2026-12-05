@@ -1,0 +1,52 @@
+// Pruebas de la rotación de la portada por turnos de 6 horas.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { inicioTurno, rotar, turnoDe, TURNO_MS } from "../shared/rotacion.ts";
+
+const H = 3600_000;
+const T0 = inicioTurno(turnoDe(Date.parse("2026-12-05T12:00:00-03:00")));
+const aviso = (id: number, rubro: string, horasAntes: number) => ({ id, rubro, publicadoEn: new Date(T0 - horasAntes * H).toISOString() });
+const AVISOS = [
+  aviso(1, "vehiculos", 5), // novedad
+  aviso(2, "inmuebles", 30), // novedad
+  aviso(3, "vehiculos", 70),
+  aviso(4, "vehiculos", 100),
+  aviso(5, "inmuebles", 150),
+  aviso(6, "vehiculos", 200),
+];
+const ids = (l: { id: number }[]) => l.map((a) => a.id);
+
+test("rotación: los turnos empiezan a las 0, 6, 12 y 18 de Argentina", () => {
+  assert.equal(new Date(T0).toISOString(), "2026-12-05T15:00:00.000Z");
+  assert.equal(turnoDe(T0 + TURNO_MS - 1), turnoDe(T0));
+  assert.equal(turnoDe(T0 + TURNO_MS), turnoDe(T0) + 1);
+});
+
+test("rotación: arriba va una novedad y abajo uno del otro rubro", () => {
+  const o = ids(rotar(AVISOS, T0 + H));
+  assert.ok([1, 2].includes(o[0]!));
+  const r = (id: number) => AVISOS.find((a) => a.id === id)!.rubro;
+  assert.notEqual(r(o[0]!), r(o[1]!));
+  assert.equal(o.length, AVISOS.length);
+});
+
+test("rotación: no repite el primero en turnos seguidos y las novedades se turnan", () => {
+  const primeros = [0, 1, 2, 3].map((k) => rotar(AVISOS, T0 + k * TURNO_MS + H)[0]!.id);
+  for (let k = 1; k < primeros.length; k++) assert.notEqual(primeros[k], primeros[k - 1]);
+  assert.ok(primeros.slice(0, 2).includes(1) && primeros.slice(0, 2).includes(2));
+});
+
+test("rotación: el orden no cambia dentro del mismo turno, aunque entre un aviso nuevo", () => {
+  const antes = ids(rotar(AVISOS, T0 + H)).slice(0, 2);
+  const conNuevo = [...AVISOS, { id: 9, rubro: "vehiculos", publicadoEn: new Date(T0 + 2 * H).toISOString() }];
+  const despues = ids(rotar(conNuevo, T0 + 3 * H));
+  assert.deepEqual(despues.slice(0, 2), antes);
+  assert.equal(despues[2], 9); // el recién aprobado entra tercero, por fecha
+});
+
+test("rotación: sin novedades, rota entre todos sin repetir", () => {
+  const viejos = AVISOS.filter((a) => a.id > 2);
+  const primeros = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => rotar(viejos, T0 + k * TURNO_MS + H)[0]!.id);
+  for (let k = 1; k < primeros.length; k++) assert.notEqual(primeros[k], primeros[k - 1]);
+  assert.equal(new Set(primeros).size, viejos.length); // en dos días pasan todos por arriba
+});
