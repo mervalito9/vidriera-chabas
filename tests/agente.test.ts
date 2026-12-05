@@ -38,6 +38,9 @@ function montar(guion: Guion, opciones: { dir?: string; sitio?: Partial<AccesoSi
     buscar: () => ({ total: 0, avisos: [] }),
     ver: () => ({}),
     editar: () => "ok",
+    busquedas: () => [],
+    publicarBusqueda: () => "ok",
+    ocultarBusqueda: () => "ok",
     agregarFotos: (id, fotos) => (sumadas.push({ id, fotos }), `ok: el aviso ${id} tiene ${fotos.length} fotos más`),
     estadisticas: () => ({ enVivo: 3 }),
     fotosDe: () => ({ fotos: ["data:image/jpeg;base64,/9j/AA=="], total: 1 }),
@@ -253,7 +256,7 @@ test("notas de voz: se pasan a texto y el agente las lee como un mensaje más", 
       tg: { getUpdates: async () => [], sendMessage: async (_c, t) => void dichos.push(t), descargar: async () => JPG },
       transcribir,
       modelo: async (msgs) => (vistos.push(msgs.map((m) => ("content" in m ? String(m.content) : "")).join("\n")), decirIA("ok")),
-      sitio: { publicar: () => 1, buscar: () => ({}), ver: () => ({}), editar: () => "ok", agregarFotos: () => "ok", estadisticas: () => ({}), fotosDe: () => ({ error: "x" }), ordenarFotos: () => "ok" },
+      sitio: { publicar: () => 1, buscar: () => ({}), ver: () => ({}), editar: () => "ok", agregarFotos: () => "ok", estadisticas: () => ({}), fotosDe: () => ({ error: "x" }), ordenarFotos: () => "ok", busquedas: () => [], publicarBusqueda: () => "ok", ocultarBusqueda: () => "ok" },
       permitidos: new Set([FELIPE]), propio: { nombre: "Felipe", telefono: "1" }, urlSitio: "", dir: mkdtempSync(join(base, "voz-")), esperaTextoMs: 5,
     });
   const voz = { update_id: 1, message: { message_id: 1, from: { id: FELIPE }, chat: { id: FELIPE, type: "private" }, voice: { file_id: "v", duration: 8, mime_type: "audio/ogg" } } };
@@ -355,4 +358,20 @@ test("acceso real: el bot marca días ocupados y libres en el calendario de una 
   assert.deepEqual(datos.obtenerAdmin(id)?.calendario?.ocupado, [[`${y}-01-03`, `${y}-01-09`]]);
   assert.equal(datos.obtenerAdmin(id)?.precio, 110000);
   assert.deepEqual(datos.obtenerAdmin(id)?.datos, ["Dueños de Chabás", "Precio por noche"], "no toca los otros datos");
+});
+
+test("agente: publica los pedidos de Se busca que dieron permiso y pide confirmación para los otros", async () => {
+  const pedidas: { id: number; conPermiso?: boolean }[] = [];
+  const t = montar((_m, _u, yaUso) => {
+    if (!yaUso.includes("ver_pedidos_se_busca")) return usar("ver_pedidos_se_busca", {});
+    if (!yaUso.includes("publicar_pedido_se_busca")) return usar("publicar_pedido_se_busca", { id: 5, titulo: "Casa en alquiler", detalle: "2 dormitorios" });
+    return decirIA("Publiqué el n.º 5. El n.º 6 no dio permiso: preguntale.");
+  }, { sitio: {
+    busquedas: () => [{ id: 5, dioPermiso: true }, { id: 6, dioPermiso: false }],
+    publicarBusqueda: (id, c) => (pedidas.push({ id, conPermiso: c.conPermiso }), "ok: publicado"),
+  } });
+  await t.enviar("publicá las búsquedas pendientes");
+  await t.esperar();
+  assert.deepEqual(pedidas, [{ id: 5, conPermiso: false }]);
+  assert.ok(t.dichos.some((d) => /n\.º 6 no dio permiso/.test(d)));
 });

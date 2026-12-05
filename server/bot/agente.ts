@@ -102,6 +102,12 @@ export interface AccesoSitio {
   /** Reordena las fotos de un aviso. `orden` son posiciones actuales (1 = la primera). */
   ordenarFotos(id: number, orden: number[]): string;
   estadisticas(): unknown;
+  /** Pedidos de Se busca: los que esperan revisión y los que se muestran. Sin teléfonos. */
+  busquedas(): unknown;
+  /** Muestra (o renueva) un pedido en Se busca, sin nombre ni teléfono. `conPermiso`: Felipe confirma que la persona dijo que sí. */
+  publicarBusqueda(id: number, c: { titulo?: string; detalle?: string; conPermiso?: boolean }): string;
+  /** Deja de mostrar un pedido en Se busca (no lo borra). */
+  ocultarBusqueda(id: number): string;
 }
 
 /** Pasa un audio a texto. Recibe los bytes y la extensión (ogg, mp3, m4a…). */
@@ -218,6 +224,7 @@ PUBLICAR
 
 AVISOS DEL SITIO
 - buscar_avisos y ver_aviso para encontrar y mirar avisos (publicados, pendientes de vecinos, vendidos).
+- SE BUSCA: son pedidos de gente que busca algo (casa, auto…). Con ver_pedidos_se_busca ves cuáles esperan revisión y cuáles ya se muestran. Si Felipe pide "publicá las búsquedas pendientes", listalas en pocas líneas (n.º, qué buscan, si dieron permiso) y publicá con publicar_pedido_se_busca las que dieron permiso, escribiendo un título y un detalle prolijos y cortos (sin nombre ni teléfono). Las que NO dieron permiso NO las publiques por tu cuenta: decile cuáles son y que le pregunte a la persona (el panel tiene el botón «Pedirle permiso»); recién cuando Felipe te diga que le dijo que sí, publicala con conPermiso=true. Para sacar una del sitio, ocultar_pedido_se_busca (nunca se borran).
 - ver_fotos_de_aviso te deja MIRAR las fotos de un aviso (hasta 12). Usala cuando Felipe pida mejorar u ordenar un aviso: juzgá cuál es la mejor tapa (nítida, bien iluminada, que muestre el frente o lo principal), si hay fotos borrosas, oscuras o repetidas, y reordenalas con ordenar_fotos_de_aviso. No borra fotos: las malas van al final. Contale en una línea qué cambiaste y por qué.
 - Para "mejorá este aviso": mirá las fotos, revisá título y descripción, y proponele a Felipe los cambios antes de aplicarlos (el reorden de fotos podés hacerlo directo porque se puede deshacer).
 - editar_aviso cambia datos de un aviso existente (precio, título, descripción, reservado, marcarlo vendido, aprobar un pendiente con estado "publicado", o pasarlo a "pendiente" para sacarlo de la vista sin borrarlo: por ejemplo si Felipe dice "ponelo en pendiente", "sacalo un rato" u "ocultalo"). Antes de cambiar el estado de un aviso de un vecino, confirmalo con Felipe.
@@ -276,6 +283,14 @@ export const HERRAMIENTAS = [
   fn("ver_fotos_de_aviso", "Mira las fotos de un aviso que ya existe (hasta 12) para juzgarlas: cuál es la mejor para la tapa, si hay fotos borrosas, oscuras o repetidas. Después de llamarla, las imágenes te llegan en el mensaje siguiente.", { id: { type: "integer" } }, ["id"]),
   fn("ordenar_fotos_de_aviso", "Cambia el orden de las fotos de un aviso que ya existe. Los números son las posiciones actuales (1 = la primera = la tapa). Las que no nombres quedan al final, no se borran.", { id: { type: "integer" }, orden: { type: "array", items: { type: "integer" } } }, ["id", "orden"]),
   fn("ver_estadisticas", "Estado del sitio ahora: gente en vivo, visitas de hoy/7/30 días, avisos que más rinden, búsquedas, pendientes, errores, dólar."),
+  fn("ver_pedidos_se_busca", "Lista los pedidos de Se busca (gente que busca algo): los que esperan revisión, si la persona dio permiso para mostrarlo, y los que ya se muestran en el sitio."),
+  fn("publicar_pedido_se_busca", "Muestra un pedido en la sección Se busca del sitio (sin nombre ni teléfono), o lo renueva otros 30 días. Si la persona NO dio permiso, solo se puede con conPermiso=true, y eso únicamente cuando Felipe te confirmó que le preguntó y le dijo que sí.", {
+    id: { type: "integer" },
+    titulo: { type: "string", description: "Qué se busca, corto y claro (ej. «Casa en alquiler»). Opcional: si no, usa lo que escribió la persona." },
+    detalle: { type: "string", description: "Detalle corto (ej. «2 dormitorios, con patio, hasta $450.000»). Opcional." },
+    conPermiso: { type: "boolean", description: "true solo si Felipe confirmó que la persona aceptó que se publique." },
+  }, ["id"]),
+  fn("ocultar_pedido_se_busca", "Deja de mostrar un pedido en Se busca (no lo borra; se puede volver a mostrar).", { id: { type: "integer" } }, ["id"]),
 ];
 
 export const AYUDA = `Soy tu asistente de Vidriera Chabás. Hablame normal, como a una persona:
@@ -283,7 +298,8 @@ export const AYUDA = `Soy tu asistente de Vidriera Chabás. Hablame normal, como
 - Mandame los datos y las fotos de un aviso (o reenviá lo que te mandó el dueño) y te armo la ficha. Corregime lo que quieras y decime "publicalo".
 - Pedime cambios en avisos que ya están: "bajale el precio al Gol a 9.000", "sumale estas fotos al Punto", "marcá vendida la casa de Casilda".
 - Podés mandarme audios en vez de escribir.
-- Preguntame lo que quieras del sitio: "¿cuánta gente hay ahora?", "¿cómo vamos esta semana?".
+- Pedidos de Se busca: "¿qué búsquedas hay pendientes?", "publicá las búsquedas pendientes".
+- Preguntame lo que quieras del sitio: "¿cuánta gente hay ahora?", "¿cómo vamos esta semana?". Con /informe te paso el informe de la semana.
 
 Me acuerdo de lo que venimos hablando. /nuevo borra el borrador; /olvidar borra también la charla.`;
 
@@ -537,6 +553,22 @@ export function crearAgente(deps: DepsAgente) {
       }
       case "ver_estadisticas":
         return JSON.stringify(deps.sitio.estadisticas());
+      case "ver_pedidos_se_busca":
+        return JSON.stringify(deps.sitio.busquedas());
+      case "publicar_pedido_se_busca": {
+        const r = deps.sitio.publicarBusqueda(Number(args.id), {
+          titulo: typeof args.titulo === "string" ? args.titulo : undefined,
+          detalle: typeof args.detalle === "string" ? args.detalle : undefined,
+          conPermiso: args.conPermiso === true,
+        });
+        if (r.startsWith("ok")) t.hechas.push(`publiqué el pedido n.º ${args.id} en Se busca`);
+        return r;
+      }
+      case "ocultar_pedido_se_busca": {
+        const r = deps.sitio.ocultarBusqueda(Number(args.id));
+        if (r.startsWith("ok")) t.hechas.push(`saqué el pedido n.º ${args.id} de Se busca`);
+        return r;
+      }
       default:
         return JSON.stringify({ ok: false, error: `No existe la herramienta ${nombre}` });
     }

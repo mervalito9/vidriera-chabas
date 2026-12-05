@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { copyFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { LIMITES } from "../../shared/config.ts";
+import { DIAS_SE_BUSCAN, LIMITES } from "../../shared/config.ts";
 import type { AvisoAdmin, NuevoAviso } from "../../shared/tipos.ts";
 import { validarAviso } from "../../shared/validar.ts";
 import * as datos from "../db.ts";
@@ -140,5 +140,30 @@ export function crearAccesoSitio(urlSitio: string): AccesoSitio {
     },
 
     estadisticas: fotoDelSitio,
+
+    busquedas() {
+      const hoy = Date.now();
+      return datos.listarBusquedas().slice(0, 40).map((b) => {
+        const visibleHasta = b.publicaDesde ? Date.parse(b.publicaDesde) + DIAS_SE_BUSCAN * 864e5 : 0;
+        return {
+          id: b.id, rubro: b.rubro, queBusca: b.titulo || b.que, detalle: b.detalle || undefined, presupuesto: b.presupuesto || undefined,
+          dioPermiso: b.permiso, seMuestraEnElSitio: visibleHasta > hoy, llego: b.creadoEn,
+          estado: visibleHasta > hoy ? "se muestra" : b.publicaDesde ? "se mostró y venció" : b.permiso ? "espera tu OK (dio permiso)" : "espera: no dio permiso todavía",
+        };
+      });
+    },
+    publicarBusqueda(id, c) {
+      const b = datos.listarBusquedas().find((x) => x.id === id);
+      if (!b) return `error: no existe el pedido n.º ${id}`;
+      if (!b.permiso && !c.conPermiso) return `error: el pedido n.º ${id} no tiene permiso para mostrarse. Preguntale a la persona y, si dice que sí, publicalo con conPermiso=true.`;
+      const titulo = (c.titulo ?? (b.titulo || b.que)).replace(/\s+/g, " ").trim().slice(0, 60);
+      const detalle = (c.detalle ?? (b.detalle || (b.presupuesto ? `Hasta ${b.presupuesto.replace(/^hasta\s*/i, "")}` : ""))).replace(/\s+/g, " ").trim().slice(0, 80);
+      const r = datos.cambiarBusqueda(id, { publica: true, titulo, detalle, conPermiso: c.conPermiso === true });
+      return r === "ok" ? `ok: el pedido n.º ${id} ya se muestra en Se busca por ${DIAS_SE_BUSCAN} días: «${titulo}${detalle ? ` · ${detalle}` : ""}». ${urlSitio}/#se-buscan` : `error: no se pudo (${r})`;
+    },
+    ocultarBusqueda(id) {
+      const r = datos.cambiarBusqueda(id, { publica: false });
+      return r === "ok" ? `ok: el pedido n.º ${id} ya no se muestra (sigue guardado).` : `error: no existe el pedido n.º ${id}`;
+    },
   };
 }
