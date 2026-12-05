@@ -120,6 +120,17 @@ export function registrarNotif(req: IncomingMessage, accion: string): void {
   if (primeraVez(fecha, `${visitante(req, fecha)}:n${accion}`)) sumar(fecha, `notif:${accion}`);
 }
 
+/** Lo que se mide en la portada. "a:" o "b:" adelante dice qué versión de portada veía la persona. */
+const EVENTO = /^[ab]:(ve|buscar|sebusca|pedido|cat:[a-z]{2,12}|publicar:(portada|menu|barra)|aviso:(1|2|3|4|5-8|9mas)|scroll:(25|50|75|100)|menu:[a-z-]{2,24})$/;
+export const esEventoValido = (e: string): boolean => EVENTO.test(e);
+
+/** Un toque o una acción en la portada. Una vez por persona, evento y día (así se lee como "cuántas personas"). */
+export function registrarEvento(req: IncomingMessage, e: string): void {
+  if (!EVENTO.test(e)) return;
+  const fecha = hoy();
+  if (primeraVez(fecha, `${visitante(req, fecha)}:e${e}`)) sumar(fecha, `ev:${e}`);
+}
+
 /** Un clic en "Hablar por WhatsApp". Una vez por persona, aviso y día. Devuelve si contó. */
 export function registrarContacto(req: IncomingMessage, avisoId: number): boolean {
   const fecha = hoy();
@@ -202,6 +213,7 @@ export function resumen(dias: number): ResumenEstadisticas {
     avisosEstado: estados,
     portada: { entran: por(actual, "portada:entran"), siguen: por(actual, "portada:siguen") },
     novedades: { ven: por(actual, "notif:ve"), abren: por(actual, "notif:abre"), toques: [...ACCIONES_NOTIF].filter((a) => a !== "ve" && a !== "abre").map((a) => ({ que: a, n: por(actual, `notif:${a}`) })).filter((x) => x.n > 0) },
+    eventos: [...agrupar("ev:")].map(([clave, n]) => ({ clave, n })).sort((a, b) => a.clave.localeCompare(b.clave)),
     desde: primera.f,
   };
 }

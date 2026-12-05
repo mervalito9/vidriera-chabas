@@ -5,6 +5,7 @@ import { ir } from "../router.ts";
 import type { RubroId } from "../../../shared/tipos.ts";
 import { IconoRubro } from "./Iconos.tsx";
 import { PORTADA_B } from "../pruebas.ts";
+import { slug } from "../../../shared/texto.ts";
 
 /** Accesos con ícono: lo que más se busca, a un toque. */
 const ACCESOS: [string, string, RubroId | "todo"][] = [
@@ -42,7 +43,7 @@ export function Menu({ ruta }: { ruta: string }) {
             <a href={ir("inicio")} className="menu-inicio" aria-current={actual("inicio")}><img src="assets/img/icono-app.svg" alt="" width="28" height="28" />Inicio</a>
             <button type="button" className="menu-x" aria-label="Cerrar el menú" onClick={cerrar}>×</button>
           </div>
-          <a className="btn btn-main menu-publicar" href={ir("publicar")}>Publicar gratis</a>
+          <a className="btn btn-main menu-publicar" href={ir("publicar")} data-ev="publicar:menu">Publicar gratis</a>
           {PORTADA_B ? <MenuSecciones /> : <>
           <nav aria-label="Buscar avisos">
             <p className="menu-t2">¿Qué buscás?</p>
@@ -94,7 +95,7 @@ function MenuSecciones() {
           <p className="pl-t">{t}</p>
           <div className="pl-lista">
             {filas.map(([href, ico, titulo, bajada, clase, afuera]) => (
-              <a key={titulo} href={href} {...(afuera ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+              <a key={titulo} href={href} data-ev={`menu:${slug(titulo)}`} {...(afuera ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                 <span className={clase ? `pl-ico ${clase}` : "pl-ico"}>{ICO[ico]}</span>
                 <span className="pl-txt"><b>{titulo}</b><small>{bajada}</small></span>
               </a>

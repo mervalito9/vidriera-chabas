@@ -1,6 +1,7 @@
 // Mide páginas vistas y búsquedas para las estadísticas del panel. Sin cookies, sin servicios externos.
 // Si algo falla, no pasa nada: nunca molesta al visitante.
 import { clarityPantalla } from "./clarity.ts";
+import { PORTADA_B } from "./pruebas.ts";
 
 declare const __VISTA_PREVIA__: boolean;
 /** En la vista previa (sin servidor) no hay a quién mandarle nada. */
@@ -28,11 +29,42 @@ function latir(): void {
 window.setInterval(latir, 30_000);
 document.addEventListener("visibilitychange", latir);
 
+// ---------- Qué toca la gente en la portada (para comparar la portada actual con la B) ----------
+const VERSION = PORTADA_B ? "b" : "a";
+/** Un evento de la portada. El servidor lo cuenta una vez por persona y día. */
+export function medirEvento(e: string): void {
+  if (enAdmin) return;
+  mandar({ t: "ev", e: `${VERSION}:${e}` });
+}
+// Cualquier cosa marcada con data-ev="…" se mide sola al tocarla; los avisos de la portada, por el puesto que ocupan.
+document.addEventListener("click", (ev) => {
+  const t = ev.target instanceof Element ? ev.target : null;
+  if (!t) return;
+  const marcado = t.closest("[data-ev]");
+  if (marcado) medirEvento(marcado.getAttribute("data-ev") ?? "");
+  if (paginaActual !== "inicio") return;
+  const tarjeta = t.closest(".pb-grid > a.pb-card, .grid.feed > a.card");
+  if (tarjeta?.parentElement) {
+    const puesto = [...tarjeta.parentElement.children].filter((c) => c.matches("a.pb-card, a.card")).indexOf(tarjeta) + 1;
+    medirEvento(`aviso:${puesto <= 4 ? puesto : puesto <= 8 ? "5-8" : "9mas"}`);
+  }
+}, { capture: true, passive: true });
+// Hasta dónde bajan en la portada: 25, 50, 75 y 100 %.
+let hondura = 0;
+window.addEventListener("scroll", () => {
+  if (paginaActual !== "inicio") return;
+  const alto = document.documentElement.scrollHeight - window.innerHeight;
+  if (alto <= 0) return;
+  const pct = ((window.scrollY / alto) * 100) | 0;
+  for (const marca of [25, 50, 75, 100]) if (pct >= marca - 2 && hondura < marca) { hondura = marca; medirEvento(`scroll:${marca}`); }
+}, { passive: true });
+
 /** Cada vez que cambia la página (también la primera). */
 export function medirPagina(nombre: string, param: string): void {
   clarityPantalla(nombre);
   enAdmin = nombre === "admin";
   if (enAdmin) return;
+  if (nombre === "inicio") { hondura = 0; medirEvento("ve"); }
   paginaActual = param ? `${nombre}--${param}` : nombre;
   latir();
   const aviso = nombre === "aviso" && /^\d+$/.test(param) ? Number(param) : null;

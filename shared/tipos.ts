@@ -239,6 +239,8 @@ export interface ResumenEstadisticas {
   portada: { entran: number; siguen: number };
   /** Campanita de novedades (desde el 27/11/2026): cuántos la vieron con número, cuántos la abrieron y qué tocaron. */
   novedades: { ven: number; abren: number; toques: { que: string; n: number }[] };
+  /** Qué toca la gente en la portada, por versión ("a:" la actual, "b:" la de prueba). Personas por día y evento. */
+  eventos: { clave: string; n: number }[];
   desde: string | null;
 }
 

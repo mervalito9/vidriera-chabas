@@ -75,6 +75,8 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
         </section>
       )}
 
+      {d.eventos?.length > 0 && <PortadaAB eventos={d.eventos} />}
+
       {sinDatos ? (
         <p className="estad-vacio">Todavía no hay visitas medidas en este período. Se empiezan a contar desde ahora: volvé en unos días.</p>
       ) : (
@@ -192,6 +194,37 @@ function Cruce({ titulo, filas }: { titulo: string; filas: Resumen["rubros"] }) 
           <tbody>{filas.map((f) => <tr key={f.nombre}><td>{f.nombre}</td><td>{f.vistas}</td><td><b>{f.contactos}</b></td></tr>)}</tbody>
         </table>
       )}
+    </section>
+  );
+}
+
+/** Portada actual (A) contra la de prueba (B): de cada 100 que la vieron, cuántos hicieron cada cosa. */
+const FILAS_AB: [string, (k: string) => boolean][] = [
+  ["Tocaron un aviso", (k) => k.startsWith("aviso:")],
+  ["…el 1.º o el 2.º", (k) => k === "aviso:1" || k === "aviso:2"],
+  ["Tocaron Publicar", (k) => k.startsWith("publicar:")],
+  ["Tocaron una categoría", (k) => k.startsWith("cat:")],
+  ["Buscaron", (k) => k === "buscar"],
+  ["Tocaron Se busca / pedido", (k) => k === "sebusca" || k === "pedido"],
+  ["Bajaron hasta la mitad", (k) => k === "scroll:50"],
+  ["Bajaron hasta el final", (k) => k === "scroll:100"],
+];
+function PortadaAB({ eventos }: { eventos: { clave: string; n: number }[] }) {
+  const de = (v: "a" | "b", ok: (k: string) => boolean) => eventos.filter((e) => e.clave.startsWith(`${v}:`) && ok(e.clave.slice(2))).reduce((s, e) => s + e.n, 0);
+  const ven = { a: de("a", (k) => k === "ve"), b: de("b", (k) => k === "ve") };
+  const conB = ven.b > 0;
+  const pct = (v: "a" | "b", ok: (k: string) => boolean) => (ven[v] ? `${Math.min(100, Math.round((de(v, ok) / ven[v]) * 100))}%` : "—");
+  return (
+    <section className="estad-bloque estad-portada">
+      <h3>🏠 Qué hace la gente en la portada</h3>
+      <p className="small">De cada 100 personas que vieron la portada, cuántas hicieron cada cosa{conB ? ". A es la portada de siempre; B, la de prueba (?portadab=1)." : "."}</p>
+      <table className="estad-tabla">
+        <thead><tr><th></th><th>{conB ? "A · actual" : "Portada"}</th>{conB && <th>B · prueba</th>}</tr></thead>
+        <tbody>
+          <tr><td>La vieron (personas)</td><td>{fmtNum(ven.a)}</td>{conB && <td>{fmtNum(ven.b)}</td>}</tr>
+          {FILAS_AB.map(([t, ok]) => <tr key={t}><td>{t}</td><td>{pct("a", ok)}</td>{conB && <td>{pct("b", ok)}</td>}</tr>)}
+        </tbody>
+      </table>
     </section>
   );
 }

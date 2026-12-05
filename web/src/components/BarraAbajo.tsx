@@ -32,7 +32,7 @@ export function BarraAbajo({ ruta }: { ruta: string }) {
   return (
     <nav className="barra-abajo" aria-label="Navegación principal">
       {items.map(([k, t, ico]) => (
-        <a key={k} href={ir(k)} className={k === "publicar" ? "ba-publicar" : undefined} aria-current={activo(k) ? "page" : undefined}>
+        <a key={k} href={ir(k)} className={k === "publicar" ? "ba-publicar" : undefined} data-ev={k === "publicar" ? "publicar:barra" : undefined} aria-current={activo(k) ? "page" : undefined}>
           <span className="ba-ico">{ICONOS[ico]}</span>
           <span className="ba-txt">{t}</span>
         </a>

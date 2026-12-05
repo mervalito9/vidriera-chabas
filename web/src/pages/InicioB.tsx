@@ -15,6 +15,7 @@ import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { buscarDesdePortada } from "./Listado.tsx";
+import { medirEvento } from "../medir.ts";
 
 const p = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 const ICONOS = {
@@ -102,7 +103,7 @@ export function InicioB() {
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
   const orden = useMemo(() => rotar(reales.filter(CATS.find((c) => c[0] === actual)![3]), ahora), [reales, actual, ahora]);
   const elegir = (c: Cat) => { setCat(c); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
-  const buscar = (e: FormEvent) => { e.preventDefault(); buscarDesdePortada(texto); };
+  const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
   const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[Math.abs(turnoDe(ahora)) % pedidos.datos.length] : null;
   const nombre = cats.find((c) => c.id === actual)?.nombre ?? "Todos";
 
@@ -111,7 +112,7 @@ export function InicioB() {
     const { presupuesto, resto } = partirDetalle(sb.detalle);
     const otros = pedidos.estado === "listo" ? pedidos.datos.length - 1 : 0;
     tarjetas.splice(4, 0, (
-      <a key="sebusca" className="pb-sebusca" href={ir("se-buscan")}>
+      <a key="sebusca" className="pb-sebusca" href={ir("se-buscan")} data-ev="sebusca">
         <span className="pb-sb-t">{ICONOS.megafono}Se busca</span>
         <b>{sb.titulo}{resto ? `: ${resto.charAt(0).toLowerCase()}${resto.slice(1)}` : ""}{presupuesto ? `, ${presupuesto.toLowerCase()}` : ""}</b>
         <span>{otros > 0 ? `Y ${otros} ${otros === 1 ? "pedido" : "pedidos"} más de gente de la zona. ` : ""}<span className="pb-sb-cta">¿Tenés uno? <span className="pb-flecha" aria-hidden="true">→</span></span></span>
@@ -130,21 +131,21 @@ export function InicioB() {
       </div>
       <section className="wrap pb-intro">
         <p className="pb-lema">Casas, autos y más de <em>Chabás y la zona</em>, directo con el dueño.</p>
-        <a className="btn btn-main pb-publicar" href={ir("publicar")}><IconoMas />Publicar gratis</a>
+        <a className="btn btn-main pb-publicar" href={ir("publicar")} data-ev="publicar:portada"><IconoMas />Publicar gratis</a>
       </section>
       <nav className="pb-cats" aria-label="Categorías">
         {cats.map((c) => (
-          <button key={c.id} type="button" className={c.id === actual ? "pb-cat activa" : "pb-cat"} aria-pressed={c.id === actual} onClick={() => elegir(c.id)}>
+          <button key={c.id} type="button" className={c.id === actual ? "pb-cat activa" : "pb-cat"} aria-pressed={c.id === actual} data-ev={`cat:${c.id}`} onClick={() => elegir(c.id)}>
             <span className="pb-cat-ico">{ICONOS[c.ico]}</span>{c.nombre}
           </button>
         ))}
-        {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")}><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
+        {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")} data-ev="cat:vacaciones"><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
       </nav>
       <section className="wrap" aria-labelledby="pb-titulo">
         <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>
         {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className="pb-grid">{tarjetas}</div>}
         {datos && datos.total > reales.length && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
-        <a className="pb-pedido" href={ir("busco")}><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>
+        <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>
       </section>
     </div>
   );

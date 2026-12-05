@@ -9,6 +9,7 @@ import { Preguntas } from "../components/Preguntas.tsx";
 import { SeBuscanPortada } from "../components/SeBuscan.tsx";
 import { FEED, PORTADA_B, PORTADA_NUEVA } from "../pruebas.ts";
 import { InicioB } from "./InicioB.tsx";
+import { medirEvento } from "../medir.ts";
 import { SE_BUSCAN_ACTIVO } from "../seBuscan.ts";
 import { Tarjeta, Vacio } from "../components/Tarjeta.tsx";
 import { useAparecer, useCarga, useTitulo } from "../hooks.ts";
@@ -65,7 +66,7 @@ function InicioA() {
   // Con ejemplos: 3 inmuebles y 3 vehículos. Con avisos reales: los 8 más nuevos, intercalando rubros, arriba de todo.
   const [pestana, setPestana] = useState<"recientes" | "inmuebles" | "vehiculos" | "bajaron">("recientes");
   const [texto, setTexto] = useState("");
-  const buscar = (e: FormEvent) => { e.preventDefault(); buscarDesdePortada(texto); };
+  const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
   const reales = datos && !soloEjemplos ? datos.avisos : [];
   const bajaron = reales.filter((a) => a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior);
   const PESTANAS = [
@@ -118,7 +119,7 @@ function InicioA() {
       {!soloEjemplos && !(PORTADA_NUEVA && reales.length < 12) && PESTANAS.filter(([, , n]) => n > 0).length > 2 && (
         <div className="pestanas-home" role="tablist" aria-label="Qué avisos mostrar">
           {PESTANAS.filter(([, , n]) => n > 0).map(([id, nombre]) => (
-            <button key={id} type="button" role="tab" aria-selected={pestana === id} className={pestana === id ? "activa" : ""} onClick={() => setPestana(id)}>{nombre}</button>
+            <button key={id} type="button" role="tab" aria-selected={pestana === id} className={pestana === id ? "activa" : ""} data-ev={`cat:${id}`} onClick={() => setPestana(id)}>{nombre}</button>
           ))}
         </div>
       )}
@@ -145,7 +146,7 @@ function InicioA() {
               <input id="buscar-home" type="search" maxLength={60} placeholder="¿Qué buscás? Casa, terreno, Hilux…" autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
               <button type="submit" className="btn btn-dark"><IconoBuscar /><span>Buscar</span></button>
             </form>
-            <a className="btn btn-main publicar-home" href={ir("publicar")}><IconoMas />Publicar gratis</a>
+            <a className="btn btn-main publicar-home" href={ir("publicar")} data-ev="publicar:portada"><IconoMas />Publicar gratis</a>
             {PORTADA_NUEVA && <a className="dudas-wa" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, "Hola Felipe! Te escribo por Vidriera Chabás.")}>¿Dudas? Escribime por WhatsApp</a>}
             {!sinCuadros && <div className="rubros">
               {PRINCIPALES.map((r) => (
