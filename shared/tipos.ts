@@ -241,6 +241,17 @@ export interface ResumenEstadisticas {
   novedades: { ven: number; abren: number; toques: { que: string; n: number }[] };
   /** Qué toca la gente en la portada, por versión ("a:" la actual, "b:" la de prueba). Personas por día y evento. */
   eventos: { clave: string; n: number }[];
+  /** Salud del sitio: la métrica principal (avisos con contacto en sus primeros 7 días) y lo que la explica. Últimos 30-60 días. */
+  salud: {
+    avisosEvaluados: number;
+    conContactoEn7Dias: number;
+    diasHastaPrimerContacto: number | null;
+    sinContacto: { id: number; titulo: string; aperturas7: number; problema: "mejorar el aviso" | "se ve poco" }[];
+    contactosCada100Aperturas: number | null;
+    fuentes: { fuente: string; visitas: number; contactos: number }[];
+    publicar: { abrieronElFormulario: number; enviados: number; aprobados: number; horasHastaAprobar: number | null };
+    seBusca: { pedidosNuevos: number; publicadosHaceMasDe7Dias: number };
+  };
   desde: string | null;
 }
 

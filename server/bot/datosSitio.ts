@@ -26,6 +26,7 @@ export function fotoDelSitio(): unknown {
     hoy: { ...hoy.total, portada: hoy.portada, campanitaDeNovedades: hoy.novedades },
     ultimos7dias: { total: semana.total, campanitaDeNovedades: semana.novedades, semanaAnterior: semana.anterior, porDia: semana.serie, avisosQueMasRinden: semana.avisos.slice(0, 5), deDondeVienen: semana.origenes.slice(0, 6), loQueBuscan: semana.busquedas.slice(0, 8), buscaronYNoEncontraron: semana.sinResultados.slice(0, 8), portada: semana.portada, toquesEnLaPortada: semana.eventos },
     ultimos30dias: { total: mes.total, mesAnterior: mes.anterior, avisosQueMasRinden: mes.avisos.slice(0, 10), rubros: mes.rubros, pueblos: mes.pueblos, deDondeVienen: mes.origenes.slice(0, 6) },
+    saludDelSitio: semana.salud,
     medicionDesde: mes.desde,
     avisos: {
       cantidadPorEstado: avisos.filter((a) => !a.ejemplo).reduce<Record<string, number>>((c, a) => ({ ...c, [a.estado]: (c[a.estado] ?? 0) + 1 }), {}),

@@ -100,7 +100,11 @@ export function registrarPagina(req: IncomingMessage, d: { pagina?: string; entr
   // ¿Pasan de la portada? Cuenta a quien entró por la portada y, de esos, a quien después abrió otra pantalla (una vez por persona y día).
   if (d.pagina === "inicio" && d.entrada && primeraVez(fecha, `${v}:ep`)) sumar(fecha, "portada:entran");
   if (d.pagina && d.pagina !== "inicio" && !d.entrada && entroPorPortada(fecha, v) && primeraVez(fecha, `${v}:sig`)) sumar(fecha, "portada:siguen");
-  if (primeraVez(fecha, v)) sumar(fecha, "personas", `de:${origenDe(d.de, d.ref, d.propio)}`);
+  if (primeraVez(fecha, v)) {
+    const origen = origenDe(d.de, d.ref, d.propio);
+    sumar(fecha, "personas", `de:${origen}`);
+    primeraVez(fecha, `${v}:o=${origen}`); // para saber de dónde vino quien después escribe por WhatsApp
+  }
   sumar(fecha, "paginas");
   if (d.avisoId) {
     const a = infoAviso(d.avisoId);
@@ -121,7 +125,7 @@ export function registrarNotif(req: IncomingMessage, accion: string): void {
 }
 
 /** Lo que se mide en la portada. "a:" o "b:" adelante dice qué versión de portada veía la persona. */
-const EVENTO = /^[ab]:(ve|buscar|sebusca|pedido|cat:[a-z]{2,12}|publicar:(portada|menu|barra)|aviso:(1|2|3|4|5-8|9mas)|scroll:(25|50|75|100)|menu:[a-z-]{2,24})$/;
+const EVENTO = /^[ab]:(ve|buscar|sebusca|pedido|form-publicar|cat:[a-z]{2,12}|publicar:(portada|menu|barra)|aviso:(1|2|3mas)|p1:\d{1,7}|scroll:100|menu:[a-z-]{2,24})$/;
 export const esEventoValido = (e: string): boolean => EVENTO.test(e);
 
 /** Un toque o una acción en la portada. Una vez por persona, evento y día (así se lee como "cuántas personas"). */
@@ -137,6 +141,8 @@ export function registrarContacto(req: IncomingMessage, avisoId: number): boolea
   const a = infoAviso(avisoId);
   if (!a || !primeraVez(fecha, `${visitante(req, fecha)}:c${a.id}`)) return false;
   sumar(fecha, "contactos", `a:${a.id}:c`, `r:${a.rubro}:c`, `p:${a.pueblo}:c`);
+  const o = db.prepare("SELECT marca FROM estad_vis WHERE fecha = ? AND marca LIKE ?").get(fecha, `${visitante(req, fecha)}:o=%`) as { marca: string } | undefined;
+  if (o) sumar(fecha, `cde:${o.marca.split(":o=")[1]}`);
   return true;
 }
 
@@ -148,6 +154,62 @@ export function registrarBusqueda(req: IncomingMessage, q: string, resultados: n
   if (!primeraVez(fecha, `${visitante(req, fecha)}:b${texto}`)) return;
   sumar(fecha, `b:${texto}`);
   if (resultados === 0) sumar(fecha, `b0:${texto}`);
+}
+
+// ---------- Salud del sitio (informe de métricas del 05/12/2026) ----------
+// Métrica principal: de los avisos que ya cumplieron 7 días publicados (en los últimos 60), cuántos recibieron al menos
+// un contacto por WhatsApp en esos 7 días. La explican: contactos cada 100 aperturas, días hasta el primer contacto,
+// avisos sin contactos (con muchas aperturas: hay que mejorarlos; con pocas: no se ven), contactos por fuente,
+// el embudo de publicar y los pedidos de Se busca que siguen esperando.
+const sumarDiasISO = (f: string, n: number): string => hoy(new Date(Date.parse(`${f}T12:00:00-03:00`) + n * 864e5));
+const mediana = (xs: number[]): number | null => {
+  if (!xs.length) return null;
+  const o = [...xs].sort((a, b) => a - b), m = o.length >> 1;
+  return o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2;
+};
+
+export function salud(): ResumenEstadisticas["salud"] {
+  const hoyF = hoy();
+  const lim = hoy(new Date(Date.now() - 60 * 864e5));
+  const avisos = db.prepare("SELECT id, titulo, estado, publicado_en FROM avisos WHERE ejemplo = 0 AND publicado_en IS NOT NULL AND publicado_en >= ?")
+    .all(`${lim}T00:00:00Z`) as { id: number; titulo: string; estado: string; publicado_en: string }[];
+  const contar = (id: number, desde: string, hasta: string, suf: string) =>
+    (db.prepare("SELECT COALESCE(SUM(valor),0) AS n FROM estad WHERE clave = ? AND fecha >= ? AND fecha <= ?").get(`a:${id}:${suf}`, desde, hasta) as { n: number }).n;
+  const diasHasta = (id: number, desde: string): number | null => {
+    const f = db.prepare("SELECT MIN(fecha) AS f FROM estad WHERE clave = ? AND fecha >= ?").get(`a:${id}:c`, desde) as { f: string | null };
+    return f.f ? Math.round((Date.parse(`${f.f}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 864e5) : null;
+  };
+  const cumplidos = avisos.map((a) => ({ ...a, dia: hoy(new Date(a.publicado_en)) })).filter((a) => sumarDiasISO(a.dia, 7) <= hoyF);
+  const conDatos = cumplidos.map((a) => {
+    const fin = sumarDiasISO(a.dia, 6);
+    return { id: a.id, titulo: a.titulo, estado: a.estado, contactos7: contar(a.id, a.dia, fin, "c"), aperturas7: contar(a.id, a.dia, fin, "v"), primer: diasHasta(a.id, a.dia) };
+  });
+  const conContacto = conDatos.filter((a) => a.contactos7 > 0).length;
+  const sinContacto = conDatos.filter((a) => a.contactos7 === 0 && a.estado === "publicado")
+    .sort((a, b) => b.aperturas7 - a.aperturas7).slice(0, 5)
+    .map((a) => ({ id: a.id, titulo: a.titulo, aperturas7: a.aperturas7, problema: a.aperturas7 >= 30 ? "mejorar el aviso" as const : "se ve poco" as const }));
+
+  const desde30 = hoy(new Date(Date.now() - 29 * 864e5));
+  const filas = db.prepare("SELECT clave, SUM(valor) AS n FROM estad WHERE fecha >= ? AND (clave IN ('vistas','contactos') OR clave LIKE 'de:%' OR clave LIKE 'cde:%' OR clave LIKE 'ev:_:form-publicar') GROUP BY clave")
+    .all(desde30) as { clave: string; n: number }[];
+  const v = (c: string) => filas.filter((f) => f.clave === c).reduce((s, f) => s + f.n, 0);
+  const fuentes = filas.filter((f) => f.clave.startsWith("de:")).map((f) => ({ fuente: f.clave.slice(3), visitas: f.n, contactos: v(`cde:${f.clave.slice(3)}`) }))
+    .sort((a, b) => b.visitas - a.visitas);
+  const enviados = db.prepare("SELECT creado_en, publicado_en FROM avisos WHERE ejemplo = 0 AND creado_en >= ?").all(`${desde30}T00:00:00Z`) as { creado_en: string; publicado_en: string | null }[];
+  const horas = enviados.filter((a) => a.publicado_en).map((a) => (Date.parse(a.publicado_en!) - Date.parse(a.creado_en)) / 36e5).filter((h) => h >= 0);
+  const pedidos = db.prepare("SELECT COUNT(*) AS n FROM busquedas WHERE creado_en >= ?").get(`${desde30}T00:00:00Z`) as { n: number };
+  const esperando = db.prepare("SELECT COUNT(*) AS n FROM busquedas WHERE publica_desde IS NOT NULL AND publica_desde <= ?").get(new Date(Date.now() - 7 * 864e5).toISOString()) as { n: number };
+
+  return {
+    avisosEvaluados: conDatos.length,
+    conContactoEn7Dias: conContacto,
+    diasHastaPrimerContacto: mediana(conDatos.map((a) => a.primer).filter((d): d is number => d !== null)),
+    sinContacto,
+    contactosCada100Aperturas: v("vistas") ? Math.round((v("contactos") / v("vistas")) * 1000) / 10 : null,
+    fuentes,
+    publicar: { abrieronElFormulario: v("ev:a:form-publicar") + v("ev:b:form-publicar"), enviados: enviados.length, aprobados: horas.length, horasHastaAprobar: mediana(horas) },
+    seBusca: { pedidosNuevos: pedidos.n, publicadosHaceMasDe7Dias: esperando.n },
+  };
 }
 
 // ---------- Resumen para el panel ----------
@@ -213,6 +275,7 @@ export function resumen(dias: number): ResumenEstadisticas {
     avisosEstado: estados,
     portada: { entran: por(actual, "portada:entran"), siguen: por(actual, "portada:siguen") },
     novedades: { ven: por(actual, "notif:ve"), abren: por(actual, "notif:abre"), toques: [...ACCIONES_NOTIF].filter((a) => a !== "ve" && a !== "abre").map((a) => ({ que: a, n: por(actual, `notif:${a}`) })).filter((x) => x.n > 0) },
+    salud: salud(),
     eventos: [...agrupar("ev:")].map(([clave, n]) => ({ clave, n })).sort((a, b) => a.clave.localeCompare(b.clave)),
     desde: primera.f,
   };

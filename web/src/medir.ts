@@ -46,25 +46,31 @@ document.addEventListener("click", (ev) => {
   const tarjeta = t.closest(".pb-grid > a.pb-card, .grid.feed > a.card");
   if (tarjeta?.parentElement) {
     const puesto = [...tarjeta.parentElement.children].filter((c) => c.matches("a.pb-card, a.card")).indexOf(tarjeta) + 1;
-    medirEvento(`aviso:${puesto <= 4 ? puesto : puesto <= 8 ? "5-8" : "9mas"}`);
+    medirEvento(`aviso:${puesto <= 2 ? puesto : "3mas"}`);
   }
 }, { capture: true, passive: true });
-// Hasta dónde bajan en la portada: 25, 50, 75 y 100 %.
-let hondura = 0;
+// Si llegan al final de la portada (con pocos avisos, los cortes intermedios no dicen nada).
+let alFinal = false;
 window.addEventListener("scroll", () => {
-  if (paginaActual !== "inicio") return;
+  if (paginaActual !== "inicio" || alFinal) return;
   const alto = document.documentElement.scrollHeight - window.innerHeight;
-  if (alto <= 0) return;
-  const pct = ((window.scrollY / alto) * 100) | 0;
-  for (const marca of [25, 50, 75, 100]) if (pct >= marca - 2 && hondura < marca) { hondura = marca; medirEvento(`scroll:${marca}`); }
+  if (alto > 0 && window.scrollY >= alto - 40) { alFinal = true; medirEvento("scroll:100"); }
 }, { passive: true });
+/** Qué aviso estaba primero cuando la persona vio la portada: separa "la portada anda mejor" de "ese aviso es bueno". */
+let ultimoPrimero = 0;
+export function medirPrimero(id: number | undefined): void {
+  if (!id || id === ultimoPrimero) return;
+  ultimoPrimero = id;
+  medirEvento(`p1:${id}`);
+}
 
 /** Cada vez que cambia la página (también la primera). */
 export function medirPagina(nombre: string, param: string): void {
   clarityPantalla(nombre);
   enAdmin = nombre === "admin";
   if (enAdmin) return;
-  if (nombre === "inicio") { hondura = 0; medirEvento("ve"); }
+  if (nombre === "inicio") { alFinal = false; ultimoPrimero = 0; medirEvento("ve"); }
+  if (nombre === "publicar") medirEvento("form-publicar");
   paginaActual = param ? `${nombre}--${param}` : nombre;
   latir();
   const aviso = nombre === "aviso" && /^\d+$/.test(param) ? Number(param) : null;

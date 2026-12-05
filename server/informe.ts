@@ -18,7 +18,7 @@ export function tocaInforme(ahora: Date, ultimoEnviado: string): boolean {
   return a.dia === 1 && a.hora >= 9 && ultimoEnviado !== a.fecha;
 }
 
-const pct = (n: number, de: number): string => (de > 0 ? `${Math.round((n / de) * 100)}%` : "—");
+const pct = (n: number, de: number): string => (de > 0 ? `${Math.round((n / de) * 100)}% (${n} de ${de})` : "—");
 
 /** Los números de la semana, cortos, para el informe (y para la IA). */
 export function numerosDeLaSemana(r: ResumenEstadisticas): string {
@@ -32,10 +32,22 @@ export function numerosDeLaSemana(r: ResumenEstadisticas): string {
       `el 1.º o 2.º ${pct(ev(v, (k) => k === "aviso:1" || k === "aviso:2"), ven)}, Publicar ${pct(ev(v, (k) => k.startsWith("publicar:")), ven)}, ` +
       `una categoría ${pct(ev(v, (k) => k.startsWith("cat:")), ven)}, buscaron ${pct(ev(v, (k) => k === "buscar"), ven)}, llegaron al final ${pct(ev(v, (k) => k === "scroll:100"), ven)}.`;
   };
+  const s = r.salud;
+  const saludTxt = s ? [
+    s.avisosEvaluados ? `MÉTRICA PRINCIPAL: avisos con al menos 1 contacto en sus primeros 7 días: ${pct(s.conContactoEn7Dias, s.avisosEvaluados)} (avisos publicados en los últimos 60 días que ya cumplieron 7).` : "MÉTRICA PRINCIPAL: todavía no hay avisos con 7 días cumplidos para evaluar.",
+    s.diasHastaPrimerContacto !== null ? `Días hasta el primer contacto (mediana): ${s.diasHastaPrimerContacto}.` : "",
+    s.contactosCada100Aperturas !== null ? `Contactos cada 100 aperturas de aviso (30 días): ${s.contactosCada100Aperturas}.` : "",
+    s.sinContacto.length ? `Avisos sin ningún contacto en sus primeros 7 días: ${s.sinContacto.map((a) => `«${a.titulo}» con ${a.aperturas7} aperturas → ${a.problema}`).join("; ")}.` : "",
+    s.fuentes.length ? `Contactos por fuente (30 días): ${s.fuentes.slice(0, 5).map((f) => `${f.fuente} ${f.contactos} contactos de ${f.visitas} visitas`).join("; ")}.` : "",
+    `Publicar (30 días): abrieron el formulario ${s.publicar.abrieronElFormulario}, enviaron ${s.publicar.enviados}, aprobados ${s.publicar.aprobados}${s.publicar.horasHastaAprobar !== null ? `, horas hasta aprobar (mediana) ${Math.round(s.publicar.horasHastaAprobar)}` : ""}.`,
+    `Se busca: ${s.seBusca.pedidosNuevos} pedidos nuevos en 30 días; ${s.seBusca.publicadosHaceMasDe7Dias} publicados hace más de 7 días (revisar si apareció algo para ellos).`,
+  ] : [];
   return [
-    `Personas: ${t.personas}${cambio(t.personas, ant?.personas)}. Avisos abiertos: ${t.vistas}${cambio(t.vistas, ant?.vistas)}. Contactos por WhatsApp: ${t.contactos}${cambio(t.contactos, ant?.contactos)}.`,
+    ...saludTxt,
+    `Visitas (persona-día; quien vuelve otro día cuenta de nuevo): ${t.personas}${cambio(t.personas, ant?.personas)}. Avisos abiertos: ${t.vistas}${cambio(t.vistas, ant?.vistas)}. Contactos por WhatsApp: ${t.contactos}${cambio(t.contactos, ant?.contactos)}.`,
     r.portada.entran ? `Entraron por la portada ${r.portada.entran} y siguieron a otra pantalla ${pct(r.portada.siguen, r.portada.entran)}.` : "",
     portada("a"), portada("b"),
+    ev("b", (k) => k === "ve") > 0 ? "Nota: hoy la portada B solo la ven quienes entran con el link de prueba; la comparación vale recién cuando se reparta al azar." : "",
     r.novedades.ven ? `Pastilla de novedades: la vieron ${r.novedades.ven}, la abrieron ${pct(r.novedades.abren, r.novedades.ven)}.` : "",
     r.avisos.length ? `Avisos que más rinden: ${r.avisos.slice(0, 5).map((a) => `«${a.titulo}» (${a.vistas} vistas, ${a.contactos} contactos)`).join("; ")}.` : "",
     r.origenes.length ? `De dónde vienen: ${r.origenes.slice(0, 5).map((o) => `${o.nombre} ${o.n}`).join(", ")}.` : "",
@@ -45,11 +57,18 @@ export function numerosDeLaSemana(r: ResumenEstadisticas): string {
 }
 
 export const SISTEMA_INFORME = `Sos el analista de Vidriera Chabás (vidrierachabas.ar), un tablón de avisos gratis de casas, autos y vacaciones de Chabás y la zona (Santa Fe). Le escribís a Felipe, el dueño, que no es programador, por Telegram: castellano rioplatense, voseo, frases cortas, sin tecnicismos.
-Con los números de la semana, escribí:
-1) Cómo anduvo la semana, en 2 o 3 líneas, con los números más importantes y si subieron o bajaron.
-2) Qué está funcionando y qué no. Si hay datos de las dos portadas (A actual y B de prueba), compará y decí cuál rinde mejor; si una tiene muy pocas personas (menos de 30), avisá que todavía no alcanza para decidir.
-3) Hasta 3 cambios concretos para probar esta semana, cada uno con el número que lo justifica (por ejemplo: "buscaron 'alquiler' 12 veces y no encontraron: conseguí 2 alquileres y publicalos").
-Reglas: usá SOLO los números que te paso, no inventes nada. Si hay pocos datos, decilo y sugerí cómo traer más gente. Máximo 220 palabras. Sin markdown, sin asteriscos ni numerales: usá emojis simples como viñetas (📈 📉 ✅ 👉).`;
+La MÉTRICA PRINCIPAL es el porcentaje de avisos que reciben al menos un contacto por WhatsApp en sus primeros 7 días. Todo lo demás la explica.
+Escribí:
+1) Cómo anda la métrica principal y la semana, en 2 o 3 líneas, siempre con el número bruto ("7 de 120"), no solo el porcentaje.
+2) Qué está funcionando y qué no.
+3) UNA sola recomendación concreta para esta semana (dos como máximo), con el número que la justifica.
+Reglas para no reaccionar al ruido (son obligatorias):
+- Si hubo menos de 100 visitas en la semana, decí que hay pocos datos y NO recomiendes cambios de diseño; recomendá solo acciones concretas: conseguir avisos de lo que buscaron y no encontraron, mejorar un aviso con 30 o más aperturas y 0 contactos, revisar pedidos de Se busca de más de 7 días, traer más gente.
+- Un aviso sin contactos con menos de 30 aperturas no está mal hecho: se ve poco. Recomendá difundirlo, no cambiarlo.
+- No digas que algo subió o bajó si la diferencia es menor al 30% y hay menos de 30 casos: decí que se mantiene.
+- Portada A contra B: no declares ganadora si alguna tiene menos de 300 personas o si están a menos de 10 puntos: decí "empate por ahora". Si la B solo la ven los que entran con el link de prueba, aclaralo: así no se pueden comparar.
+- Usá SOLO los números que te paso. No inventes nada.
+Máximo 200 palabras. Sin markdown, sin asteriscos ni numerales: usá emojis simples como viñetas (📈 📉 ✅ 👉).`;
 
 /** El texto del informe: con IA si hay, si no solo los números. Nunca tira error: si la IA falla, manda los números. */
 export async function armarInforme(semana: ResumenEstadisticas, ia: PedirIA | null): Promise<string> {

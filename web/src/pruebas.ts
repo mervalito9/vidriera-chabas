@@ -21,6 +21,26 @@ export const PORTADA_NUEVA = true;
 document.documentElement.classList.add("portada-nueva", "portada-feed");
 
 /** Portada B («como en el video»): buscador fijo, categorías que se tocan, avisos de a dos y rotación cada 6 horas.
- *  En prueba: solo con vidrierachabas.ar/?portadab=1 (y ?portadab=0 la apaga). */
-export const PORTADA_B = enPrueba("portadab");
+ *  - vidrierachabas.ar/?portadab=1 la muestra en ese celular; ?portadab=0 vuelve a la de siempre.
+ *  - REPARTO_B: qué porcentaje de los visitantes nuevos ve la B sin link, sorteado una vez por celular. Así A y B se
+ *    comparan con gente parecida, al mismo tiempo (el informe de métricas pide repartir por persona, no por horario).
+ *    En 0 hasta que Felipe la apruebe para la prueba. */
+const REPARTO_B = 0;
+const VERSION = "vidriera-portada";
+function versionPortada(): "a" | "b" {
+  try {
+    const pedido = new URLSearchParams(window.location.search).get("portadab");
+    if (pedido === "1") window.localStorage.setItem(VERSION, "b");
+    if (pedido === "0") window.localStorage.setItem(VERSION, "a");
+    const guardada = window.localStorage.getItem(VERSION);
+    if (guardada === "a" || guardada === "b") return guardada;
+    if (!REPARTO_B) return "a";
+    const v = Math.random() * 100 < REPARTO_B ? "b" : "a";
+    window.localStorage.setItem(VERSION, v);
+    return v;
+  } catch {
+    return "a";
+  }
+}
+export const PORTADA_B = versionPortada() === "b";
 if (PORTADA_B) document.documentElement.classList.add("con-portada-b");

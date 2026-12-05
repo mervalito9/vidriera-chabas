@@ -75,6 +75,7 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
         </section>
       )}
 
+      {d.salud && <Salud s={d.salud} />}
       {d.eventos?.length > 0 && <PortadaAB eventos={d.eventos} />}
 
       {sinDatos ? (
@@ -206,7 +207,6 @@ const FILAS_AB: [string, (k: string) => boolean][] = [
   ["Tocaron una categoría", (k) => k.startsWith("cat:")],
   ["Buscaron", (k) => k === "buscar"],
   ["Tocaron Se busca / pedido", (k) => k === "sebusca" || k === "pedido"],
-  ["Bajaron hasta la mitad", (k) => k === "scroll:50"],
   ["Bajaron hasta el final", (k) => k === "scroll:100"],
 ];
 function PortadaAB({ eventos }: { eventos: { clave: string; n: number }[] }) {
@@ -225,6 +225,33 @@ function PortadaAB({ eventos }: { eventos: { clave: string; n: number }[] }) {
           {FILAS_AB.map(([t, ok]) => <tr key={t}><td>{t}</td><td>{pct("a", ok)}</td>{conB && <td>{pct("b", ok)}</td>}</tr>)}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/** La métrica principal (avisos con contacto en sus primeros 7 días) y lo que la explica. */
+function Salud({ s }: { s: NonNullable<Resumen["salud"]> }) {
+  const p = (n: number, de: number) => (de ? `${Math.round((n / de) * 100)}%` : "—");
+  return (
+    <section className="estad-bloque estad-portada">
+      <h3>❤️ Salud del sitio</h3>
+      {s.avisosEvaluados > 0 ? (
+        <p><b>{p(s.conContactoEn7Dias, s.avisosEvaluados)}</b> de los avisos recibieron al menos un contacto en sus primeros 7 días ({s.conContactoEn7Dias} de {s.avisosEvaluados}).{s.diasHastaPrimerContacto !== null ? ` El primer contacto llega a los ${s.diasHastaPrimerContacto} días (mediana).` : ""}</p>
+      ) : <p>Todavía no hay avisos con 7 días cumplidos para medir la métrica principal.</p>}
+      <p className="small">
+        {s.contactosCada100Aperturas !== null && <>Contactos cada 100 aperturas de aviso: <b>{s.contactosCada100Aperturas}</b>. </>}
+        Publicar (30 días): abrieron el formulario {s.publicar.abrieronElFormulario}, enviaron {s.publicar.enviados}, aprobados {s.publicar.aprobados}{s.publicar.horasHastaAprobar !== null ? ` (tardaste ${Math.round(s.publicar.horasHastaAprobar)} h en aprobar, mediana)` : ""}.
+        {" "}Se busca: {s.seBusca.pedidosNuevos} pedidos nuevos; {s.seBusca.publicadosHaceMasDe7Dias} esperan hace más de 7 días.
+      </p>
+      {s.sinContacto.length > 0 && (
+        <p className="small">Sin contactos en sus primeros 7 días: {s.sinContacto.map((a) => `«${a.titulo}» (${a.aperturas7} aperturas: ${a.problema})`).join(" · ")}</p>
+      )}
+      {s.fuentes.length > 0 && (
+        <table className="estad-tabla">
+          <thead><tr><th>De dónde vienen (30 días)</th><th>Visitas</th><th>Contactos</th><th>Cada 100</th></tr></thead>
+          <tbody>{s.fuentes.slice(0, 6).map((f) => <tr key={f.fuente}><td>{f.fuente}</td><td>{fmtNum(f.visitas)}</td><td>{fmtNum(f.contactos)}</td><td>{f.visitas ? Math.round((f.contactos / f.visitas) * 1000) / 10 : "—"}</td></tr>)}</tbody>
+        </table>
+      )}
     </section>
   );
 }

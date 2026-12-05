@@ -1,7 +1,7 @@
 // Portada B ("como en el video"): buscador siempre a mano, categorías que se tocan, avisos de a dos por fila
 // con foto, operación, precio, dato clave y pueblo, y los primeros que rotan cada 6 horas.
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, rotar, turnoDe } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
@@ -15,7 +15,7 @@ import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { buscarDesdePortada } from "./Listado.tsx";
-import { medirEvento } from "../medir.ts";
+import { medirEvento, medirPrimero } from "../medir.ts";
 
 const p = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 const ICONOS = {
@@ -102,6 +102,7 @@ export function InicioB() {
   const cats = CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
   const orden = useMemo(() => rotar(reales.filter(CATS.find((c) => c[0] === actual)![3]), ahora), [reales, actual, ahora]);
+  useEffect(() => { if (actual === "todos") medirPrimero(orden[0]?.id); }, [actual, orden]);
   const elegir = (c: Cat) => { setCat(c); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
   const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
   const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[Math.abs(turnoDe(ahora)) % pedidos.datos.length] : null;

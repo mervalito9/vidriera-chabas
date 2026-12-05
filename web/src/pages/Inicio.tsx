@@ -1,5 +1,5 @@
 import { enTemporada } from "../../../shared/vacaciones.ts";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { PUEBLOS, RUBROS, WA_NUMERO } from "../../../shared/config.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { plural, slug } from "../../../shared/texto.ts";
@@ -9,7 +9,7 @@ import { Preguntas } from "../components/Preguntas.tsx";
 import { SeBuscanPortada } from "../components/SeBuscan.tsx";
 import { FEED, PORTADA_B, PORTADA_NUEVA } from "../pruebas.ts";
 import { InicioB } from "./InicioB.tsx";
-import { medirEvento } from "../medir.ts";
+import { medirEvento, medirPrimero } from "../medir.ts";
 import { SE_BUSCAN_ACTIVO } from "../seBuscan.ts";
 import { Tarjeta, Vacio } from "../components/Tarjeta.tsx";
 import { useAparecer, useCarga, useTitulo } from "../hooks.ts";
@@ -98,6 +98,7 @@ function InicioA() {
   const pueblos = [...PUEBLOS.map((p) => ({ nombre: p, ruta: slug(p), n: reales.filter((a) => a.pueblo === p).length })),
     { nombre: "Otro", ruta: "otro", n: reales.filter((a) => !(PUEBLOS as readonly string[]).includes(a.pueblo)).length }]
     .filter((p) => !contar || p.n > 0);
+  useEffect(() => { if (pestana === "recientes" && !soloEjemplos) medirPrimero(muestra[0]?.id); }, [pestana, soloEjemplos, muestra]);
   const rExplorar = useAparecer<HTMLElement>();
   const rVender = useAparecer<HTMLElement>();
   const rEjemplos = useAparecer<HTMLElement>();
