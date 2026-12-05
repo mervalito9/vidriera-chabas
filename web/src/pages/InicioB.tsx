@@ -62,14 +62,14 @@ export function datoClave(a: Pick<AvisoPublico, "rubro" | "titulo" | "datos">): 
 const GUARDADA = "vidriera-portada-cat";
 const leerCat = (): Cat => { try { return (sessionStorage.getItem(GUARDADA) as Cat) || "todos"; } catch { return "todos"; } };
 
-function TarjetaB({ a, nuevo }: { a: AvisoPublico; nuevo: boolean }) {
+function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
   const foto = fotoSegura(a.fotos[0] ?? "");
   const suf = sufijo(a).replace(/^por /, "/");
   const alquila = a.rubro === "vacaciones" || a.operacion === "alquiler";
   const bajo = a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior;
   const clave = datoClave(a);
   return (
-    <a className="pb-card" href={ir("aviso", a.id)}>
+    <a className="pb-card" href={ir("aviso", a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>
       <div className="pb-ph">
         {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
         <div className="pb-tags">
@@ -106,7 +106,7 @@ export function InicioB() {
   const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[Math.abs(turnoDe(ahora)) % pedidos.datos.length] : null;
   const nombre = cats.find((c) => c.id === actual)?.nombre ?? "Todos";
 
-  const tarjetas = orden.map((a) => <TarjetaB key={a.id} a={a} nuevo={ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />);
+  const tarjetas = orden.map((a, i) => <TarjetaB key={`${actual}-${a.id}`} i={i} a={a} nuevo={ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />);
   if (sb && orden.length > 4) {
     const { presupuesto, resto } = partirDetalle(sb.detalle);
     const otros = pedidos.estado === "listo" ? pedidos.datos.length - 1 : 0;
@@ -114,7 +114,7 @@ export function InicioB() {
       <a key="sebusca" className="pb-sebusca" href={ir("se-buscan")}>
         <span className="pb-sb-t">{ICONOS.megafono}Se busca</span>
         <b>{sb.titulo}{resto ? `: ${resto.charAt(0).toLowerCase()}${resto.slice(1)}` : ""}{presupuesto ? `, ${presupuesto.toLowerCase()}` : ""}</b>
-        <span>{otros > 0 ? `Y ${otros} ${otros === 1 ? "pedido" : "pedidos"} más de gente de la zona. ` : ""}¿Tenés uno? →</span>
+        <span>{otros > 0 ? `Y ${otros} ${otros === 1 ? "pedido" : "pedidos"} más de gente de la zona. ` : ""}<span className="pb-sb-cta">¿Tenés uno? <span className="pb-flecha" aria-hidden="true">→</span></span></span>
       </a>
     ));
   }
@@ -144,7 +144,7 @@ export function InicioB() {
         <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>
         {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className="pb-grid">{tarjetas}</div>}
         {datos && datos.total > reales.length && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
-        <a className="pb-pedido" href={ir("busco")}><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca →</span></a>
+        <a className="pb-pedido" href={ir("busco")}><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>
       </section>
     </div>
   );

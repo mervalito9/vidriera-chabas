@@ -1283,3 +1283,28 @@ button.cal-dia { cursor: pointer; }
 .pl-txt { display: grid; min-width: 0; line-height: 1.2; }
 .pl-txt b { font-size: .95rem; }
 .pl-txt small { font-size: .78rem; color: #7A7366; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Portada B: movimiento (como el resto del sitio: avisos en cascada, cosas que laten y llaman la atención) */
+.pb-card { animation: subir .55s cubic-bezier(.2,.7,.2,1) both; }
+@media (hover: hover) { .pb-card:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(23,21,15,.06), 0 12px 28px rgba(23,21,15,.12); } }
+.pb-ph img { transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+@media (hover: hover) { .pb-card:hover .pb-ph img { transform: scale(1.04); } }
+.pb-ph { overflow: hidden; }
+/* «Nuevo» late cada tanto */
+.pb-tags .tag-nuevo { animation: latido 3.2s ease-in-out 1s infinite; }
+/* Publicar: brillo que pasa y un anillo que late */
+.pb-publicar { position: relative; overflow: hidden; animation: vivo 2.6s ease-out 1.5s infinite; }
+.pb-publicar::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none; background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.38), rgba(255,255,255,0)); transform: skewX(-20deg); animation: brillo 5.5s ease-in-out 1.2s infinite; }
+/* Categorías: entran de costado; la tocada da un saltito; el sol de Vacaciones gira */
+.pb-cat { animation: subir .45s cubic-bezier(.2,.7,.2,1) both; }
+.pb-cat:nth-child(2) { animation-delay: .05s; } .pb-cat:nth-child(3) { animation-delay: .1s; } .pb-cat:nth-child(4) { animation-delay: .15s; }
+.pb-cat:nth-child(5) { animation-delay: .2s; } .pb-cat:nth-child(6) { animation-delay: .25s; } .pb-cat:nth-child(7) { animation-delay: .3s; }
+.pb-cat.activa .pb-cat-ico { animation: latido 1s ease-out 1; }
+.pb-cat-vac .pb-cat-ico svg { animation: girar 14s linear infinite; }
+/* Se busca: el megáfono se sacude y «¿Tenés uno?» late */
+.pb-sb-t svg { animation: sacudon 6s ease-in-out 2s infinite; transform-origin: 30% 50%; }
+.pb-sb-cta { display: inline-block; font-weight: 700; color: #fff; animation: latido 2.8s ease-in-out 2.4s infinite; }
+.pb-flecha { display: inline-block; animation: pb-empuja 1.8s ease-in-out infinite; }
+@keyframes pb-empuja { 0%, 60%, 100% { transform: none; } 30% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pb-card, .pb-cat, .pb-tags .tag-nuevo, .pb-publicar, .pb-publicar::after, .pb-cat.activa .pb-cat-ico, .pb-cat-vac .pb-cat-ico svg, .pb-sb-t svg, .pb-sb-cta, .pb-flecha { animation: none; }
+}
