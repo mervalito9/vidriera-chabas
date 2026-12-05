@@ -1,4 +1,7 @@
 // Base de datos: SQLite incorporado en Node 24 (node:sqlite). Un solo archivo, sin servidor aparte.
+import { prepararConfirmaciones, encolarConfirmacion } from "./confirmacionWA.ts";
+import { numeroWA } from "../shared/whatsapp.ts";
+import { ErrorHttp } from "./http.ts";
 import { liberarRubro } from "./migraciones.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
@@ -121,6 +124,8 @@ for (const [col, def] of [
   if (!hay) db.exec(`ALTER TABLE busquedas ADD COLUMN ${col} ${def}`);
 }
 
+prepararConfirmaciones(db);
+
 type Fila = Record<string, unknown>;
 const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 const num = (v: unknown): number => Number(v ?? 0);
@@ -239,6 +244,7 @@ function aAdmin(f: Fila): AvisoAdmin {
   return {
     ...aPublico(f),
     estado: str(f.estado) as Estado,
+    confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? ""),
     mejora: leerMejora(f.mejora),
     nombre: str(f.nombre),
     telefono: str(f.telefono),
@@ -310,7 +316,7 @@ export function telefonoParaContacto(id: number): { telefono: string; titulo: st
   return { telefono: str(f.telefono), titulo: str(f.titulo) };
 }
 
-export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { estado: Estado; ejemplo?: boolean; publicadoEn?: string }): number {
+export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confirmarWA?: boolean; estado: Estado; ejemplo?: boolean; publicadoEn?: string }): number {
   db.exec("BEGIN");
   try {
     const r = db
@@ -323,6 +329,7 @@ export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { estado
         a.condiciones ? JSON.stringify(a.condiciones) : "", a.lat, a.lng, a.quien, textoFoco(a.foco), textoCalendario(a.calendario),
       );
     const id = Number(r.lastInsertRowid);
+    if (opciones.confirmarWA) encolarConfirmacion(db,id,a.telefono);
     archivos.forEach((archivo, i) => db.prepare("INSERT INTO fotos (aviso_id, archivo, orden) VALUES (?,?,?)").run(id, archivo, i));
     db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, a.precio, a.moneda);
     db.exec("COMMIT");
@@ -365,6 +372,7 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
   if (c.descripcion !== undefined) { sets.push("descripcion = ?"); args.push(c.descripcion); }
   if (c.precio !== undefined) { sets.push("precio = ?"); args.push(c.precio); }
   if (c.moneda !== undefined) { sets.push("moneda = ?"); args.push(c.moneda); }
+  if (c.estado === "publicado" && actual.confirmacionWA === "desconocido por el contacto") throw new ErrorHttp(409,"El contacto desconoció este aviso.");
   if (c.estado !== undefined) {
     sets.push("estado = ?");
     args.push(c.estado);
@@ -410,6 +418,9 @@ export function editarAviso(id: number, a: NuevoAviso, archivosFinal: string[]):
       `UPDATE avisos SET rubro = ?, tipo = ?, operacion = ?, titulo = ?, precio = ?, moneda = ?, pueblo = ?, anunciante = ?, zona = ?, descripcion = ?, datos = ?,
          permuta = ?, financia = ?, nombre = ?, telefono = ?, condiciones = ?, lat = ?, lng = ?, quien = ?, foco = ?, calendario = ?, actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
     ).run(a.rubro, a.tipo, a.operacion, a.titulo, a.precio, a.moneda, a.pueblo, a.anunciante, a.zona, a.descripcion, JSON.stringify(a.datos), a.permuta ? 1 : 0, a.financia ? 1 : 0, a.nombre, a.telefono, a.condiciones ? JSON.stringify(a.condiciones) : "", a.lat, a.lng, a.quien, a.foco === undefined ? textoFoco(actual.foco) : textoFoco(a.foco), a.calendario === undefined ? textoCalendario(actual.calendario) : textoCalendario(a.calendario), id);
+    if (numeroWA(actual.telefono) !== numeroWA(a.telefono) && actual.confirmacionWA) {
+      db.prepare("UPDATE confirmaciones_wa SET estado='contacto modificado: revisar', referencia=lower(hex(randomblob(16))), mensaje=NULL WHERE aviso=?").run(id);
+    }
     if (a.precio !== actual.precio || a.moneda !== actual.moneda) {
       db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, a.precio, a.moneda);
     }

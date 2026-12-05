@@ -141,9 +141,9 @@ export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */
 export const linkContacto = (id: number) => pedir<{ url: string }>("POST", `avisos/${id}/contacto`);
 
-export async function publicar(a: NuevoAviso): Promise<{ id: number }> {
+export async function publicar(a: NuevoAviso, aceptaConfirmacionWA = false): Promise<{ id: number; confirmarWA?: boolean }> {
   if (!(await conServidor())) throw new SinServidor();
-  return pedir("POST", "publicaciones", a);
+  return pedir("POST", "publicaciones", { ...a, aceptaConfirmacionWA });
 }
 
 export async function guardarBusqueda(b: NuevaBusqueda): Promise<{ id: number }> {

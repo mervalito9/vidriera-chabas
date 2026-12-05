@@ -95,6 +95,7 @@ export interface Mejora {
 }
 
 export interface AvisoAdmin extends AvisoPublico {
+  confirmacionWA?: string;
   /** Propuesta del asistente para los avisos que mandan los vecinos (null = no hay). */
   mejora: Mejora | null;
   estado: Estado;

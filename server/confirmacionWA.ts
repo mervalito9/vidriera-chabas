@@ -1,0 +1,104 @@
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { ErrorHttp, json } from "./http.ts";
+import { numeroWA } from "../shared/whatsapp.ts";
+
+const cfg = {
+  token: process.env.WA_CLOUD_TOKEN, numero: process.env.WA_PHONE_ID,
+  plantilla: process.env.WA_PLANTILLA, idioma: process.env.WA_IDIOMA,
+  version: process.env.WA_GRAPH_VERSION, secreto: process.env.WA_APP_SECRET,
+  verificacion: process.env.WA_WEBHOOK_VERIFY,
+};
+export const waActivo = Object.values(cfg).every(Boolean);
+export function prepararConfirmaciones(db: DatabaseSync) {
+  db.exec(`CREATE TABLE IF NOT EXISTS confirmaciones_wa (
+    aviso INTEGER PRIMARY KEY REFERENCES avisos(id) ON DELETE CASCADE,
+    telefono TEXT NOT NULL, referencia TEXT UNIQUE NOT NULL,
+    estado TEXT NOT NULL, intentos INTEGER DEFAULT 0, proximo INTEGER DEFAULT 0,
+    creado INTEGER DEFAULT (unixepoch()), mensaje TEXT
+  ); CREATE INDEX IF NOT EXISTS confirmaciones_por_tel ON confirmaciones_wa(telefono, creado);`);
+}
+export function encolarConfirmacion(db: DatabaseSync, id: number, telefono: string) {
+  const numero = numeroWA(telefono);
+  const recientes = db.prepare("SELECT count(*) AS n FROM confirmaciones_wa WHERE telefono=? AND creado>unixepoch()-86400").get(numero);
+  const estado = !numero || Number(recientes?.n) >= 3 ? "requiere revisión manual" : "por enviar";
+  db.prepare("INSERT OR REPLACE INTO confirmaciones_wa (aviso,telefono,referencia,estado) VALUES (?,?,?,?)")
+    .run(id, numero, randomUUID(), estado);
+}
+
+export async function enviarSiguiente(db: DatabaseSync, enviar: typeof fetch = fetch) {
+  const fila = db.prepare(`SELECT c.*, a.titulo FROM confirmaciones_wa c JOIN avisos a ON a.id=c.aviso
+    WHERE a.estado='pendiente' AND c.estado='por enviar' AND c.proximo<=unixepoch() AND c.creado>unixepoch()-86400 ORDER BY c.aviso LIMIT 1`).get();
+  if (!fila) return;
+  const referencia = String(fila.referencia);
+  db.prepare("UPDATE confirmaciones_wa SET estado='en proceso', intentos=intentos+1 WHERE referencia=?").run(referencia);
+  const body = { messaging_product: "whatsapp", to: fila.telefono, type: "template",
+    template: { name: cfg.plantilla, language: { code: cfg.idioma }, components: [
+      { type: "body", parameters: [{ type: "text", text: String(fila.titulo).replace(/\s+/g, " ").trim() }] },
+      ...["si","no"].map((opcion,index) => ({ type: "button", sub_type: "quick_reply", index: String(index),
+        parameters: [{ type: "payload", payload: opcion + ":" + referencia }] })),
+    ] } };
+  let estado = "revisar envío", mensaje = "";
+  try {
+    const res = await enviar(`https://graph.facebook.com/${cfg.version}/${cfg.numero}/messages`, {
+      method: "POST", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
+    });
+    if (res.ok) {
+      const datos = await res.json() as { messages?: {id:string}[] };
+      mensaje = datos.messages?.[0]?.id || "";
+      if (mensaje) estado = "esperando respuesta";
+    } else if (res.status === 429 && Number(fila.intentos)<2) estado = "por enviar";
+  } catch { /* Si Meta recibió el envío y se perdió la respuesta, evitar un segundo mensaje. */ }
+  db.prepare("UPDATE confirmaciones_wa SET estado=?, mensaje=?, proximo=unixepoch()+300 WHERE referencia=? AND estado='en proceso'").run(estado,mensaje,referencia);
+}
+
+interface Evento { object?: string; entry?: { changes?: { value?: {
+  metadata?: {phone_number_id?:string}; statuses?: {id:string;status:string}[];
+  messages?: {type:string;from:string;button?:{payload?:string}}[];
+} }[] }[] }
+export function aplicarEvento(db: DatabaseSync, evento: Evento, numeroServicio: string) {
+  if (evento.object !== "whatsapp_business_account") return;
+  for (const entrada of evento.entry ?? []) for (const cambio of entrada.changes ?? []) {
+    const v = cambio.value;
+    if (!v || v.metadata?.phone_number_id !== numeroServicio) continue;
+    for (const s of v.statuses ?? []) if (s.status === "failed")
+      db.prepare("UPDATE confirmaciones_wa SET estado='falló la entrega' WHERE mensaje=? AND estado='esperando respuesta'").run(s.id);
+    for (const m of v.messages ?? []) {
+      const match = /^(si|no):([a-f0-9-]{36})$/.exec(m.button?.payload ?? "");
+      if (m.type !== "button" || !match) continue;
+      db.prepare(`UPDATE confirmaciones_wa SET estado=? WHERE referencia=? AND telefono=? AND creado>unixepoch()-604800
+        AND estado IN ('en proceso','esperando respuesta','revisar envío','falló la entrega') AND aviso IN (SELECT id FROM avisos WHERE estado='pendiente')`)
+        .run(match[1]==="si" ? "confirmado" : "desconocido por el contacto",match[2]!,numeroWA(m.from));
+    }
+  }
+}
+export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, url: URL) {
+  if (!waActivo) throw new ErrorHttp(404,"No disponible.");
+  res.setHeader("Cache-Control","no-store");
+  if (req.method === "GET") {
+    if (url.searchParams.get("hub.mode")!=="subscribe" || url.searchParams.get("hub.verify_token")!==cfg.verificacion)
+      throw new ErrorHttp(403,"Verificación inválida.");
+    res.setHeader("Content-Type","text/plain"); res.end(url.searchParams.get("hub.challenge") ?? ""); return;
+  }
+  if (req.method !== "POST") throw new ErrorHttp(405,"Método no permitido.");
+  const partes: Buffer[] = []; let largo=0;
+  for await (const p of req) {
+    const parte=Buffer.from(p); largo+=parte.length;
+    if (largo>1024*1024) throw new ErrorHttp(413,"Evento demasiado grande.");
+    partes.push(parte);
+  }
+  const raw=Buffer.concat(partes);
+  const firma=String(req.headers["x-hub-signature-256"] ?? "");
+  const esperada=createHmac("sha256",cfg.secreto!).update(raw).digest();
+  if (!/^sha256=[a-f0-9]{64}$/.test(firma) || !timingSafeEqual(Buffer.from(firma.slice(7),"hex"),esperada)) throw new ErrorHttp(403,"Firma inválida.");
+  aplicarEvento(db, JSON.parse(raw.toString()), cfg.numero!);
+  json(res,200,{ok:true});
+}
+export function iniciarConfirmaciones(db: DatabaseSync) {
+  if (!waActivo) return;
+  db.prepare("UPDATE confirmaciones_wa SET estado='revisar envío' WHERE estado='en proceso'").run();
+  const tick = () => { void enviarSiguiente(db).catch(() => console.error("No se pudo procesar la confirmación por WhatsApp.")); };
+  setInterval(tick,5000).unref(); tick();
+}

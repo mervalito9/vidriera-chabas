@@ -9,6 +9,8 @@
 //   estaticos.ts     web, fotos, /a/:id para compartir, 404
 //   db.ts            SQLite · estad.ts y actividad.ts: mediciones · auth.ts: sesión del panel
 //   dolar.ts         dólar de referencia para comparar precios en USD y en $
+import { iniciarConfirmaciones, webhookWA } from "./confirmacionWA.ts";
+import { db } from "./db.ts";
 import { createServer } from "node:http";
 import * as actividad from "./actividad.ts";
 import { PUERTO, WEB_DIR } from "./config.ts";
@@ -32,6 +34,7 @@ const servidor = createServer(async (req, res) => {
   actividad.medirPedido(req, res, url.pathname);
   try {
     const metodo = req.method ?? "GET";
+    if (url.pathname === "/api/whatsapp/webhook") return await webhookWA(db, req, res, url);
     if (url.pathname.startsWith("/api/")) {
       if (metodo !== "GET") exigirMismoOrigen(req);
       const resto = url.pathname.split("/").filter(Boolean).slice(1); // sin "api"
@@ -63,5 +66,6 @@ servidor.listen(PUERTO, () => {
   seguirDolar();
   retomarMejoras();
   cargarBusquedasIniciales();
+  iniciarConfirmaciones(db);
   iniciarBot();
 });
