@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import "./actualizar.ts";
 
 // Sin esto, Safari del iPhone no muestra el efecto al tocar botones (:active).
 document.addEventListener("touchstart", () => {}, { passive: true });

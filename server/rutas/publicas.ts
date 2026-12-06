@@ -1,9 +1,10 @@
 // API pública: listar y ver avisos, pedir el contacto, publicar y dejar una búsqueda.
-import { statfsSync } from "node:fs";
+import { readFileSync, statfsSync } from "node:fs";
+import { join } from "node:path";
 import { validarAviso, validarBusqueda } from "../../shared/validar.ts";
 import { linkWA } from "../../shared/whatsapp.ts";
 import { esAdmin } from "../auth.ts";
-import { MAX_CON_FOTOS, MAX_JSON, MAX_PENDIENTES, MAX_SUBIDAS_A_LA_VEZ, MIN_LIBRE_BYTES, sitioDe } from "../config.ts";
+import { MAX_CON_FOTOS, MAX_JSON, MAX_PENDIENTES, MAX_SUBIDAS_A_LA_VEZ, MIN_LIBRE_BYTES, WEB_DIR, sitioDe } from "../config.ts";
 import * as datos from "../db.ts";
 import { FOTOS_DIR } from "../db.ts";
 import * as estad from "../estad.ts";
@@ -28,9 +29,19 @@ function hayLugar(): boolean {
   }
 }
 
+/** La versión de la web que se está sirviendo (la marca ?v= de app.js en index.html). La web la compara con la suya. */
+let versionWeb: string | null = null;
+function laVersionWeb(): string {
+  if (versionWeb === null) {
+    try { versionWeb = /app\.js\?v=([\w-]+)/.exec(readFileSync(join(WEB_DIR, "index.html"), "utf8"))?.[1] ?? ""; } catch { versionWeb = ""; }
+  }
+  return versionWeb;
+}
+
 export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso, a1, a2 }) => {
   if (recurso === "salud" && metodo === "GET") {
-    json(res, 200, { ok: true });
+    res.setHeader("Cache-Control", "no-store");
+    json(res, 200, { ok: true, version: laVersionWeb() });
     return true;
   }
 

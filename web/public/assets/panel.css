@@ -458,3 +458,7 @@ input[type=password] { width: 100%; min-height: 52px; padding: 12px 14px; border
 .pn-tarea-busq > span:first-child { display: grid; gap: 2px; flex: 1 1 100%; }
 .pn-tarea-busq small { font-size: 12px; font-weight: 700; color: var(--tinta-2); text-transform: uppercase; letter-spacing: .04em; }
 .pn-tarea-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Versión nueva publicada mientras el panel estaba abierto */
+.pn-version { position: fixed; z-index: 90; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); padding: 14px 16px; border: 0; border-radius: 16px; background: var(--tinta); color: var(--crema); font: 600 15px/1.3 var(--sans); text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.3); cursor: pointer; }
+.pn-version b { color: #F1A27E; }
+@media (min-width: 900px) { .pn-version { left: auto; right: 20px; width: 380px; } }

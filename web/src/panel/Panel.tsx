@@ -10,6 +10,7 @@ import { ir, navegar } from "../router.ts";
 import { Actividad } from "./Actividad.tsx";
 import { Avisos } from "./Avisos.tsx";
 import { Busquedas } from "./Busquedas.tsx";
+import { alHaberVersionNueva, hayVersionNueva } from "../actualizar.ts";
 import { I, Ico, Logo, Titulo, esNueva, mensajeError, type Seccion } from "./comunes.tsx";
 import { CargarSeccion, Editor } from "./Editor.tsx";
 import { Estadisticas } from "./Estadisticas.tsx";
@@ -87,6 +88,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
 
   return (
     <div className="pn" data-clarity-mask="True">
+      <AvisoVersion />
       <aside className="pn-lado">
         <a className="pn-marca" href={ir("admin", "inicio")}><Logo /><span className="pn-etq">PANEL</span></a>
         <nav aria-label="Panel" className="pn-menu">
@@ -151,5 +153,17 @@ export function Mas({ items, salir }: { items: [Seccion, string, ReactNode, Reac
         <button type="button" onClick={salir}><Ico d={I.salir} />Salir</button>
       </div>
     </>
+  );
+}
+
+/** Cartel cuando se publicó una versión nueva del panel mientras estaba abierto. */
+function AvisoVersion() {
+  const [hay, setHay] = useState(hayVersionNueva());
+  useEffect(() => alHaberVersionNueva(() => setHay(true)), []);
+  if (!hay) return null;
+  return (
+    <button type="button" className="pn-version" onClick={() => window.location.reload()}>
+      Hay una versión nueva del panel · <b>Tocá para actualizar</b>
+    </button>
   );
 }
