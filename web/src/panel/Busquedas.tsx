@@ -49,7 +49,7 @@ function Agregar({ accion }: { accion: Accion }) {
       </label>
       <label className="pn-check"><input type="checkbox" checked={directo} onChange={(e) => setDirecto(e.target.checked)} /> Quiere trato con el dueño directo</label>
       {error && <p className="pn-error" role="alert">{error}</p>}
-      <button className="pn-btn pn-btn-p" type="submit">Agregar y mostrar</button>
+      <button className="pn-btn pn-btn-main" type="submit">Agregar y mostrar</button>
     </form>
   );
 }
@@ -82,13 +82,13 @@ export function Busquedas({ busquedas, accion }: { busquedas: Busqueda[] | null;
                 <div className="pn-busq-acc">
                   {b.telefono && <a className="pn-btn pn-btn-wa" target="_blank" rel="noopener noreferrer" href={linkWA(b.telefono, `Hola ${b.nombre}! Te escribo de Vidriera Chabás por lo que estabas buscando.`)}>WhatsApp</a>}
                   {b.permiso || visible ? (
-                    <button type="button" className="pn-btn" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: !visible }))}>
+                    <button type="button" className={visible ? "pn-btn" : "pn-btn pn-btn-main"} onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: !visible }))}>
                       {visible ? "Ocultar" : quedan !== null ? "Mostrar de nuevo" : "Mostrar en el sitio"}
                     </button>
                   ) : (
                     <>
                       {b.telefono && <a className="pn-btn" target="_blank" rel="noopener noreferrer" href={linkWA(b.telefono, `Hola ${b.nombre}! Soy Felipe, de Vidriera Chabás. ¿Te parece si publico tu búsqueda en el sitio, sin tu nombre ni tu teléfono? Así los dueños que tengan algo me escriben y te paso el dato.`)}>Pedirle permiso</a>}
-                      <Confirmar texto="Me dijo que sí · Mostrar" onSi={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true, conPermiso: true }))} />
+                      <Confirmar texto="Me dijo que sí · Mostrar" clase="pn-btn pn-btn-main" pregunta="¿Te dijo que sí?" onSi={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true, conPermiso: true }))} />
                     </>
                   )}
                   <Confirmar texto="Borrar" onSi={() => void accion(() => admin.borrarBusqueda(b.id))} />

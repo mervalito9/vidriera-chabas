@@ -452,3 +452,9 @@ input[type=password] { width: 100%; min-height: 52px; padding: 12px 14px; border
 .pn-salud-fila p { margin: 0; display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--crema); }
 .pn-salud-fila b { font: 800 1.6rem/1 var(--sans); letter-spacing: -.02em; }
 .pn-salud-fila span { font-size: .85rem; color: var(--tinta-2); line-height: 1.3; }
+/* Búsquedas: los botones bajan de renglón en vez de salirse de la tarjeta */
+.pn-busq-acc { flex-wrap: wrap; }
+.pn-tarea-busq { flex-wrap: wrap; align-items: flex-start; }
+.pn-tarea-busq > span:first-child { display: grid; gap: 2px; flex: 1 1 100%; }
+.pn-tarea-busq small { font-size: 12px; font-weight: 700; color: var(--tinta-2); text-transform: uppercase; letter-spacing: .04em; }
+.pn-tarea-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

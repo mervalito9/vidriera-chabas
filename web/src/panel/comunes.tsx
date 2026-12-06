@@ -36,14 +36,14 @@ export const Titulo = ({ t, children }: { t: string; children?: ReactNode }) => 
 );
 
 /** Borrar/Rechazar pide una segunda confirmación en la misma pantalla. */
-export function Confirmar({ texto, onSi, chico }: { texto: string; onSi: () => void; chico?: boolean }) {
+export function Confirmar({ texto, onSi, chico, clase, pregunta = "¿Seguro?" }: { texto: string; onSi: () => void; chico?: boolean; clase?: string; pregunta?: string }) {
   const [preguntando, setPreguntando] = useState(false);
   return preguntando ? (
-    <span className="pn-confirmar">¿Seguro?
-      <button type="button" className="pn-btn pn-btn-peligro pn-btn-chico" onClick={onSi}>Sí</button>
+    <span className="pn-confirmar">{pregunta}
+      <button type="button" className={`pn-btn ${clase ? "pn-btn-main" : "pn-btn-peligro"} pn-btn-chico`} onClick={onSi}>Sí</button>
       <button type="button" className="pn-linkbtn" onClick={() => setPreguntando(false)}>No</button>
     </span>
   ) : (
-    <button type="button" className={`pn-linkbtn${chico ? " chico" : ""}`} onClick={() => setPreguntando(true)}>{texto}</button>
+    <button type="button" className={clase ?? `pn-linkbtn${chico ? " chico" : ""}`} onClick={() => setPreguntando(true)}>{texto}</button>
   );
 }
