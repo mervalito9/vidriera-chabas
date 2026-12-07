@@ -27,7 +27,6 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
   const nuevas = busquedas?.filter((b) => !b.publicaDesde && (esNueva(b.creadoEn) || b.permiso)) ?? [];
   const e = est.estado === "listo" ? est.datos : null;
   const cambio = (a: number, b: number | undefined) => (b ? `${a >= b ? "▲" : "▼"} ${Math.abs(Math.round(((a - b) / b) * 100))}% vs. semana anterior` : "Sin comparación todavía");
-  const maxDia = Math.max(1, ...(e?.serie.map((s) => s.personas) ?? [1]));
   const sinHacer = pend.length === 0 && nuevas.length === 0 && vencen.length === 0;
 
   return (
@@ -38,16 +37,9 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
         <a className="pn-btn pn-btn-main" href={ir("admin", "cargar")}><Ico d={I.mas} size={18} />Cargar aviso</a>
       </div>
 
-      <div className="pn-fila2">
-        <section className="pn-vivo-caja" aria-live="polite">
-          <p className="pn-vivo-etq"><i className={act?.enVivo.total ? "on" : ""} />EN VIVO</p>
-          <p className="pn-vivo-num"><b>{act ? act.enVivo.total : "–"}</b> {act?.enVivo.total === 1 ? "persona mirando el sitio ahora" : "personas mirando el sitio ahora"}</p>
-          {act && act.enVivo.paginas.length > 0 ? (
-            <ul>{act.enVivo.paginas.slice(0, 4).map((p) => <li key={p.nombre}><span>{p.nombre.replace(/^Aviso: /, "")}</span><b>{p.n}</b></li>)}</ul>
-          ) : <p className="pn-vivo-nadie">Nadie en este momento. Vos con el panel no contás.</p>}
-          {act && act.enVivo.total > 0 && <p className="pn-vivo-nota">Es dónde está cada uno ahora. Quien tocó WhatsApp ya no figura; para saber si pasan de la portada, mirá Estadísticas.</p>}
-        </section>
+      <Vistazo e={e} vivo={act?.enVivo.total ?? null} paginas={act?.enVivo.paginas ?? []} />
 
+      <div className="pn-fila2">
         <section className="pn-caja">
           <h2>Para hacer hoy</h2>
           {avisos === null ? <Cargando /> : sinHacer ? <p className="pn-ok">✓ Nada pendiente. Buen momento para salir a conseguir avisos.</p> : (
@@ -75,8 +67,6 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
       </div>
 
       <div className="pn-nums">
-        <Num t="Visitas · 7 días" v={e ? fmtNum(e.total.personas) : "–"} pie={e ? cambio(e.total.personas, e.anterior?.personas) : ""} />
-        <Num t="Contactos por WhatsApp" v={e ? fmtNum(e.total.contactos) : "–"} pie={e ? cambio(e.total.contactos, e.anterior?.contactos) : ""} fuerte />
         <Num t="Avisos publicados" v={fmtNum(publicados.length)} pie={`${publicados.filter((a) => a.rubro === "vehiculos").length} vehículos · ${publicados.filter((a) => a.rubro === "inmuebles").length} inmuebles`} />
         <Num t="Disco" v={act ? `${Math.round(act.salud.baseMB + act.salud.fotosMB)} MB` : "–"} pie={act ? `de ${act.salud.limiteMB} MB` : ""} barra={act ? (act.salud.baseMB + act.salud.fotosMB) / act.salud.limiteMB : undefined} />
       </div>
@@ -84,25 +74,6 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
       {e?.salud && <SaludCorta e={e} />}
 
       <div className="pn-fila2">
-        <section className="pn-caja">
-          <div className="pn-caja-h"><h2>Visitas por día</h2><a href={ir("admin", "estad")}>Ver estadísticas</a></div>
-          {e ? (
-            <>
-              <p className="pn-barras-nota">
-                Cuántas personas entraron cada día. Hoy <b>{fmtNum(e.serie.at(-1)?.personas ?? 0)}</b> · en toda la semana <b>{fmtNum(e.total.personas)}</b> distintas
-              </p>
-              <div className="pn-barras" role="img" aria-label={`Visitas de los últimos 7 días: ${e.serie.map((s) => s.personas).join(", ")}`}>
-                {e.serie.map((s) => (
-                  <div key={s.fecha}>
-                    <b className="pn-barras-n">{s.personas}</b>
-                    <i style={{ height: `${(s.personas / maxDia) * 100}%` }} />
-                    <span>{diaSemana(s.fecha)}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : <Cargando />}
-        </section>
         <section className="pn-caja">
           <div className="pn-caja-h"><h2>Los que más rinden</h2><span>7 días</span></div>
           {!e ? <Cargando /> : e.avisos.length === 0 ? <p className="pn-gris">Todavía sin datos de esta semana.</p> : (
@@ -167,5 +138,34 @@ function SaludCorta({ e }: { e: ResumenEstadisticas }) {
       </div>
       {s.sinContacto.length > 0 && <p className="pn-gris">Sin contactos en su primera semana: {s.sinContacto.slice(0, 3).map((a) => `${a.titulo} (${a.problema})`).join(" · ")}</p>}
     </section>
+  );
+}
+
+/** Lo primero que se ve: quién está ahora, cómo va hoy y la semana, y las visitas de cada día en barritas. */
+function Vistazo({ e, vivo, paginas }: { e: ResumenEstadisticas | null; vivo: number | null; paginas: { nombre: string; n: number }[] }) {
+  const hoy = e?.serie.at(-1)?.personas ?? 0;
+  const max = Math.max(1, ...(e?.serie.map((s) => s.personas) ?? [1]));
+  const pct = e?.anterior?.personas ? Math.round(((e.total.personas - e.anterior.personas) / e.anterior.personas) * 100) : null;
+  return (
+    <a className="pn-vistazo" href={ir("admin", "estad")} aria-label="Ver estadísticas">
+      <div className="pn-vz-linea">
+        <span className={vivo ? "pn-vz-vivo on" : "pn-vz-vivo"}><i />{vivo ?? "–"} ahora</span>
+        <span>Hoy <b>{e ? fmtNum(hoy) : "–"}</b></span>
+        <span>7 días <b>{e ? fmtNum(e.total.personas) : "–"}</b>{pct !== null && <em className={pct >= 0 ? "sube" : "baja"}>{pct >= 0 ? "▲" : "▼"}{Math.abs(pct)}%</em>}</span>
+        <span>WhatsApp <b>{e ? fmtNum(e.total.contactos) : "–"}</b></span>
+      </div>
+      {e && (
+        <div className="pn-vz-barras" role="img" aria-label={`Visitas por día: ${e.serie.map((s) => s.personas).join(", ")}`}>
+          {e.serie.map((s, k) => (
+            <div key={s.fecha} className={k === e.serie.length - 1 ? "hoy" : undefined}>
+              <small>{s.personas}</small>
+              <i style={{ height: `${Math.max(4, (s.personas / max) * 100)}%` }} />
+              <span>{k === e.serie.length - 1 ? "hoy" : diaSemana(s.fecha)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {vivo ? <p className="pn-vz-donde">Ahora: {paginas.slice(0, 3).map((p) => `${p.nombre.replace(/^Aviso: /, "")}${p.n > 1 ? ` (${p.n})` : ""}`).join(" · ")}</p> : null}
+    </a>
   );
 }

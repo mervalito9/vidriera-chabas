@@ -462,3 +462,28 @@ input[type=password] { width: 100%; min-height: 52px; padding: 12px 14px; border
 .pn-version { position: fixed; z-index: 90; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); padding: 14px 16px; border: 0; border-radius: 16px; background: var(--tinta); color: var(--crema); font: 600 15px/1.3 var(--sans); text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.3); cursor: pointer; }
 .pn-version b { color: #F1A27E; }
 @media (min-width: 900px) { .pn-version { left: auto; right: 20px; width: 380px; } }
+/* Panel · inicio: vistazo rápido arriba (texto chico, barritas de visitas por día) */
+.pn-vistazo { display: block; margin: 0 0 14px; padding: 12px 14px 10px; border-radius: 18px; background: var(--papel); color: var(--tinta); text-decoration: none; box-shadow: 0 1px 2px rgba(23,21,15,.06); }
+.pn-vz-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 14px; color: var(--tinta-2); }
+.pn-vz-linea b { color: var(--tinta); font-size: 16px; font-weight: 800; }
+.pn-vz-linea em { font-style: normal; font-size: 12px; font-weight: 700; margin-left: 4px; }
+.pn-vz-linea em.sube { color: #2E7D4F; } .pn-vz-linea em.baja { color: #B3412A; }
+.pn-vz-vivo { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--tinta); }
+.pn-vz-vivo i { width: 8px; height: 8px; border-radius: 50%; background: #A39C8E; }
+.pn-vz-vivo.on i { background: #3BA55C; box-shadow: 0 0 0 4px rgba(59,165,92,.18); }
+.pn-vz-barras { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; align-items: end; height: 84px; margin-top: 10px; }
+.pn-vz-barras div { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; height: 100%; gap: 2px; }
+.pn-vz-barras i { align-self: end; width: 100%; max-width: 30px; border-radius: 6px 6px 2px 2px; background: #D9CDB7; }
+.pn-vz-barras .hoy i { background: var(--terra); }
+.pn-vz-barras small { font-size: 11px; font-weight: 700; color: var(--tinta-2); }
+.pn-vz-barras span { font-size: 11px; color: #7A7366; }
+.pn-vz-donde { margin: 8px 0 0; font-size: 13px; color: var(--tinta-2); }
+/* Números más chicos en el resto del inicio */
+.pn-salud-fila b { font-size: 1.25rem; }
+/* Inicio del panel: tarjetas de números compactas (antes 32px y mucho aire) */
+.pn-nums { grid-template-columns: repeat(auto-fit, minmax(min(46%, 160px), 1fr)); gap: 10px; }
+.pn-num-caja { padding: 10px 12px; border-radius: 14px; gap: 2px; }
+.pn-num-caja > span { font-size: 12px; }
+.pn-num-caja > b { font-size: 20px; letter-spacing: 0; }
+.pn-num-caja small { font-size: 12px; }
+.pn-ok { font-size: 15px; }
