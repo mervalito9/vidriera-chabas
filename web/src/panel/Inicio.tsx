@@ -26,7 +26,6 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
   // Pedidos de Se busca que llegaron y todavía no se muestran: se publican desde acá mismo.
   const nuevas = busquedas?.filter((b) => !b.publicaDesde && (esNueva(b.creadoEn) || b.permiso)) ?? [];
   const e = est.estado === "listo" ? est.datos : null;
-  const cambio = (a: number, b: number | undefined) => (b ? `${a >= b ? "▲" : "▼"} ${Math.abs(Math.round(((a - b) / b) * 100))}% vs. semana anterior` : "Sin comparación todavía");
   const sinHacer = pend.length === 0 && nuevas.length === 0 && vencen.length === 0;
 
   return (
