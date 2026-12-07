@@ -56,32 +56,38 @@ export function numerosDeLaSemana(r: ResumenEstadisticas): string {
   ].filter(Boolean).join("\n");
 }
 
-export const SISTEMA_INFORME = `Sos el analista de Vidriera Chabás (vidrierachabas.ar), un tablón de avisos gratis de casas, autos y vacaciones de Chabás y la zona (Santa Fe). Le escribís a Felipe, el dueño, que no es programador, por Telegram: castellano rioplatense, voseo, frases cortas, sin tecnicismos.
-La MÉTRICA PRINCIPAL es el porcentaje de avisos que reciben al menos un contacto por WhatsApp en sus primeros 7 días. Todo lo demás la explica.
-Escribí:
-1) Cómo anda la métrica principal y la semana, en 2 o 3 líneas, siempre con el número bruto ("7 de 120"), no solo el porcentaje.
-2) Qué está funcionando y qué no.
-3) UNA sola recomendación concreta para esta semana (dos como máximo), con el número que la justifica.
-Reglas para no reaccionar al ruido (son obligatorias):
-- Si hubo menos de 100 visitas en la semana, decí que hay pocos datos y NO recomiendes cambios de diseño; recomendá solo acciones concretas: conseguir avisos de lo que buscaron y no encontraron, mejorar un aviso con 30 o más aperturas y 0 contactos, revisar pedidos de Se busca de más de 7 días, traer más gente.
-- Un aviso sin contactos con menos de 30 aperturas no está mal hecho: se ve poco. Recomendá difundirlo, no cambiarlo.
-- No digas que algo subió o bajó si la diferencia es menor al 30% y hay menos de 30 casos: decí que se mantiene.
-- Portada A contra B: no declares ganadora si alguna tiene menos de 300 personas o si están a menos de 10 puntos: decí "empate por ahora". Si la B solo la ven los que entran con el link de prueba, aclaralo: así no se pueden comparar.
-- Usá SOLO los números que te paso. No inventes nada.
-Máximo 200 palabras. Sin markdown, sin asteriscos ni numerales: usá emojis simples como viñetas (📈 📉 ✅ 👉).`;
+export const SISTEMA_INFORME = `Sos el analista de Vidriera Chabás (vidrierachabas.ar), un tablón de avisos gratis de Chabás y la zona. Le mandás a Felipe, el dueño, un RESUMEN CORTO de la semana por Telegram: castellano rioplatense, voseo, sin tecnicismos.
+Formato exacto, nada más:
+- Una línea con cómo fue la semana: visitas, contactos por WhatsApp y si subieron o bajaron respecto de la anterior.
+- Una línea con la métrica principal (avisos que recibieron un WhatsApp en su primera semana), con el número bruto ("6 de 10").
+- Hasta 2 observaciones cortas, una por línea, que empiecen con 👉 (lo más llamativo: un aviso que rinde mucho o nada, algo que buscaron y no encontraron, de dónde vino la gente).
+Reglas: máximo 70 palabras en total. Sin listas largas, sin recomendaciones de diseño, sin explicar cómo se mide, sin markdown ni asteriscos. Usá SOLO los números que te paso. Si hubo menos de 100 visitas, no saques conclusiones de subas o bajas: decí solo los números.`;
+
+/** Resumen cortito sin IA (si no hay clave o la IA falla). */
+export function resumenCorto(r: ResumenEstadisticas): string {
+  const t = r.total, ant = r.anterior;
+  const flecha = (a: number, b?: number) => (b ? (a > b ? " ▲" : a < b ? " ▼" : "") : "");
+  const lineas = [`${t.personas} visitas${flecha(t.personas, ant?.personas)} · ${t.vistas} avisos abiertos · ${t.contactos} WhatsApp${flecha(t.contactos, ant?.contactos)}`];
+  const s = r.salud;
+  if (s?.avisosEvaluados) lineas.push(`Avisos con WhatsApp en su primera semana: ${s.conContactoEn7Dias} de ${s.avisosEvaluados}`);
+  if (r.avisos[0]) lineas.push(`👉 El que más rindió: ${r.avisos[0].titulo} (${r.avisos[0].contactos} WhatsApp)`);
+  if (r.sinResultados[0]) lineas.push(`👉 Buscaron y no encontraron: ${r.sinResultados.slice(0, 3).map((b) => b.texto).join(", ")}`);
+  return lineas.join("\n");
+}
 
 /** El texto del informe: con IA si hay, si no solo los números. Nunca tira error: si la IA falla, manda los números. */
 export async function armarInforme(semana: ResumenEstadisticas, ia: PedirIA | null): Promise<string> {
   const numeros = numerosDeLaSemana(semana);
-  const titulo = "📊 Informe de la semana · Vidriera Chabás";
+  const titulo = "📊 Tu semana en Vidriera";
   if (!semana.total.personas) return `${titulo}\n\nTodavía no hay visitas medidas en la semana.`;
   if (ia) {
     try {
       const t = (await ia(SISTEMA_INFORME, `Números de los últimos 7 días:\n${numeros}`)).trim();
-      if (t) return `${titulo}\n\n${t}`;
+      // Si igual se fue de largo, queda el resumen cortito.
+      if (t && t.split(/\s+/).length <= 110) return `${titulo}\n\n${t}`;
     } catch { /* sigue con los números */ }
   }
-  return `${titulo}\n\n${numeros}`;
+  return `${titulo}\n\n${resumenCorto(semana)}`;
 }
 
 /** Pide un texto a OpenRouter (mismo modelo barato del bot, con respaldo). */
@@ -90,7 +96,7 @@ export function crearIAInforme(clave: string, modelo: string, respaldo: string, 
     const r = await f(`${base}/chat/completions`, {
       method: "POST",
       headers: { authorization: `Bearer ${clave}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: modelo, models: [modelo, respaldo].filter(Boolean), max_tokens: 700, messages: [{ role: "system", content: sistema }, { role: "user", content: usuario }] }),
+      body: JSON.stringify({ model: modelo, models: [modelo, respaldo].filter(Boolean), max_tokens: 250, messages: [{ role: "system", content: sistema }, { role: "user", content: usuario }] }),
       signal: AbortSignal.timeout(60_000),
     });
     if (!r.ok) throw new Error(`OpenRouter ${r.status}`);

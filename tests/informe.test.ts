@@ -35,7 +35,10 @@ test("informe: los números comparan las dos portadas", () => {
 
 test("informe: con IA usa su texto; si falla, manda los números", async () => {
   assert.match(await armarInforme(base, async () => "📈 Buena semana."), /Buena semana/);
-  assert.match(await armarInforme(base, async () => { throw new Error("caído"); }), /MÉTRICA PRINCIPAL/);
+  const sinIA = await armarInforme(base, async () => { throw new Error("caído"); });
+  assert.match(sinIA, /120 visitas ▲ · 300 avisos abiertos · 14 WhatsApp ▲/);
+  assert.ok(sinIA.split(/\s+/).length < 60, "el resumen sin IA es corto");
+  assert.match(await armarInforme(base, async () => "palabra ".repeat(200)), /120 visitas/); // si la IA se va de largo, va el corto
   assert.match(await armarInforme({ ...base, total: { ...base.total, personas: 0 } }, null), /Todavía no hay visitas/);
 });
 
