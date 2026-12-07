@@ -1,4 +1,36 @@
-// Rotación de los primeros avisos de la portada, por turnos de 6 horas (00, 06, 12 y 18, hora argentina).
+// ORDEN AL AZAR (lo que usa la portada desde el 07/12/2026, a pedido de Felipe: "que roten más al azar").
+// Cada persona, al entrar, recibe su propio orden mezclado; no cambia mientras navega (la semilla dura lo que la visita).
+// - Los avisos de las últimas 48 h tienen 3 veces más chance de quedar arriba.
+// - El 2.º es del otro tipo que el 1.º (vehículo ↔ inmueble), si hay.
+
+/** Número al azar repetible a partir de una semilla (mulberry32). */
+function azar(semilla: number): () => number {
+  let a = semilla >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function mezclar<T extends ParaRotar>(avisos: T[], semilla: number, ahora: number): T[] {
+  const r = azar(semilla);
+  // Mezcla con pesos (Efraimidis-Spirakis): cada aviso saca un número; los de más peso tienden a quedar adelante.
+  const orden = [...avisos]
+    .sort((x, y) => x.id - y.id) // mismo punto de partida siempre, para que la semilla dé siempre el mismo orden
+    .map((a) => ({ a, k: Math.pow(r(), 1 / (ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS ? 3 : 1)) }))
+    .sort((x, y) => y.k - x.k)
+    .map((x) => x.a);
+  if (orden.length > 2 && grupo(orden[0]!.rubro) === grupo(orden[1]!.rubro)) {
+    const i = orden.findIndex((a, k) => k > 1 && grupo(a.rubro) !== grupo(orden[0]!.rubro));
+    if (i > 1) orden.splice(1, 0, ...orden.splice(i, 1));
+  }
+  return orden;
+}
+
+// Rotación anterior (hasta el 07/12/2026), por turnos de 6 horas (00, 06, 12 y 18, hora argentina). Queda por si se vuelve a usar.
 // - 1.º puesto: entre los aprobados en las últimas 48 h, el que menos veces estuvo primero; si no hay novedades,
 //   entre todos con el mismo criterio. No repite al primero del turno anterior si hay otra opción.
 // - 2.º puesto: del otro rubro que el primero (vehículo ↔ inmueble), si hay.

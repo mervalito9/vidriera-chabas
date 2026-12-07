@@ -1,9 +1,9 @@
 // Portada B ("como en el video"): buscador siempre a mano, categorías que se tocan, avisos de a dos por fila
-// con foto, operación, precio, dato clave y pueblo, y los primeros que rotan cada 6 horas.
+// con foto, operación, precio, dato clave y pueblo, en un orden al azar para cada visita (las novedades con más chance).
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
-import { NOVEDAD_MS, rotar, turnoDe } from "../../../shared/rotacion.ts";
+import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
 import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
 import { listarAvisos, seBuscan } from "../api.ts";
@@ -61,6 +61,16 @@ export function datoClave(a: Pick<AvisoPublico, "rubro" | "titulo" | "datos">): 
 }
 
 const GUARDADA = "vidriera-portada-cat";
+/** La semilla del orden al azar: una por visita (dura mientras la pestaña está abierta), así el orden no cambia al navegar. */
+const semillaDeLaVisita = (): number => {
+  try {
+    const g = Number(sessionStorage.getItem("vidriera-orden"));
+    if (g > 0) return g;
+    const n = 1 + Math.floor(Math.random() * 2 ** 31);
+    sessionStorage.setItem("vidriera-orden", String(n));
+    return n;
+  } catch { return 1 + Math.floor(Math.random() * 2 ** 31); }
+};
 const leerCat = (): Cat => { try { return (sessionStorage.getItem(GUARDADA) as Cat) || "todos"; } catch { return "todos"; } };
 
 function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
@@ -97,15 +107,16 @@ export function InicioB() {
   const [cat, setCat] = useState<Cat>(leerCat);
   const [texto, setTexto] = useState("");
   const ahora = useMemo(() => Date.now(), []);
+  const semilla = useMemo(semillaDeLaVisita, []);
   const datos = lista.estado === "listo" ? lista.datos : null;
   const reales = datos && !datos.soloEjemplos ? datos.avisos : [];
   const cats = CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
-  const orden = useMemo(() => rotar(reales.filter(CATS.find((c) => c[0] === actual)![3]), ahora), [reales, actual, ahora]);
+  const orden = useMemo(() => mezclar(reales.filter(CATS.find((c) => c[0] === actual)![3]), semilla, ahora), [reales, actual, semilla, ahora]);
   useEffect(() => { if (actual === "todos") medirPrimero(orden[0]?.id); }, [actual, orden]);
   const elegir = (c: Cat) => { setCat(c); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
   const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
-  const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[Math.abs(turnoDe(ahora)) % pedidos.datos.length] : null;
+  const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[semilla % pedidos.datos.length] : null;
   const nombre = cats.find((c) => c.id === actual)?.nombre ?? "Todos";
 
   const tarjetas = orden.map((a, i) => <TarjetaB key={`${actual}-${a.id}`} i={i} a={a} nuevo={ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />);

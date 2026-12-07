@@ -50,3 +50,25 @@ test("rotación: sin novedades, rota entre todos sin repetir", () => {
   for (let k = 1; k < primeros.length; k++) assert.notEqual(primeros[k], primeros[k - 1]);
   assert.equal(new Set(primeros).size, viejos.length); // en dos días pasan todos por arriba
 });
+
+import { mezclar } from "../shared/rotacion.ts";
+
+test("orden al azar: misma visita, mismo orden; otra visita, otro orden", () => {
+  const a = ids(mezclar(AVISOS, 12345, T0)), b = ids(mezclar(AVISOS, 12345, T0));
+  assert.deepEqual(a, b);
+  const distintos = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => mezclar(AVISOS, s, T0)[0]!.id));
+  assert.ok(distintos.size >= 3, "con distintas visitas, arriba aparecen distintos avisos");
+  assert.equal(new Set(a).size, AVISOS.length);
+});
+
+test("orden al azar: el 2.º es del otro tipo y las novedades salen arriba más seguido", () => {
+  const r = (id: number) => AVISOS.find((x) => x.id === id)!.rubro;
+  let novedadArriba = 0;
+  for (let s = 1; s <= 600; s++) {
+    const o = ids(mezclar(AVISOS, s, T0));
+    assert.notEqual(r(o[0]!) === "inmuebles", r(o[1]!) === "inmuebles");
+    if (o[0] === 1 || o[0] === 2) novedadArriba++;
+  }
+  // 2 novedades con peso 3 entre 6 avisos: arriba bastante más que el 33 % que tendrían sin peso.
+  assert.ok(novedadArriba / 600 > 0.5, `novedades arriba: ${novedadArriba}/600`);
+});
