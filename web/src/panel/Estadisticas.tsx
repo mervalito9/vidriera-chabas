@@ -5,6 +5,7 @@ import { Cargando } from "../components/Tarjeta.tsx";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { fmtNum } from "../../../shared/texto.ts";
+import { LoQueVeo } from "./comunes.tsx";
 
 const PERIODOS = [7, 30, 90] as const;
 const ESTADOS: Record<string, string> = { publicado: "Publicados", pendiente: "Pendientes", vendido: "Vendidos", rechazado: "Rechazados" };
@@ -27,15 +28,12 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
             <button key={p} type="button" role="tab" aria-selected={dias === p} className={dias === p ? "activa" : ""} onClick={() => setDias(p)}>Últimos {p} días</button>
           ))}
         </div>
-        {d.desde && <p className="small">Se mide desde el {diaCorto(d.desde)}. Las visitas de antes no se cuentan.</p>}
+        {d.desde && <p className="small">Se mide desde el {diaCorto(d.desde)}.</p>}
       </div>
 
       {pendientes > 0 && (
         <p className="estad-alerta"><b>{pendientes} {pendientes === 1 ? "aviso espera" : "avisos esperan"} tu revisión.</b> <button type="button" className="btn btn-line" onClick={irPendientes}>Ver pendientes</button></p>
       )}
-
-      {d.salud && <Salud s={d.salud} />}
-      {d.eventos?.length > 0 && <PortadaAB eventos={d.eventos} />}
 
       <div className="estad-num">
         <Numero titulo="Visitas" ayuda="Personas por día (la misma persona en dos días cuenta dos veces)" valor={d.total.personas} antes={d.anterior?.personas} />
@@ -44,39 +42,9 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
         <div className="estad-tile">
           <span className="estad-t">Avisos</span>
           <b className="estad-v">{fmtNum(d.avisosEstado.publicado ?? 0)}</b>
-          <span className="small">publicados · {d.avisosEstado.pendiente ?? 0} pend. · {d.avisosEstado.vendido ?? 0} vendidos</span>
+          <span className="small">publicados</span>
         </div>
       </div>
-
-      {d.portada.entran > 0 && (
-        <section className="estad-bloque estad-portada">
-          <h3>¿Pasan de la portada?</h3>
-          <p>
-            De <b>{fmtNum(d.portada.entran)}</b> {d.portada.entran === 1 ? "persona que entró" : "personas que entraron"} por la portada,{" "}
-            <b>{fmtNum(d.portada.siguen)}</b> ({Math.round((d.portada.siguen / d.portada.entran) * 100)}%) abrieron después un aviso u otra pantalla.
-          </p>
-          <p className="small">El resto miró la portada y se fue. Se mide desde el 25/11. Es más confiable que «En vivo», que muestra solo dónde está cada uno en este momento.</p>
-        </section>
-      )}
-
-      {d.novedades && d.novedades.ven + d.novedades.abren > 0 && (
-        <section className="estad-bloque estad-portada">
-          <h3>🔔 Campanita de novedades</h3>
-          <p>
-            <b>{fmtNum(d.novedades.ven)}</b> {d.novedades.ven === 1 ? "persona la vio" : "personas la vieron"} con novedades y <b>{fmtNum(d.novedades.abren)}</b> la{" "}
-            {d.novedades.abren === 1 ? "abrió" : "abrieron"}
-            {d.novedades.ven > 0 ? ` (${Math.round((d.novedades.abren / d.novedades.ven) * 100)}%)` : ""}.
-          </p>
-          {d.novedades.toques.length > 0 && (
-            <p className="small">
-              Adentro tocaron:{" "}
-              {d.novedades.toques
-                .map((t) => `${({ pill: "el mensaje de la pastilla", tarjeta: "«Ver» en la tarjeta", tarde: "«Más tarde»", nuevos: "avisos nuevos", bajo: "bajó de precio", busquedas: "se buscan", publicar: "publicar", wa: "WhatsApp" } as Record<string, string>)[t.que] ?? t.que} (${t.n})`)
-                .join(" · ")}
-            </p>
-          )}
-        </section>
-      )}
 
       {sinDatos ? (
         <p className="estad-vacio">Todavía no hay visitas medidas en este período. Se empiezan a contar desde ahora: volvé en unos días.</p>
@@ -104,19 +72,27 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
                 </tbody>
               </table>
             )}
-            <p className="small">Si un aviso tiene muchas vistas y casi ningún contacto, revisá el precio o las fotos.</p>
           </section>
 
+          <LoQueVeo r={d} />
+          <Portada eventos={d.eventos} />
+          {d.salud.fuentes.length > 0 && <Fuentes filas={d.salud.fuentes} />}
+          {d.novedades.ven > 0 && (
+            <section className="estad-bloque">
+              <h3>🔔 Campanita de novedades</h3>
+              <p>{fmtNum(d.novedades.ven)} la vieron con novedades y {fmtNum(d.novedades.abren)} la abrieron ({Math.round((d.novedades.abren / d.novedades.ven) * 100)}%).</p>
+            </section>
+          )}
+
           <div className="estad-dos">
-            <Lista titulo="De dónde llega la gente" filas={d.origenes.map((o) => [o.nombre, o.n])} nota="«Directo» incluye a quien escribe la dirección y muchos links de WhatsApp. Los links de «Compartir» y de la «Tarjeta para redes» ya vienen marcados." />
-            <Lista titulo="Qué no encontraron" filas={d.sinResultados.map((b) => [b.texto, b.n])} nota="Búsquedas sin ningún resultado: avisos para salir a conseguir." vacio="Nadie se quedó sin resultados." />
+            <Lista titulo="Qué no encontraron" filas={d.sinResultados.map((b) => [b.texto, b.n])} vacio="Nadie se quedó sin resultados." />
             <Lista titulo="Qué busca la gente" filas={d.busquedas.map((b) => [b.texto, b.n])} vacio="Todavía nadie usó el buscador." />
             <Cruce titulo="Por rubro" filas={d.rubros.map((x) => ({ ...x, nombre: x.nombre === "inmuebles" ? "Inmuebles" : x.nombre === "vehiculos" ? "Vehículos" : x.nombre === "agro" ? "Maquinaria agro" : x.nombre === "vacaciones" ? "Vacaciones" : x.nombre }))} />
             <Cruce titulo="Por pueblo" filas={d.pueblos} />
           </div>
         </>
       )}
-      <p className="small estad-pie">Sin cookies ni Google Analytics: no se guarda quién es cada persona. No se cuentan robots ni tus visitas mientras estés en el panel. Son números aproximados: mirá más la tendencia que el número exacto.</p>
+      <p className="small estad-pie">Sin cookies: no se guarda quién es cada persona. No cuentan robots ni vos en el panel.</p>
     </div>
   );
 }
@@ -125,13 +101,13 @@ function Numero({ titulo, ayuda, valor, antes, fuerte }: { titulo: string; ayuda
   let cambio: string | null = null;
   if (antes !== undefined && antes > 0) {
     const p = Math.round(((valor - antes) / antes) * 100);
-    cambio = `${p > 0 ? "▲ +" : p < 0 ? "▼ " : ""}${p}% vs. período anterior`;
+    cambio = `${p > 0 ? "▲ +" : p < 0 ? "▼ " : ""}${p}% vs. antes`;
   }
   return (
     <div className={`estad-tile${fuerte ? " fuerte" : ""}`} title={ayuda}>
       <span className="estad-t">{titulo}</span>
       <b className="estad-v">{fmtNum(valor)}</b>
-      <span className="small">{cambio ?? ayuda}</span>
+      {cambio && <span className="small">{cambio}</span>}
     </div>
   );
 }
@@ -168,7 +144,7 @@ export function Barras({ titulo, serie, color, etiqueta = diaCorto, formato = (n
   );
 }
 
-function Lista({ titulo, filas, nota, vacio }: { titulo: string; filas: [string, number][]; nota?: string; vacio?: string }) {
+function Lista({ titulo, filas, vacio }: { titulo: string; filas: [string, number][]; vacio?: string }) {
   const max = Math.max(1, ...filas.map((f) => f[1]));
   return (
     <section className="estad-bloque">
@@ -180,7 +156,6 @@ function Lista({ titulo, filas, nota, vacio }: { titulo: string; filas: [string,
           ))}
         </ul>
       )}
-      {nota && <p className="small">{nota}</p>}
     </section>
   );
 }
@@ -199,59 +174,41 @@ function Cruce({ titulo, filas }: { titulo: string; filas: Resumen["rubros"] }) 
   );
 }
 
-/** Portada actual (A) contra la de prueba (B): de cada 100 que la vieron, cuántos hicieron cada cosa. */
-const FILAS_AB: [string, (k: string) => boolean][] = [
+/** Qué hace la gente en la portada: de cada 100 que la vieron, cuántos hicieron cada cosa. */
+const FILAS_PORTADA: [string, (k: string) => boolean][] = [
   ["Tocaron un aviso", (k) => k.startsWith("aviso:")],
   ["…el 1.º o el 2.º", (k) => k === "aviso:1" || k === "aviso:2"],
   ["Tocaron Publicar", (k) => k.startsWith("publicar:")],
   ["Tocaron una categoría", (k) => k.startsWith("cat:")],
   ["Buscaron", (k) => k === "buscar"],
-  ["Tocaron Se busca / pedido", (k) => k === "sebusca" || k === "pedido"],
+  ["Tocaron Se busca", (k) => k === "sebusca" || k === "pedido"],
   ["Bajaron hasta el final", (k) => k === "scroll:100"],
 ];
-function PortadaAB({ eventos }: { eventos: { clave: string; n: number }[] }) {
-  const de = (v: "a" | "b", ok: (k: string) => boolean) => eventos.filter((e) => e.clave.startsWith(`${v}:`) && ok(e.clave.slice(2))).reduce((s, e) => s + e.n, 0);
-  const ven = { a: de("a", (k) => k === "ve"), b: de("b", (k) => k === "ve") };
-  const conB = ven.b > 0;
-  const pct = (v: "a" | "b", ok: (k: string) => boolean) => (ven[v] ? `${Math.min(100, Math.round((de(v, ok) / ven[v]) * 100))}%` : "—");
+function Portada({ eventos }: { eventos: { clave: string; n: number }[] }) {
+  // Desde el 07/12 todos ven la portada nueva ("b:"); la vieja ("a:") ya no suma.
+  const de = (ok: (k: string) => boolean) => eventos.filter((e) => e.clave.startsWith("b:") && ok(e.clave.slice(2))).reduce((s, e) => s + e.n, 0);
+  const ven = de((k) => k === "ve");
+  if (!ven) return null;
   return (
-    <section className="estad-bloque estad-portada">
+    <section className="estad-bloque">
       <h3>🏠 Qué hace la gente en la portada</h3>
-      <p className="small">De cada 100 personas que vieron la portada, cuántas hicieron cada cosa{conB ? ". A es la portada de siempre; B, la de prueba (?portadab=1)." : "."}</p>
       <table className="estad-tabla">
-        <thead><tr><th></th><th>{conB ? "A · actual" : "Portada"}</th>{conB && <th>B · prueba</th>}</tr></thead>
-        <tbody>
-          <tr><td>La vieron (personas)</td><td>{fmtNum(ven.a)}</td>{conB && <td>{fmtNum(ven.b)}</td>}</tr>
-          {FILAS_AB.map(([t, ok]) => <tr key={t}><td>{t}</td><td>{pct("a", ok)}</td>{conB && <td>{pct("b", ok)}</td>}</tr>)}
-        </tbody>
+        <thead><tr><th>La vieron {fmtNum(ven)} personas</th><th>De cada 100</th></tr></thead>
+        <tbody>{FILAS_PORTADA.map(([t, ok]) => <tr key={t}><td>{t}</td><td>{Math.min(100, Math.round((de(ok) / ven) * 100))}</td></tr>)}</tbody>
       </table>
     </section>
   );
 }
 
-/** La métrica principal (avisos con contacto en sus primeros 7 días) y lo que la explica. */
-function Salud({ s }: { s: NonNullable<Resumen["salud"]> }) {
-  const p = (n: number, de: number) => (de ? `${Math.round((n / de) * 100)}%` : "—");
+/** De dónde llega la gente y cuántos de cada fuente terminan consultando (últimos 30 días). */
+function Fuentes({ filas }: { filas: NonNullable<Resumen["salud"]>["fuentes"] }) {
   return (
-    <section className="estad-bloque estad-portada">
-      <h3>❤️ Salud del sitio</h3>
-      {s.avisosEvaluados > 0 ? (
-        <p><b>{p(s.conContactoEn7Dias, s.avisosEvaluados)}</b> de los avisos recibieron al menos un contacto en sus primeros 7 días ({s.conContactoEn7Dias} de {s.avisosEvaluados}).{s.diasHastaPrimerContacto !== null ? ` El primer contacto llega a los ${s.diasHastaPrimerContacto} días (mediana).` : ""}</p>
-      ) : <p>Todavía no hay avisos con 7 días cumplidos para medir la métrica principal.</p>}
-      <p className="small">
-        {s.contactosCada100Aperturas !== null && <>Contactos cada 100 aperturas de aviso: <b>{s.contactosCada100Aperturas}</b>. </>}
-        Publicar (30 días): abrieron el formulario {s.publicar.abrieronElFormulario}, enviaron {s.publicar.enviados}, aprobados {s.publicar.aprobados}{s.publicar.horasHastaAprobar !== null ? ` (tardaste ${Math.round(s.publicar.horasHastaAprobar)} h en aprobar, mediana)` : ""}.
-        {" "}Se busca: {s.seBusca.pedidosNuevos} pedidos nuevos; {s.seBusca.publicadosHaceMasDe7Dias} esperan hace más de 7 días.
-      </p>
-      {s.sinContacto.length > 0 && (
-        <p className="small">Sin contactos en sus primeros 7 días: {s.sinContacto.map((a) => `«${a.titulo}» (${a.aperturas7} aperturas: ${a.problema})`).join(" · ")}</p>
-      )}
-      {s.fuentes.length > 0 && (
-        <table className="estad-tabla">
-          <thead><tr><th>De dónde vienen (30 días)</th><th>Visitas</th><th>Contactos</th><th>Cada 100</th></tr></thead>
-          <tbody>{s.fuentes.slice(0, 6).map((f) => <tr key={f.fuente}><td>{f.fuente}</td><td>{fmtNum(f.visitas)}</td><td>{fmtNum(f.contactos)}</td><td>{f.visitas ? Math.round((f.contactos / f.visitas) * 1000) / 10 : "—"}</td></tr>)}</tbody>
-        </table>
-      )}
+    <section className="estad-bloque">
+      <h3>Qué fuente trae consultas <span className="small">· 30 días</span></h3>
+      <table className="estad-tabla">
+        <thead><tr><th></th><th>Visitas</th><th>Consultas</th><th>Cada 100</th></tr></thead>
+        <tbody>{filas.slice(0, 6).map((f) => <tr key={f.fuente}><td>{f.fuente}</td><td>{fmtNum(f.visitas)}</td><td><b>{fmtNum(f.contactos)}</b></td><td>{f.visitas ? Math.round((f.contactos / f.visitas) * 1000) / 10 : "—"}</td></tr>)}</tbody>
+      </table>
     </section>
   );
 }

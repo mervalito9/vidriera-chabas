@@ -1,4 +1,5 @@
-// Inicio del panel: en vivo, "para hacer hoy", números de la semana y lo que más rinde.
+// Inicio del panel. Arriba: el vistazo (en vivo, hoy, semana y visitas por día). Después: para hacer hoy,
+// lo que más rinde, «Lo que veo» (el análisis corto) y abajo de todo avisos y disco.
 import { useEffect, useState } from "react";
 import { fmtNum } from "../../../shared/texto.ts";
 import type { AvisoAdmin, Busqueda, ResumenActividad, ResumenEstadisticas } from "../../../shared/tipos.ts";
@@ -8,7 +9,7 @@ import { Cargando } from "../components/Tarjeta.tsx";
 import { fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
-import { Confirmar, I, Ico, diasHasta, esNueva, type Accion } from "./comunes.tsx";
+import { Confirmar, I, Ico, LoQueVeo, diasHasta, esNueva, type Accion } from "./comunes.tsx";
 
 export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | null; busquedas: Busqueda[] | null; accion: Accion }) {
   const est = useCarga<ResumenEstadisticas>(() => admin.estadisticas(7), []);
@@ -38,74 +39,63 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
 
       <Vistazo e={e} vivo={act?.enVivo.total ?? null} paginas={act?.enVivo.paginas ?? []} />
 
-      <div className="pn-fila2">
-        <section className="pn-caja">
-          <h2>Para hacer hoy</h2>
-          {avisos === null ? <Cargando /> : sinHacer ? <p className="pn-ok">✓ Nada pendiente. Buen momento para salir a conseguir avisos.</p> : (
-            <div className="pn-tareas">
-              {pend.length > 0 && <a className="pn-tarea fuerte" href={ir("admin", "avisos")}><b>{pend.length}</b><span>{pend.length === 1 ? "aviso espera que lo revises" : "avisos esperan que los revises"}</span><em>Revisar →</em></a>}
-              {nuevas.slice(0, 4).map((b) => (
-                <div key={b.id} className="pn-tarea pn-tarea-busq">
-                  <span><small>Se busca{b.permiso ? " · dio permiso" : " · sin permiso todavía"}</small><strong>{b.titulo || b.que}</strong>{b.presupuesto ? ` · ${b.presupuesto}` : ""} ({b.nombre})</span>
-                  <span className="pn-tarea-acc">
-                    {b.permiso
-                      ? <button type="button" className="pn-btn pn-btn-main pn-btn-chico" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true }))}>Publicar</button>
-                      : <Confirmar texto="Me dijo que sí · Publicar" clase="pn-btn pn-btn-main pn-btn-chico" pregunta="¿Te dijo que sí?" onSi={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true, conPermiso: true }))} />}
-                    {b.telefono && <a className="pn-btn pn-btn-chico" target="_blank" rel="noopener noreferrer" href={linkWA(b.telefono, b.permiso ? `Hola ${b.nombre}! Te escribo de Vidriera Chabás por lo que estabas buscando.` : `Hola ${b.nombre}! Soy Felipe, de Vidriera Chabás. ¿Te parece si publico tu búsqueda en el sitio, sin tu nombre ni tu teléfono? Así los dueños que tengan algo me escriben y te paso el dato.`)}>{b.permiso ? "WhatsApp" : "Pedirle permiso"}</a>}
-                  </span>
-                </div>
-              ))}
-              {nuevas.length > 4 && <a className="pn-tarea" href={ir("admin", "busquedas")}><b>{nuevas.length - 4}</b><span>búsquedas más esperando</span><em>Ver →</em></a>}
-              {vencen.slice(0, 3).map((a) => (
-                <button key={a.id} type="button" className="pn-tarea" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>
-                  <b>!</b><span>{diasHasta(a.venceEn) <= 0 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      <section className="pn-caja">
+        <h2>Para hacer hoy</h2>
+        {avisos === null ? <Cargando /> : sinHacer ? <p className="pn-ok">✓ Nada pendiente. Buen momento para salir a conseguir avisos.</p> : (
+          <div className="pn-tareas">
+            {pend.length > 0 && <a className="pn-tarea fuerte" href={ir("admin", "avisos")}><b>{pend.length}</b><span>{pend.length === 1 ? "aviso espera que lo revises" : "avisos esperan que los revises"}</span><em>Revisar →</em></a>}
+            {nuevas.slice(0, 4).map((b) => (
+              <div key={b.id} className="pn-tarea pn-tarea-busq">
+                <span><small>Se busca{b.permiso ? " · dio permiso" : " · sin permiso todavía"}</small><strong>{b.titulo || b.que}</strong>{b.presupuesto ? ` · ${b.presupuesto}` : ""} ({b.nombre})</span>
+                <span className="pn-tarea-acc">
+                  {b.permiso
+                    ? <button type="button" className="pn-btn pn-btn-main pn-btn-chico" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true }))}>Publicar</button>
+                    : <Confirmar texto="Me dijo que sí · Publicar" clase="pn-btn pn-btn-main pn-btn-chico" pregunta="¿Te dijo que sí?" onSi={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true, conPermiso: true }))} />}
+                  {b.telefono && <a className="pn-btn pn-btn-chico" target="_blank" rel="noopener noreferrer" href={linkWA(b.telefono, b.permiso ? `Hola ${b.nombre}! Te escribo de Vidriera Chabás por lo que estabas buscando.` : `Hola ${b.nombre}! Soy Felipe, de Vidriera Chabás. ¿Te parece si publico tu búsqueda en el sitio, sin tu nombre ni tu teléfono? Así los dueños que tengan algo me escriben y te paso el dato.`)}>{b.permiso ? "WhatsApp" : "Pedirle permiso"}</a>}
+                </span>
+              </div>
+            ))}
+            {nuevas.length > 4 && <a className="pn-tarea" href={ir("admin", "busquedas")}><b>{nuevas.length - 4}</b><span>búsquedas más esperando</span><em>Ver →</em></a>}
+            {vencen.slice(0, 3).map((a) => (
+              <button key={a.id} type="button" className="pn-tarea" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>
+                <b>!</b><span>{diasHasta(a.venceEn) <= 0 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="pn-caja">
+        <div className="pn-caja-h"><h2>Los que más rinden</h2><span>7 días</span></div>
+        {!e ? <Cargando /> : e.avisos.length === 0 ? <p className="pn-gris">Todavía sin datos de esta semana.</p> : (
+          <ul className="pn-top">
+            {e.avisos.slice(0, 4).map((x) => {
+              const a = avisos?.find((y) => y.id === x.id);
+              const foto = a ? fotoSegura(a.fotos[0] ?? "") : "";
+              return (
+                <li key={x.id}>
+                  {foto ? <img src={foto} alt="" width={64} height={44} /> : <span className="pn-sinfoto" />}
+                  <a href={ir("admin", `editar-${x.id}`)}><b>{x.titulo}</b><span>{a ? `${precioTexto(a)} · ${a.pueblo}` : ""}</span></a>
+                  <span className="pn-top-n"><b>{x.contactos}</b> {x.contactos === 1 ? "contacto" : "contactos"}<br />{x.vistas} {x.vistas === 1 ? "vista" : "vistas"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {e && <LoQueVeo r={e} />}
 
       <div className="pn-nums">
         <Num t="Avisos publicados" v={fmtNum(publicados.length)} pie={`${publicados.filter((a) => a.rubro === "vehiculos").length} vehículos · ${publicados.filter((a) => a.rubro === "inmuebles").length} inmuebles`} />
         <Num t="Disco" v={act ? `${Math.round(act.salud.baseMB + act.salud.fotosMB)} MB` : "–"} pie={act ? `de ${act.salud.limiteMB} MB` : ""} barra={act ? (act.salud.baseMB + act.salud.fotosMB) / act.salud.limiteMB : undefined} />
       </div>
-
-      {e?.salud && <SaludCorta e={e} />}
-
-      <div className="pn-fila2">
-        <section className="pn-caja">
-          <div className="pn-caja-h"><h2>Los que más rinden</h2><span>7 días</span></div>
-          {!e ? <Cargando /> : e.avisos.length === 0 ? <p className="pn-gris">Todavía sin datos de esta semana.</p> : (
-            <ul className="pn-top">
-              {e.avisos.slice(0, 4).map((x) => {
-                const a = avisos?.find((y) => y.id === x.id);
-                const foto = a ? fotoSegura(a.fotos[0] ?? "") : "";
-                return (
-                  <li key={x.id}>
-                    {foto ? <img src={foto} alt="" width={64} height={44} /> : <span className="pn-sinfoto" />}
-                    <a href={ir("admin", `editar-${x.id}`)}><b>{x.titulo}</b><span>{a ? `${precioTexto(a)} · ${a.pueblo}` : ""}</span></a>
-                    <span className="pn-top-n"><b>{x.contactos}</b> {x.contactos === 1 ? "contacto" : "contactos"}<br />{x.vistas} {x.vistas === 1 ? "vista" : "vistas"}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {e && e.sinResultados.length > 0 && (
-        <section className="pn-caja">
-          <h2>Buscaron y no encontraron <span className="pn-gris">· avisos para salir a conseguir</span></h2>
-          <div className="pn-chips">{e.sinResultados.slice(0, 10).map((b) => <span key={b.texto}>{b.texto} · {b.n}</span>)}</div>
-        </section>
-      )}
     </>
   );
 }
 
-export function Num({ t, v, pie, fuerte, barra }: { t: string; v: string; pie: string; fuerte?: boolean; barra?: number }) {
+function Num({ t, v, pie, barra }: { t: string; v: string; pie: string; barra?: number }) {
   return (
-    <div className={`pn-num-caja${fuerte ? " fuerte" : ""}`}>
+    <div className="pn-num-caja">
       <span>{t}</span>
       <b>{v}</b>
       {barra !== undefined && <span className="pn-disco"><i style={{ width: `${Math.min(100, Math.max(2, barra * 100))}%` }} className={barra > 0.8 ? "alto" : ""} /></span>}
@@ -121,32 +111,13 @@ function diaSemana(fecha: string): string {
   return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][dia]} ${d}`;
 }
 
-/** Lo nuevo de las estadísticas, a la vista apenas se abre el panel: la métrica principal y la portada. */
-function SaludCorta({ e }: { e: ResumenEstadisticas }) {
-  const s = e.salud;
-  const ev = (k: string) => e.eventos.filter((x) => x.clave === k).reduce((t, x) => t + x.n, 0);
-  const tocan = e.eventos.filter((x) => x.clave.startsWith("b:aviso:")).reduce((t, x) => t + x.n, 0);
-  const ven = ev("b:ve");
-  return (
-    <section className="pn-caja pn-salud">
-      <div className="pn-caja-h"><h2>❤️ Cómo anda el sitio</h2><a href={ir("admin", "estad")}>Ver todo</a></div>
-      <div className="pn-salud-fila">
-        <p><b>{s.avisosEvaluados ? `${Math.round((s.conContactoEn7Dias / s.avisosEvaluados) * 100)}%` : "–"}</b><span>de los avisos recibió un WhatsApp en su primera semana{s.avisosEvaluados ? ` (${s.conContactoEn7Dias} de ${s.avisosEvaluados})` : ""}</span></p>
-        <p><b>{s.contactosCada100Aperturas ?? "–"}</b><span>contactos cada 100 veces que abren un aviso</span></p>
-        <p><b>{ven ? `${Math.min(100, Math.round((tocan / ven) * 100))}%` : "–"}</b><span>de los que ven la portada tocan un aviso (7 días{ven ? `, ${ven} personas` : ""})</span></p>
-      </div>
-      {s.sinContacto.length > 0 && <p className="pn-gris">Sin contactos en su primera semana: {s.sinContacto.slice(0, 3).map((a) => `${a.titulo} (${a.problema})`).join(" · ")}</p>}
-    </section>
-  );
-}
-
 /** Lo primero que se ve: quién está ahora, cómo va hoy y la semana, y las visitas de cada día en barritas. */
 function Vistazo({ e, vivo, paginas }: { e: ResumenEstadisticas | null; vivo: number | null; paginas: { nombre: string; n: number }[] }) {
   const hoy = e?.serie.at(-1)?.personas ?? 0;
   const max = Math.max(1, ...(e?.serie.map((s) => s.personas) ?? [1]));
   const pct = e?.anterior?.personas ? Math.round(((e.total.personas - e.anterior.personas) / e.anterior.personas) * 100) : null;
   return (
-    <a className="pn-vistazo" href={ir("admin", "estad")} aria-label="Ver estadísticas">
+    <section className="pn-vistazo" aria-label="Visitas">
       <div className="pn-vz-linea">
         <span className={vivo ? "pn-vz-vivo on" : "pn-vz-vivo"}><i />{vivo ?? "–"} ahora</span>
         <span>Hoy <b>{e ? fmtNum(hoy) : "–"}</b></span>
@@ -165,6 +136,6 @@ function Vistazo({ e, vivo, paginas }: { e: ResumenEstadisticas | null; vivo: nu
         </div>
       )}
       {vivo ? <p className="pn-vz-donde">Ahora: {paginas.slice(0, 3).map((p) => `${p.nombre.replace(/^Aviso: /, "")}${p.n > 1 ? ` (${p.n})` : ""}`).join(" · ")}</p> : null}
-    </a>
+    </section>
   );
 }

@@ -14,7 +14,7 @@ import { aprobarBusquedaTelegram, crearAviso, DATA_DIR } from "../db.ts";
 import { guardarFotos } from "../imagenes.ts";
 import { tokenDe } from "../notificar.ts";
 import * as estad from "../estad.ts";
-import { armarInforme, crearIAInforme, iniciarInformeSemanal } from "../informe.ts";
+import { armarInforme, iniciarInformeSemanal } from "../informe.ts";
 
 const dormir = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -54,10 +54,9 @@ export function iniciarBot(): boolean {
     : null;
   agente?.retomar();
 
-  // Informe semanal con sugerencias (lunes 9 h) y a pedido con /informe.
-  const iaInforme = claveOR ? crearIAInforme(claveOR, process.env.BOT_MODEL || process.env.OPENROUTER_MODEL || "anthropic/claude-haiku-5.5", process.env.OPENROUTER_RESPALDO ?? "deepseek/deepseek-v4.1-flash", process.env.OPENROUTER_BASE_URL || undefined) : null;
+  // Informe semanal (lunes 9 h) y a pedido con /informe.
   const mandarInforme = async (texto: string) => { for (const id of permitidos) await tg.sendMessage(id, texto); };
-  iniciarInformeSemanal({ archivo: join(DATA_DIR, "informe-ultimo.txt"), enviar: mandarInforme, resumen: () => estad.resumen(7), ia: iaInforme });
+  iniciarInformeSemanal({ archivo: join(DATA_DIR, "informe-ultimo.txt"), enviar: mandarInforme, resumen: () => estad.resumen(7) });
   const asistente = agente ?? (clave ? crearAsistente({
     tg,
     armar: claveOR
@@ -86,7 +85,7 @@ export function iniciarBot(): boolean {
             if (await manejarAprobacion(u, tg, permitidos, Number(token.split(":")[0]), aprobarBusquedaTelegram)) continue;
             const m = u.message;
             if (m?.chat.type === "private" && m.from && permitidos.has(m.from.id) && /^\/informe\b/i.test(m.text?.trim() ?? "")) {
-              await tg.sendMessage(m.chat.id, await armarInforme(estad.resumen(7), iaInforme));
+              await tg.sendMessage(m.chat.id, armarInforme(estad.resumen(7)));
               continue;
             }
             await asistente?.manejar(u);

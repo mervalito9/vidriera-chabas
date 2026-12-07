@@ -1,5 +1,7 @@
 // Piezas que comparten todas las secciones del panel.
 import { useState, type ReactNode } from "react";
+import { observaciones } from "../../../shared/observaciones.ts";
+import type { ResumenEstadisticas } from "../../../shared/tipos.ts";
 
 /** Secciones del panel; cada una tiene su dirección (#admin--avisos). */
 export type Seccion = "inicio" | "avisos" | "cargar" | "varios" | "busquedas" | "estad" | "actividad" | "mas";
@@ -45,5 +47,17 @@ export function Confirmar({ texto, onSi, chico, clase, pregunta = "¿Seguro?" }:
     </span>
   ) : (
     <button type="button" className={clase ?? `pn-linkbtn${chico ? " chico" : ""}`} onClick={() => setPreguntando(true)}>{texto}</button>
+  );
+}
+
+/** «Lo que veo»: el análisis en 4 o 5 puntos de una oración (los mismos del informe de los lunes). */
+export function LoQueVeo({ r }: { r: ResumenEstadisticas }) {
+  const puntos = observaciones(r);
+  if (!puntos.length) return null;
+  return (
+    <section className="pn-caja pn-veo">
+      <h2>Lo que veo</h2>
+      <ul>{puntos.map((x) => <li key={x}>{x}</li>)}</ul>
+    </section>
   );
 }

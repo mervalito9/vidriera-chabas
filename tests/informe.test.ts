@@ -1,7 +1,8 @@
 // Pruebas del informe semanal y de los eventos de la portada.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarInforme, numerosDeLaSemana, tocaInforme } from "../server/informe.ts";
+import { armarInforme, tocaInforme } from "../server/informe.ts";
+import { observaciones } from "../shared/observaciones.ts";
 import { esEventoValido } from "../server/estad.ts";
 import type { ResumenEstadisticas } from "../shared/tipos.ts";
 
@@ -23,23 +24,24 @@ test("informe: los lunes desde las 9 de Argentina, una vez", () => {
   assert.equal(tocaInforme(new Date("2026-12-08T12:30:00Z"), ""), false); // martes
 });
 
-test("informe: los números comparan las dos portadas", () => {
-  const t = numerosDeLaSemana(base);
-  assert.match(t, /MÉTRICA PRINCIPAL: .*60% \(6 de 10\)/);
-  assert.match(t, /«Gol» con 40 aperturas → mejorar el aviso/);
-  assert.match(t, /: 120 \(semana anterior: 100\)/);
-  assert.match(t, /Portada A \(actual\): la vieron 80; tocaron un aviso 25% \(20 de 80\)/);
-  assert.match(t, /Portada B \(prueba\): la vieron 20; tocaron un aviso 45% \(9 de 20\)/);
-  assert.match(t, /no encontraron: alquiler/);
+test("lo que veo: 4 o 5 puntos de una oración, con el número", () => {
+  const o = observaciones(base);
+  assert.ok(o.length >= 4 && o.length <= 5, `${o.length} puntos`);
+  for (const x of o) {
+    assert.ok(x.split(/\s+/).length <= 20, `largo: ${x}`);
+    assert.equal(x.replace(/\.$/, "").includes(". "), false, `una sola oración: ${x}`);
+  }
+  assert.equal(o[0], "Entraron 120 personas esta semana, 20% más que antes.");
+  assert.match(o[1]!, /14 consultas.*«Amarok» \(6\)/);
+  assert.match(o[2]!, /6 de 10 avisos/);
+  assert.match(o[3]!, /«Gol» lo abren pero nadie consulta/);
 });
 
-test("informe: con IA usa su texto; si falla, manda los números", async () => {
-  assert.match(await armarInforme(base, async () => "📈 Buena semana."), /Buena semana/);
-  const sinIA = await armarInforme(base, async () => { throw new Error("caído"); });
-  assert.match(sinIA, /120 visitas ▲ · 300 avisos abiertos · 14 WhatsApp ▲/);
-  assert.ok(sinIA.split(/\s+/).length < 60, "el resumen sin IA es corto");
-  assert.match(await armarInforme(base, async () => "palabra ".repeat(200)), /120 visitas/); // si la IA se va de largo, va el corto
-  assert.match(await armarInforme({ ...base, total: { ...base.total, personas: 0 } }, null), /Todavía no hay visitas/);
+test("informe: los mismos puntos, corto; sin visitas lo dice", () => {
+  const t = armarInforme(base);
+  assert.match(t, /^📊 Tu semana en Vidriera\n\n• Entraron 120 personas/);
+  assert.ok(t.split(/\s+/).length < 90);
+  assert.match(armarInforme({ ...base, total: { ...base.total, personas: 0, contactos: 0 }, avisos: [], sinResultados: [], salud: undefined } as unknown as ResumenEstadisticas), /Todavía no hay visitas/);
 });
 
 test("eventos de la portada: solo los conocidos", () => {
