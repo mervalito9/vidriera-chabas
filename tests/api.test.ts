@@ -394,3 +394,15 @@ function sesionAdmin(): Promise<string> {
     .then((r) => (r.headers.get("set-cookie") ?? "").split(";")[0] ?? "");
   return sesion;
 }
+
+test("usados: tienen su sección, no se mezclan con la portada ni el buscador y vencen a los 30 días", async () => {
+  const cookie = await sesionAdmin();
+  const usado = { rubro: "usados", tipo: "Repuestos y cubiertas", operacion: "venta", titulo: "Cubierta 175/70 R13 con poco uso", precio: "40000", moneda: "ARS", pueblo: "Chabás", nombre: "Ana", telefono: "3464401234", fotos: [], datos: ["Como nuevo"] };
+  const creado = await (await fetch(`${URL_BASE}/api/admin/avisos`, { method: "POST", headers: { ...H, cookie }, body: JSON.stringify(usado) })).json();
+  const ids = async (q: string) => ((await (await fetch(`${URL_BASE}/api/avisos${q}`)).json()).avisos as { id: number }[]).map((a) => a.id);
+  assert.ok(!(await ids("")).includes(creado.id), "no aparece en la lista general");
+  assert.ok(!(await ids("?q=cubierta")).includes(creado.id), "ni buscando");
+  assert.ok((await ids("?rubro=usados")).includes(creado.id), "sí en su sección");
+  const pub = await (await fetch(`${URL_BASE}/api/avisos/${creado.id}`)).json();
+  assert.equal(Math.round((Date.parse(pub.venceEn) - Date.parse(pub.publicadoEn)) / 864e5), 30);
+});

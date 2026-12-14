@@ -2,6 +2,7 @@
 // con foto, operación, precio, dato clave y pueblo, en un orden al azar para cada visita (las novedades con más chance).
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { USADOS_VISIBLE } from "../pruebas.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
@@ -25,6 +26,7 @@ const ICONOS = {
   terreno: <svg {...p}><path d="M3 19h18" /><path d="M5 19v-7M9.5 19v-7M14.5 19v-7M19 19v-7" /><path d="M5 14h14M5 16.5h14" /><path d="M12 12V5l4 2-4 2" /></svg>,
   auto: <svg {...p}><path d="M4 16v-3.5l2-4.5h12l2 4.5V16" /><path d="M3 16h18v2H3z" /><circle cx="7.5" cy="16.5" r="1.8" /><circle cx="16.5" cy="16.5" r="1.8" /><path d="M6.5 12h11" /></svg>,
   moto: <svg {...p}><circle cx="5.5" cy="16" r="3.5" /><circle cx="18.5" cy="16" r="3.5" /><path d="M5.5 16 9 11h5l4.5 5M14 11l-1.5-4H15M9 11l1.5 3" /></svg>,
+  bolsa: <svg {...p}><path d="M5 8.5h14l-1.2 11.5H6.2Z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></svg>,
   sol: <svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>,
   pin: <svg {...p} width="14" height="14" strokeWidth={2.4}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" /><circle cx="12" cy="10" r="2.3" /></svg>,
   megafono: <svg {...p} width="18" height="18"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M16 9a4 4 0 0 1 0 6" /></svg>,
@@ -44,7 +46,7 @@ const CATS: [Cat, string, keyof typeof ICONOS, (a: AvisoPublico) => boolean][] =
 export const tituloCorto = (t: string): string =>
   t.replace(/^(19|20)\d{2}\s+/, "").replace(/\s*·\s*[\d.]+\s*km\s*$/i, "").replace(/\s*·\s*(año\s*)?(19|20)\d{2}\s*$/i, "").trim() || t;
 
-/** El dato que más ayuda a decidir: año y km en vehículos; dormitorios, baños o m² en inmuebles. */
+/** El dato que más ayuda a decidir: año y km en vehículos; dormitorios, baños o m² en inmuebles; el estado en usados. */
 export function datoClave(a: Pick<AvisoPublico, "rubro" | "titulo" | "datos">): string {
   const todo = [a.titulo, ...a.datos].join(" · ");
   if (a.rubro === "vehiculos" || a.rubro === "agro") {
@@ -53,6 +55,7 @@ export function datoClave(a: Pick<AvisoPublico, "rubro" | "titulo" | "datos">): 
     const horas = /(\d[\d.]*)\s?(hs|horas)\b/i.exec(todo);
     return [anio, km ? `${km[1]} km` : horas ? `${horas[1]} h` : ""].filter(Boolean).join(" · ");
   }
+  if (a.rubro === "usados") return a.datos[0] ?? "";
   if (a.rubro === "vacaciones") return datosVisibles(a).filter((d) => /personas|dormitorio/i.test(d)).slice(0, 2).join(" · ");
   const d = a.datos.find((x) => /^\d+\s+dormitorios?$/i.test(x))?.replace(/dormitorios?/i, "dorm.");
   const b = a.datos.find((x) => /^\d+\s+baños?$/i.test(x));
@@ -73,7 +76,7 @@ const semillaDeLaVisita = (): number => {
 };
 const leerCat = (): Cat => { try { return (sessionStorage.getItem(GUARDADA) as Cat) || "todos"; } catch { return "todos"; } };
 
-function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
+export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
   const foto = fotoSegura(a.fotos[0] ?? "");
   const suf = sufijo(a).replace(/^por /, "/");
   const alquila = a.rubro === "vacaciones" || a.operacion === "alquiler";
@@ -152,6 +155,7 @@ export function InicioB() {
           </button>
         ))}
         {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")} data-ev="cat:vacaciones"><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
+        {USADOS_VISIBLE && <a className="pb-cat" href={ir("usados")} data-ev="cat:usados"><span className="pb-cat-ico">{ICONOS.bolsa}</span>Usados</a>}
       </nav>
       <section className="wrap" aria-labelledby="pb-titulo">
         <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>

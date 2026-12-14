@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RUBROS, WA_NUMERO } from "../../../shared/config.ts";
+import { RUBROS, WA_NUMERO, diasDeVigencia } from "../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
 import { ErrorApi, SinServidor, conServidor, publicar } from "../api.ts";
@@ -97,7 +97,7 @@ export function Publicar({ rubro }: { rubro: string }) {
               {hayServidor && numeroWA(WA_NUMERO) && (
                 <p className="ayuda">¿Te cuesta cargarlo? <a href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandanos los datos por WhatsApp</a> y lo armamos nosotros.</p>
               )}
-              <p className="small">Al enviar autorizás a Vidriera Chabás a escribirte por WhatsApp para confirmar este aviso. Tu aviso dura 90 días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
+              <p className="small">Al enviar autorizás a Vidriera Chabás a escribirte por WhatsApp para confirmar este aviso. Tu aviso dura {diasDeVigencia(v.rubro)} días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
             </>
           }
         />

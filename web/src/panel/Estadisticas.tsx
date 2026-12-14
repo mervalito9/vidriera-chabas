@@ -87,7 +87,7 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
           <div className="estad-dos">
             <Lista titulo="Qué no encontraron" filas={d.sinResultados.map((b) => [b.texto, b.n])} vacio="Nadie se quedó sin resultados." />
             <Lista titulo="Qué busca la gente" filas={d.busquedas.map((b) => [b.texto, b.n])} vacio="Todavía nadie usó el buscador." />
-            <Cruce titulo="Por rubro" filas={d.rubros.map((x) => ({ ...x, nombre: x.nombre === "inmuebles" ? "Inmuebles" : x.nombre === "vehiculos" ? "Vehículos" : x.nombre === "agro" ? "Maquinaria agro" : x.nombre === "vacaciones" ? "Vacaciones" : x.nombre }))} />
+            <Cruce titulo="Por rubro" filas={d.rubros.map((x) => ({ ...x, nombre: x.nombre === "inmuebles" ? "Inmuebles" : x.nombre === "vehiculos" ? "Vehículos" : x.nombre === "agro" ? "Maquinaria agro" : x.nombre === "vacaciones" ? "Vacaciones" : x.nombre === "usados" ? "Usados" : x.nombre }))} />
             <Cruce titulo="Por pueblo" filas={d.pueblos} />
           </div>
         </>

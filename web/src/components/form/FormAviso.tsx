@@ -1,5 +1,6 @@
 // Formulario de aviso: lo usan "Publicá gratis" (el vecino) y el panel (Felipe, con más campos: avanzado).
 import { useState, type FormEvent, type ReactNode } from "react";
+import { USADOS_VISIBLE } from "../../pruebas.ts";
 import { DESTINOS, LIMITES, OTRO_PUEBLO, PUEBLOS, RUBRO_IDS, RUBROS } from "../../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso } from "../../../../shared/tipos.ts";
 import { validarAviso } from "../../../../shared/validar.ts";
@@ -64,17 +65,17 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
       <fieldset>
         <legend>{avanzado ? "1. ¿Qué es?" : "1. ¿Qué querés publicar?"}</legend>
         <div className="rubro-pick">
-          {RUBRO_IDS.map((r) => (
+          {RUBRO_IDS.filter((r) => r !== "usados" || avanzado || USADOS_VISIBLE).map((r) => (
             <label key={r}>
               <input type="radio" name="rubro" id={`rubro-${r}`} value={r} checked={v.rubro === r}
                 onChange={() => {
                   const op = r === "vacaciones" ? "alquiler" : r === "inmuebles" ? v.operacion : "venta";
                   // Vacaciones: el lugar es un destino (se escribe); al volver a otro rubro, se elige de nuevo el pueblo.
                   const lugar = r === "vacaciones" ? { pueblo: OTRO_PUEBLO, puebloOtro: v.rubro === "vacaciones" ? v.puebloOtro : "" } : v.rubro === "vacaciones" ? { pueblo: "", puebloOtro: "" } : {};
-                  onCambio({ ...v, ...lugar, rubro: r, tipo: RUBROS[r].tipos.includes(v.tipo) ? v.tipo : "", operacion: op, moneda: monedaSugerida(r, op, v), ...(r === "vacaciones" ? { permuta: false, financia: false } : {}) });
+                  onCambio({ ...v, ...lugar, rubro: r, tipo: RUBROS[r].tipos.includes(v.tipo) ? v.tipo : "", operacion: op, moneda: monedaSugerida(r, op, v), ...(r === "vacaciones" || r === "usados" ? { permuta: false, financia: false } : {}) });
                   setErrores(errores.filter((x) => x.campo !== "rubro"));
                 }} />
-              <span><IconoRubro rubro={r} color="#17150F" />{r === "inmuebles" ? "Inmueble" : r === "vehiculos" ? "Vehículo" : r === "vacaciones" ? "Vacaciones" : "Maquinaria agro"}</span>
+              <span><IconoRubro rubro={r} color="#17150F" />{r === "inmuebles" ? "Inmueble" : r === "vehiculos" ? "Vehículo" : r === "vacaciones" ? "Vacaciones" : r === "usados" ? "Usado" : "Maquinaria agro"}</span>
             </label>
           ))}
         </div>
@@ -158,7 +159,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
           </select>
         </div>
       </div>
-      {v.rubro !== "vacaciones" && <div>
+      {v.rubro !== "vacaciones" && v.rubro !== "usados" && <div>
         <label className="check"><input type="checkbox" checked={v.permuta} onChange={(e) => set("permuta", e.target.checked)} /> {avanzado ? "Acepta permuta" : "Acepto permuta"}</label>
         <label className="check"><input type="checkbox" checked={v.financia} onChange={(e) => set("financia", e.target.checked)} /> {avanzado ? "Financia" : "Ofrezco financiación"}</label>
       </div>}
@@ -172,7 +173,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
       )}
       <div>
         <label className="lbl" htmlFor="f-descripcion">Descripción <span className="opc">(opcional)</span></label>
-        <textarea id="f-descripcion" maxLength={LIMITES.descripcion} placeholder={v.rubro === "vacaciones" ? "Fechas libres, estadía mínima, horario de entrada y salida, qué hay cerca, seña…" : "Estado, medidas, año, kilómetros, qué incluye…"} value={v.descripcion} onChange={(e) => set("descripcion", e.target.value)} />
+        <textarea id="f-descripcion" maxLength={LIMITES.descripcion} placeholder={v.rubro === "vacaciones" ? "Fechas libres, estadía mínima, horario de entrada y salida, qué hay cerca, seña…" : v.rubro === "usados" ? "Marca, medidas, cuánto uso tiene, si hay que retirarlo…" : "Estado, medidas, año, kilómetros, qué incluye…"} value={v.descripcion} onChange={(e) => set("descripcion", e.target.value)} />
       </div>
 
       <ElegirFotos fotos={v.fotos} exigir={exigirFotos} error={err("fotos")} onCambio={(f) => set("fotos", f)} onProcesando={setProcesando} />

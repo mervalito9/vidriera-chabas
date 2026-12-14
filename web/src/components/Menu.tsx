@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { USADOS_VISIBLE } from "../pruebas.ts";
 import { WA_NUMERO } from "../../../shared/config.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { ir } from "../router.ts";
@@ -73,6 +74,7 @@ export function Menu({ ruta }: { ruta: string }) {
 const pm = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 const ICO = {
   sol: <svg {...pm}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>,
+  bolsa: <svg {...pm}><path d="M5 8.5h14l-1.2 11.5H6.2Z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></svg>,
   tractor: <svg {...pm}><circle cx="7" cy="16" r="4" /><circle cx="18" cy="17.5" r="2.5" /><path d="M11 16h4.5M9 12V6h5l2 6h3.5v3" /><path d="M5 12V9" /></svg>,
   megafono: <svg {...pm}><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>,
   campana: <svg {...pm}><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>,
@@ -82,7 +84,9 @@ const ICO = {
 };
 type Fila = [href: string, ico: keyof typeof ICO, titulo: string, bajada: string, clase?: string, afuera?: boolean];
 const GRUPOS: [string, Fila[]][] = [
-  ["Más secciones", [[ir("vacaciones"), "sol", "Vacaciones", "Casas de dueños de la zona", "pl-vac"], [ir("agro"), "tractor", "Maquinaria agro", "Tractores, cosechadoras y más"]]],
+  ["Más secciones", [[ir("vacaciones"), "sol", "Vacaciones", "Casas de dueños de la zona", "pl-vac"],
+    ...(USADOS_VISIBLE ? [[ir("usados"), "bolsa", "Usados", "Cosas de la casa, herramientas, repuestos"] as Fila] : []),
+    [ir("agro"), "tractor", "Maquinaria agro", "Tractores, cosechadoras y más"]]],
   ["Lo que busca la gente", [[ir("se-buscan"), "megafono", "Se busca", "Pedidos de gente de la zona"], [ir("busco"), "campana", "Dejar mi pedido", "Te aviso cuando aparezca"]]],
   ["Ayuda", [[ir("como-funciona"), "pasos", "Cómo funciona", "Publicá gratis en 3 pasos"], [ir("preguntas"), "pregunta", "Preguntas frecuentes", "Lo que más nos consultan"],
     [linkWA(WA_NUMERO, "Hola Felipe! Te escribo por Vidriera Chabás."), "wa", "Escribinos por WhatsApp", "Te responde Felipe", "pl-wa", true]]],

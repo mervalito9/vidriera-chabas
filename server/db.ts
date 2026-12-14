@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { limpiarCondiciones, type CondicionesAlquiler } from "../shared/alquiler.ts";
-import { DIAS_SE_BUSCAN, DIAS_VIGENCIA, OTRO_PUEBLO, PUEBLOS, RUBROS } from "../shared/config.ts";
+import { DIAS_SE_BUSCAN, DIAS_VIGENCIA, DIAS_VIGENCIA_USADOS, OTRO_PUEBLO, PUEBLOS, RUBROS, diasDeVigencia } from "../shared/config.ts";
 import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, Estado, Filtros, Foco, ListaAvisos, NuevaBusqueda, NuevoAviso, Quien, RubroId, SeBusca, Mejora } from "../shared/tipos.ts";
 import { slug } from "../shared/texto.ts";
 import { limpiarCalendario, type Calendario } from "../shared/vacaciones.ts";
@@ -130,7 +130,8 @@ type Fila = Record<string, unknown>;
 const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 const num = (v: unknown): number => Number(v ?? 0);
 
-const VIGENTE = `estado = 'publicado' AND publicado_en >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-${DIAS_VIGENCIA} days')`;
+// Los usados vencen antes que el resto (ver DIAS_VIGENCIA_USADOS).
+const VIGENTE = `estado = 'publicado' AND publicado_en >= strftime('%Y-%m-%dT%H:%M:%fZ','now', CASE WHEN rubro = 'usados' THEN '-${DIAS_VIGENCIA_USADOS} days' ELSE '-${DIAS_VIGENCIA} days' END)`;
 
 function fotosDe(id: number): string[] {
   return db.prepare("SELECT archivo FROM fotos WHERE aviso_id = ? ORDER BY orden, id").all(id).map((f) => `/fotos/${str((f as Fila).archivo)}`);
@@ -180,7 +181,7 @@ function aPublico(f: Fila): AvisoPublico {
   const id = num(f.id);
   const precio = f.precio === null ? null : num(f.precio);
   const publicado = str(f.publicado_en) || str(f.creado_en);
-  const vence = new Date(Date.parse(publicado) + DIAS_VIGENCIA * 864e5).toISOString();
+  const vence = new Date(Date.parse(publicado) + diasDeVigencia(str(f.rubro)) * 864e5).toISOString();
   let datos: string[] = [];
   try {
     const d: unknown = JSON.parse(str(f.datos) || "[]");
@@ -264,7 +265,9 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
   const reales = hayReales();
   const where: string[] = [VIGENTE, reales ? "ejemplo = 0" : "ejemplo = 1"];
   const args: (string | number)[] = [];
+  // Los usados tienen su sección: no aparecen en la portada ni en el buscador general.
   if (filtros.rubro) { where.push("rubro = ?"); args.push(filtros.rubro); }
+  else where.push("rubro <> 'usados'");
   if (filtros.pueblo === OTRO_PUEBLO) { where.push(`pueblo NOT IN (${PUEBLOS.map(() => "?").join(",")})`); args.push(...PUEBLOS); }
   else if (filtros.pueblo) { where.push("pueblo = ?"); args.push(filtros.pueblo); }
   if (filtros.tipo) { where.push("tipo = ?"); args.push(filtros.tipo); }
@@ -293,7 +296,7 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
       return palabras.every((p) => texto.includes(p));
     });
   }
-  const conteo = { inmuebles: 0, vehiculos: 0, agro: 0, vacaciones: 0 } as Record<RubroId, number>;
+  const conteo = { inmuebles: 0, vehiculos: 0, agro: 0, vacaciones: 0, usados: 0 } as Record<RubroId, number>;
   if (reales) {
     for (const f of db.prepare(`SELECT rubro, COUNT(*) AS n FROM avisos WHERE ${VIGENTE} AND ejemplo = 0 GROUP BY rubro`).all() as Fila[]) {
       const r = str(f.rubro) as RubroId;

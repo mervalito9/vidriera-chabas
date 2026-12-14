@@ -3,7 +3,7 @@
 import type { CondicionesAlquiler } from "./alquiler.ts";
 import type { Calendario } from "./vacaciones.ts";
 
-export type RubroId = "inmuebles" | "vehiculos" | "agro" | "vacaciones";
+export type RubroId = "inmuebles" | "vehiculos" | "agro" | "vacaciones" | "usados";
 export type Operacion = "venta" | "alquiler";
 export type Moneda = "USD" | "ARS";
 /** Quién publica: el dueño, o un negocio que lo ofrece. "" = no se sabe (avisos viejos). */

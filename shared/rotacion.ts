@@ -54,7 +54,7 @@ const ARGENTINA_MS = 3 * 3600_000; // UTC−3
 export const turnoDe = (ms: number): number => Math.floor((ms - ARGENTINA_MS) / TURNO_MS);
 export const inicioTurno = (t: number): number => t * TURNO_MS + ARGENTINA_MS;
 
-const grupo = (rubro: string): string => (rubro === "inmuebles" || rubro === "vacaciones" ? "casa" : "vehiculo");
+const grupo = (rubro: string): string => (rubro === "inmuebles" || rubro === "vacaciones" ? "casa" : rubro === "usados" ? "cosa" : "vehiculo");
 
 export function rotar<T extends ParaRotar>(avisos: T[], ahora: number, maxTurnos = 120): T[] {
   const porFecha = [...avisos].sort((x, y) => Date.parse(y.publicadoEn) - Date.parse(x.publicadoEn) || y.id - x.id);

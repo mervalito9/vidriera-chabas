@@ -39,6 +39,7 @@ export const PERIODOS = [
 
 const COMBUSTIBLES = ["Nafta", "Diésel", "GNC", "Nafta y GNC", "Híbrido", "Eléctrico"] as const;
 const CAJAS = ["Manual", "Automática"] as const;
+const ESTADOS_USADO = ["Nuevo sin usar", "Como nuevo", "Usado", "Para arreglar"] as const;
 
 export const CAMPOS_GUIADOS: Record<RubroId, CampoGuiado[]> = {
   vehiculos: [
@@ -68,6 +69,9 @@ export const CAMPOS_GUIADOS: Record<RubroId, CampoGuiado[]> = {
     // Fechas libres: lo primero que pregunta quien alquila. Se marcan las que están libres; el dueño (o Felipe, o el
     // bot) las saca cuando se alquilan.
     ...PERIODOS.map(([id, nombre]): CampoGuiado => ({ id, etiqueta: `Libre: ${nombre}`, tipo: "si", reconoce: new RegExp(`^libre: ${nombre}$`, "i"), armar: (v) => (v === "si" ? `Libre: ${nombre}` : ""), leer: () => "si" })),
+  ],
+  usados: [
+    { id: "estado", etiqueta: "Estado", tipo: "opciones", opciones: ESTADOS_USADO, reconoce: new RegExp(`^(${ESTADOS_USADO.join("|")})$`, "i"), ...opcion(ESTADOS_USADO) },
   ],
   agro: [
     { id: "anio", etiqueta: "Año", tipo: "numero", placeholder: "Ej: 2010", reconoce: /^(19|20)\d{2}$/, ...numero(String, 1940, ANIO) },

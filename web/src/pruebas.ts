@@ -1,3 +1,5 @@
+import { CLAVE_PRUEBA_USADOS, USADOS_PUBLICO } from "../../shared/config.ts";
+
 // Funciones en prueba: solo las ve quien entró una vez con ?<clave>=1 (queda guardado en ese navegador).
 // ?<clave>=0 las vuelve a apagar. Cuando Felipe aprueba una, se borra su bandera y queda para todos.
 export function enPrueba(clave: string): boolean {
@@ -11,6 +13,9 @@ export function enPrueba(clave: string): boolean {
     return false;
   }
 }
+
+/** Usados: sección nueva en revisión. Se ve entrando una vez con vidrierachabas.ar/?usados-k7q2=1 (y ?usados-k7q2=0 la apaga). */
+export const USADOS_VISIBLE = USADOS_PUBLICO || enPrueba(CLAVE_PRUEBA_USADOS);
 
 // Aprobadas por Felipe el 25/11/2026 y prendidas para todos:
 /** Portada en formato feed: avisos de a uno, foto grande, precio sobre la foto. */

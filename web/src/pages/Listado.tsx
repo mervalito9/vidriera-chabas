@@ -1,4 +1,6 @@
 import { MAPA_ACTIVO } from "../mapa/activo.ts";
+import { NOVEDAD_MS } from "../../../shared/rotacion.ts";
+import { TarjetaB } from "./InicioB.tsx";
 import { MapaListado } from "../mapa/MapaListado.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ATAJOS, OTRO_PUEBLO, POR_PAGINA, PUEBLOS, RUBROS, lugarDe } from "../../../shared/config.ts";
@@ -90,6 +92,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
   useEffect(() => {
     const opcion =
       rubro === "vacaciones" ? OPCIONES[8]
+      : rubro === "usados" ? OPCIONES[7]
       : rubro === "agro" ? OPCIONES[6]
       : f.tipo === "Terreno" ? OPCIONES[2]
       : f.tipo === "Galpón o local" ? OPCIONES[3]
@@ -123,7 +126,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
         <label className="busca-caja">
           <span className="sr">Buscar por palabra</span>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.6-4.6" /></svg>
-          <input type="search" id="q" maxLength={60} placeholder="Buscar: patio, 4x4, pala…" autoComplete="off" value={qEscrito} onChange={(e) => setQEscrito(e.target.value)} />
+          <input type="search" id="q" maxLength={60} placeholder={rubro === "usados" ? "Buscar: heladera, cubierta, bici…" : "Buscar: patio, 4x4, pala…"} autoComplete="off" value={qEscrito} onChange={(e) => setQEscrito(e.target.value)} />
         </label>
         <button type="button" className="btn-filtros" aria-haspopup="dialog" onClick={() => hoja.current?.showModal()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
@@ -202,7 +205,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
               </select>
             </div>
           </div>
-          {rubro !== "vacaciones" && <>
+          {rubro !== "vacaciones" && rubro !== "usados" && <>
             <label className="check"><input type="checkbox" checked={f.permuta} onChange={(e) => cambiar("permuta", e.target.checked)} /> Acepta permuta</label>
             <label className="check"><input type="checkbox" checked={f.financia} onChange={(e) => cambiar("financia", e.target.checked)} /> Financia</label>
           </>}
@@ -250,7 +253,12 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
               <MapaListado avisos={d.avisos} pueblo={f.pueblo} texto={f.q} />
             ) : (
               <>
-                <div className="grid" id="grid" aria-busy={lista.estado === "cargando"}>{d.avisos.map((a) => <Tarjeta key={a.id} aviso={a} />)}</div>
+                {rubro === "usados" ? (
+                  // Usados: de a dos, como en la portada (son cosas chicas; se recorren rápido, como en Marketplace).
+                  <div className="pb-grid" id="grid" aria-busy={lista.estado === "cargando"}>{d.avisos.map((a, i) => <TarjetaB key={a.id} a={a} i={i} nuevo={Date.now() - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />)}</div>
+                ) : (
+                  <div className="grid" id="grid" aria-busy={lista.estado === "cargando"}>{d.avisos.map((a) => <Tarjeta key={a.id} aviso={a} />)}</div>
+                )}
                 {d.total > d.avisos.length && (
                   <div className="ver-mas"><button type="button" className="btn btn-line" onClick={() => setLimite((l) => l + POR_PAGINA)}>Ver más avisos</button></div>
                 )}

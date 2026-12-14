@@ -16,6 +16,7 @@ import { leerRuta, salirDePantalla, useRuta, type Ruta } from "./router.ts";
 import { medirPagina } from "./medir.ts";
 import { Cargando } from "./components/Tarjeta.tsx";
 import { SE_BUSCAN_ACTIVO } from "./seBuscan.ts";
+import { USADOS_VISIBLE } from "./pruebas.ts";
 
 declare const __PANEL_CSS__: string;
 
@@ -46,9 +47,10 @@ function Pagina({ ruta }: { ruta: Ruta }) {
   if (nombre === "inicio") return <Inicio />;
   if (nombre === "buscar") return <Listado key="todo" rubro="" atajo={param} />;
   if (nombre === "vacaciones") return <Vacaciones />;
+  if (nombre === "usados" && !USADOS_VISIBLE) return <NoEncontrado />;
   if (nombre in RUBROS) return <Listado key={nombre} rubro={nombre as RubroId} atajo={param} />;
   if (nombre === "aviso" && /^\d+$/.test(param)) return <Aviso key={param} id={Number(param)} />;
-  if (nombre === "publicar") return <Publicar key={param} rubro={param} />;
+  if (nombre === "publicar") return <Publicar key={param} rubro={param === "usados" && !USADOS_VISIBLE ? "" : param} />;
   if (nombre === "busco") return <Busco />;
   if (nombre === "se-buscan" && SE_BUSCAN_ACTIVO) return <SeBuscanPagina />;
   if (nombre === "como-funciona") return <ComoFunciona />;

@@ -7,6 +7,9 @@ import type { Rubro, RubroId } from "./tipos.ts";
 export const WA_NUMERO = "5493464626380";
 
 export const DIAS_VIGENCIA = 90;
+/** Los usados vencen antes, para que la sección no se llene de cosas que ya se vendieron (se renuevan desde el panel). */
+export const DIAS_VIGENCIA_USADOS = 30;
+export const diasDeVigencia = (rubro: string): number => (rubro === "usados" ? DIAS_VIGENCIA_USADOS : DIAS_VIGENCIA);
 /** Cuánto tiempo se muestra una búsqueda en «Se buscan», salvo que se renueve desde el panel. */
 export const DIAS_SE_BUSCAN = 30;
 export const POR_PAGINA = 12;
@@ -61,7 +64,21 @@ export const RUBROS: Record<RubroId, Rubro> = {
     tipos: ["Casa", "Departamento", "Cabaña", "Dúplex", "Quinta o casa de campo"],
     placeholder: "Ej: Casa en Villa Gesell a 3 cuadras del mar",
   },
+  // Usados en general (pedido de la gente, 14/12/2026). Sección aparte: nunca se mezcla con la portada ni con el buscador general.
+  usados: {
+    id: "usados",
+    nombre: "Usados",
+    ruta: "usados",
+    descripcion: "Cosas usadas de la gente de Chabás y la zona: de la casa, herramientas, repuestos, bicis y más.",
+    resumen: "Casa, herramientas, repuestos",
+    tipos: ["Hogar y muebles", "Electrodomésticos", "Herramientas", "Repuestos y cubiertas", "Bicis y deportes", "Bebés y chicos", "Ropa y calzado", "Tecnología", "Otros"],
+    placeholder: "Ej: Cubierta 175/70 R13 con poco uso",
+  },
 };
+
+/** Usados: mientras sea false, solo lo ve quien entró con vidrierachabas.ar/?usados-k7q2=1 (Felipe, para revisarlo). */
+export const USADOS_PUBLICO = false;
+export const CLAVE_PRUEBA_USADOS = "usados-k7q2";
 
 /**
  * Destinos que se sugieren al publicar un aviso de vacaciones (se puede escribir cualquier otro).
@@ -110,4 +127,5 @@ export const ATAJOS: Record<RubroId | "todo", ReadonlyArray<readonly [string, st
   vehiculos: [["auto", "Autos"], ["camioneta-o-utilitario", "Camionetas y utilitarios"], ["moto", "Motos"], ["camion-o-acoplado", "Camiones y acoplados"]],
   agro: [["tractor", "Tractores"], ["cosechadora", "Cosechadoras"], ["sembradora", "Sembradoras"], ["tolva-o-acoplado", "Tolvas y acoplados"], ["herramientas", "Herramientas"]],
   vacaciones: [["casa", "Casas"], ["departamento", "Departamentos"], ["cabana", "Cabañas"]],
+  usados: [["hogar-y-muebles", "Hogar"], ["electrodomesticos", "Electro"], ["herramientas", "Herramientas"], ["repuestos-y-cubiertas", "Repuestos"], ["bicis-y-deportes", "Bicis"], ["bebes-y-chicos", "Chicos"]],
 };

@@ -45,7 +45,8 @@ const base = (rubro: RubroId | ""): ValoresForm => ({
 export const valoresIniciales = (rubro: RubroId | ""): ValoresForm => {
   const v = base(rubro);
   // Vacaciones: siempre alquiler, en pesos, y el lugar se escribe (es un destino, no un pueblo de la zona).
-  return rubro === "vacaciones" ? { ...v, operacion: "alquiler", moneda: "ARS", pueblo: OTRO_PUEBLO } : v;
+  if (rubro === "vacaciones") return { ...v, operacion: "alquiler", moneda: "ARS", pueblo: OTRO_PUEBLO };
+  return rubro === "usados" ? { ...v, moneda: "ARS" } : v;
 };
 
 
