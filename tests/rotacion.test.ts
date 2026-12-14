@@ -78,3 +78,11 @@ test("orden al azar: el aviso fijado queda primero en todas las visitas", () => 
   for (let s = 1; s <= 50; s++) assert.equal(mezclar(conFijado, s, T0)[0]!.id, 5);
   assert.equal(new Set(ids(mezclar(conFijado, 7, T0))).size, AVISOS.length);
 });
+
+import { origenDe } from "../server/estad.ts";
+
+test("origen: cada anuncio se mide aparte con ?de=an…", () => {
+  assert.equal(origenDe("anamarok", "", "vidrierachabas.ar"), "Anuncio amarok");
+  assert.equal(origenDe("ig", "", "vidrierachabas.ar"), "Instagram");
+  assert.equal(origenDe("an<script>", "", "vidrierachabas.ar"), "Directo");
+});

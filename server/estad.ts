@@ -76,6 +76,8 @@ const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: 
 /** De dónde vino: primero la marca del link (?de=wa), si no, la página anterior. */
 export function origenDe(de: string, ref: string, propio: string): string {
   if (ORIGENES[de]) return ORIGENES[de];
+  // Cada anuncio pago lleva su marca: ?de=an + una palabra (ej. ?de=anamarok → «Anuncio amarok»).
+  if (/^an[a-z0-9]{1,10}$/.test(de)) return `Anuncio ${de.slice(2)}`;
   if (!ref) return "Directo";
   let host = "";
   try { host = new URL(ref).hostname.replace(/^www\./, ""); } catch { return "Directo"; }

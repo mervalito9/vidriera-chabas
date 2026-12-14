@@ -55,7 +55,7 @@ function paginaCompartir(req: IncomingMessage, res: ServerResponse, id: number, 
   const sitio = sitioDe(req);
   const a = datos.obtenerPublico(id);
   // La marca de origen (?de=wa) pasa al sitio para saber de dónde vino la gente.
-  const destino = `/${/^[a-z]{2,6}$/.test(de) ? `?de=${de}` : ""}#aviso--${id}`;
+  const destino = `/${/^[a-z0-9]{2,12}$/.test(de) ? `?de=${de}` : ""}#aviso--${id}`;
   const titulo = a ? `${a.titulo} · Vidriera Chabás` : "Vidriera Chabás";
   const precio = a?.precio ? `${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)}${a.operacion === "alquiler" ? " por mes" : ""}` : "";
   const desc = a ? [precio, a.tipo, a.pueblo].filter(Boolean).join(" · ") : "Casas, autos y más de Chabás y la zona.";
