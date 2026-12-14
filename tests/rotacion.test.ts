@@ -72,3 +72,9 @@ test("orden al azar: el 2.º es del otro tipo y las novedades salen arriba más 
   // 2 novedades con peso 3 entre 6 avisos: arriba bastante más que el 33 % que tendrían sin peso.
   assert.ok(novedadArriba / 600 > 0.5, `novedades arriba: ${novedadArriba}/600`);
 });
+
+test("orden al azar: el aviso fijado queda primero en todas las visitas", () => {
+  const conFijado = AVISOS.map((a) => ({ ...a, destacado: a.id === 5 }));
+  for (let s = 1; s <= 50; s++) assert.equal(mezclar(conFijado, s, T0)[0]!.id, 5);
+  assert.equal(new Set(ids(mezclar(conFijado, 7, T0))).size, AVISOS.length);
+});

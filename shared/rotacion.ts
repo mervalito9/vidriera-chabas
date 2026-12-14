@@ -2,6 +2,7 @@
 // Cada persona, al entrar, recibe su propio orden mezclado; no cambia mientras navega (la semilla dura lo que la visita).
 // - Los avisos de las últimas 48 h tienen 3 veces más chance de quedar arriba.
 // - El 2.º es del otro tipo que el 1.º (vehículo ↔ inmueble), si hay.
+// - Los fijados con ★ desde el panel quedan siempre arriba de todo.
 
 /** Número al azar repetible a partir de una semilla (mulberry32). */
 function azar(semilla: number): () => number {
@@ -16,6 +17,13 @@ function azar(semilla: number): () => number {
 }
 
 export function mezclar<T extends ParaRotar>(avisos: T[], semilla: number, ahora: number): T[] {
+  // Los fijados (★ en el panel) van siempre primero; después, el resto al azar.
+  const fijados = avisos.filter((a) => a.destacado);
+  if (fijados.length) return [...mezclarSueltos(fijados, semilla, ahora), ...mezclarSueltos(avisos.filter((a) => !a.destacado), semilla, ahora)];
+  return mezclarSueltos(avisos, semilla, ahora);
+}
+
+function mezclarSueltos<T extends ParaRotar>(avisos: T[], semilla: number, ahora: number): T[] {
   const r = azar(semilla);
   // Mezcla con pesos (Efraimidis-Spirakis): cada aviso saca un número; los de más peso tienden a quedar adelante.
   const orden = [...avisos]
@@ -37,7 +45,7 @@ export function mezclar<T extends ParaRotar>(avisos: T[], semilla: number, ahora
 // - El resto, del más nuevo al más viejo.
 // Es determinista: con los mismos avisos y la misma hora, todos ven el mismo orden y no cambia mientras se navega.
 
-export interface ParaRotar { id: number; rubro: string; publicadoEn: string }
+export interface ParaRotar { id: number; rubro: string; publicadoEn: string; destacado?: boolean }
 
 export const TURNO_MS = 6 * 3600_000;
 export const NOVEDAD_MS = 48 * 3600_000;
