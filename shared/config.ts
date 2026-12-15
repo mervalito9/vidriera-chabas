@@ -67,7 +67,7 @@ export const RUBROS: Record<RubroId, Rubro> = {
   // Usados en general (pedido de la gente, 14/12/2026). Sección aparte: nunca se mezcla con la portada ni con el buscador general.
   usados: {
     id: "usados",
-    nombre: "Usados",
+    nombre: "Feria de usados",
     ruta: "usados",
     descripcion: "Cosas usadas de la gente de Chabás y la zona: de la casa, herramientas, repuestos, bicis y más.",
     resumen: "Casa, herramientas, repuestos",
@@ -79,6 +79,9 @@ export const RUBROS: Record<RubroId, Rubro> = {
 /** Usados: mientras sea false, solo lo ve quien entró con vidrierachabas.ar/?usados-k7q2=1 (Felipe, para revisarlo). */
 export const USADOS_PUBLICO = false;
 export const CLAVE_PRUEBA_USADOS = "usados-k7q2";
+/** «Material para anuncios» (imágenes y links de cada aviso para el equipo de campañas): vidrierachabas.ar/#material--m4t9zq.
+ *  Solo muestra datos públicos; si el link circula de más, se cambia esta clave y listo. */
+export const CLAVE_MATERIAL = "m4t9zq";
 
 /**
  * Destinos que se sugieren al publicar un aviso de vacaciones (se puede escribir cualquier otro).

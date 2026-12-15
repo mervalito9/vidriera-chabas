@@ -22,8 +22,8 @@ export function IconoRubro({ rubro, color = "#F2ECDF" }: { rubro: RubroId; color
   if (rubro === "usados")
     return (
       <svg viewBox="0 0 32 32" stroke={color} {...base}>
-        <path d="M6.5 11.5h19L24 27H8Z" />
-        <path d="M11.5 11.5V9a4.5 4.5 0 0 1 9 0v2.5" />
+        <path d="M5 17V6.5A1.5 1.5 0 0 1 6.5 5H17l10.5 10.5a1.5 1.5 0 0 1 0 2.1l-9.4 9.4a1.5 1.5 0 0 1-2.1 0Z" />
+        <circle cx="11.5" cy="11.5" r="2.2" />
       </svg>
     );
   if (rubro === "vehiculos")

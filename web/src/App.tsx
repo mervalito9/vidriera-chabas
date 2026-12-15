@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { PUEBLOS, RUBROS } from "../../shared/config.ts";
+import { CLAVE_MATERIAL, PUEBLOS, RUBROS } from "../../shared/config.ts";
 import { slug } from "../../shared/texto.ts";
 import type { RubroId } from "../../shared/tipos.ts";
 import { listarAvisos } from "./api.ts";
@@ -10,6 +10,7 @@ import { Busco } from "./pages/Busco.tsx";
 import { Inicio } from "./pages/Inicio.tsx";
 import { Listado } from "./pages/Listado.tsx";
 import { Vacaciones } from "./pages/Vacaciones.tsx";
+import { Feria } from "./pages/Feria.tsx";
 import { Publicar } from "./pages/Publicar.tsx";
 import { ComoFunciona, NoEncontrado, PreguntasFrecuentes, Privacidad, Terminos } from "./pages/Textos.tsx";
 import { leerRuta, salirDePantalla, useRuta, type Ruta } from "./router.ts";
@@ -42,12 +43,15 @@ const Admin = lazy(() =>
   ),
 );
 
+// La página del equipo de anuncios usa piezas del panel ("Para redes"): se baja aparte, igual que el panel.
+const Material = lazy(() => Promise.all([import("./panel/Material.tsx"), cargarEstilos(__PANEL_CSS__)]).then(([m]) => ({ default: m.Material })));
+
 function Pagina({ ruta }: { ruta: Ruta }) {
   const { nombre, param } = ruta;
   if (nombre === "inicio") return <Inicio />;
   if (nombre === "buscar") return <Listado key="todo" rubro="" atajo={param} />;
   if (nombre === "vacaciones") return <Vacaciones />;
-  if (nombre === "usados" && !USADOS_VISIBLE) return <NoEncontrado />;
+  if (nombre === "usados") return USADOS_VISIBLE ? <Feria /> : <NoEncontrado />;
   if (nombre in RUBROS) return <Listado key={nombre} rubro={nombre as RubroId} atajo={param} />;
   if (nombre === "aviso" && /^\d+$/.test(param)) return <Aviso key={param} id={Number(param)} />;
   if (nombre === "publicar") return <Publicar key={param} rubro={param === "usados" && !USADOS_VISIBLE ? "" : param} />;
@@ -62,6 +66,7 @@ function Pagina({ ruta }: { ruta: Ruta }) {
     const p = param === "otro" ? "otro" : (PUEBLOS.find((x) => slug(x) === param) ?? "");
     return <Listado key={`pueblo-${p}`} rubro="" atajo="" pueblo={p} />;
   }
+  if (nombre === "material" && param === CLAVE_MATERIAL) return <Suspense fallback={<Cargando />}><Material /></Suspense>;
   if (nombre === "admin") return <Suspense fallback={<div className="pn-centro"><Cargando /></div>}><Admin param={param} /></Suspense>;
   return <NoEncontrado />;
 }

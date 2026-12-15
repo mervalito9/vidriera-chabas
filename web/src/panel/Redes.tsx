@@ -1,12 +1,13 @@
 // Bloque "Para redes" de cada aviso: vista previa de la historia y el posteo, botones para bajarlos y los textos.
 import { useEffect, useRef, useState } from "react";
-import type { AvisoAdmin } from "../../../shared/tipos.ts";
+import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { mensajeError } from "./comunes.tsx";
 import { guardarImagen, imagenRedes, motivoSinRedes, textoHistoria, textoPosteo, type Formato, type ImagenRedes } from "./redes.ts";
 
 type Estado = { tipo: "armando" } | { tipo: "listo"; imagenes: Record<Formato, ImagenRedes & { url: string }> } | { tipo: "error"; mensaje: string };
 
-export function RedesDialogo({ a, onCerrar, recienPublicado }: { a: AvisoAdmin; onCerrar: () => void; recienPublicado?: boolean }) {
+/** `link`: el que va en la historia (por defecto, el del aviso marcado como Instagram). */
+export function RedesDialogo({ a, onCerrar, recienPublicado, link: linkDado }: { a: AvisoPublico & { estado?: string }; onCerrar: () => void; recienPublicado?: boolean; link?: string }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const motivo = motivoSinRedes(a);
   const [estado, setEstado] = useState<Estado>({ tipo: "armando" });
@@ -38,7 +39,7 @@ export function RedesDialogo({ a, onCerrar, recienPublicado }: { a: AvisoAdmin; 
     const ok = await navigator.clipboard?.writeText(texto).then(() => true, () => false);
     avisar(ok ? `Texto ${que} copiado` : "No se pudo copiar");
   };
-  const link = `${window.location.origin}/a/${a.id}?de=ig`;
+  const link = linkDado ?? `${window.location.origin}/a/${a.id}?de=ig`;
   const apagado = !!motivo || estado.tipo !== "listo";
 
   return (

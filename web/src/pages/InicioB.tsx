@@ -2,6 +2,7 @@
 // con foto, operación, precio, dato clave y pueblo, en un orden al azar para cada visita (las novedades con más chance).
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { FeriaFranja } from "./Feria.tsx";
 import { USADOS_VISIBLE } from "../pruebas.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
@@ -26,7 +27,6 @@ const ICONOS = {
   terreno: <svg {...p}><path d="M3 19h18" /><path d="M5 19v-7M9.5 19v-7M14.5 19v-7M19 19v-7" /><path d="M5 14h14M5 16.5h14" /><path d="M12 12V5l4 2-4 2" /></svg>,
   auto: <svg {...p}><path d="M4 16v-3.5l2-4.5h12l2 4.5V16" /><path d="M3 16h18v2H3z" /><circle cx="7.5" cy="16.5" r="1.8" /><circle cx="16.5" cy="16.5" r="1.8" /><path d="M6.5 12h11" /></svg>,
   moto: <svg {...p}><circle cx="5.5" cy="16" r="3.5" /><circle cx="18.5" cy="16" r="3.5" /><path d="M5.5 16 9 11h5l4.5 5M14 11l-1.5-4H15M9 11l1.5 3" /></svg>,
-  bolsa: <svg {...p}><path d="M5 8.5h14l-1.2 11.5H6.2Z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></svg>,
   sol: <svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>,
   pin: <svg {...p} width="14" height="14" strokeWidth={2.4}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" /><circle cx="12" cy="10" r="2.3" /></svg>,
   megafono: <svg {...p} width="18" height="18"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M16 9a4 4 0 0 1 0 6" /></svg>,
@@ -87,7 +87,7 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
       <div className="pb-ph">
         {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
         <div className="pb-tags">
-          <span className={`tag ${alquila ? "op-alq" : "op-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : alquila ? "Alquiler" : "Venta"}</span>
+          {a.rubro !== "usados" && <span className={`tag ${alquila ? "op-alq" : "op-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : alquila ? "Alquiler" : "Venta"}</span>}
           {a.reservado && <span className="tag tag-res">Reservado</span>}
           {!a.reservado && nuevo && <span className="tag tag-nuevo">Nuevo</span>}
           {!a.reservado && !nuevo && bajo && <span className="tag tag-baja">Bajó</span>}
@@ -111,6 +111,8 @@ export function InicioB() {
   const [texto, setTexto] = useState("");
   const ahora = useMemo(() => Date.now(), []);
   const semilla = useMemo(semillaDeLaVisita, []);
+  const usados = useCarga(() => (USADOS_VISIBLE ? listarAvisos({ rubro: "usados" }, 8) : Promise.resolve(null)), []);
+  const feria = usados.estado === "listo" && usados.datos && !usados.datos.soloEjemplos ? usados.datos.avisos : null;
   const datos = lista.estado === "listo" ? lista.datos : null;
   const reales = datos && !datos.soloEjemplos ? datos.avisos : [];
   const cats = CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
@@ -135,6 +137,9 @@ export function InicioB() {
     ));
   }
 
+  // Feria de usados (en prueba): una franja después de los primeros avisos, solo en «Todos».
+  if (feria && actual === "todos" && orden.length > 0) tarjetas.splice(Math.min(tarjetas.length, 9), 0, <FeriaFranja key="feria" avisos={feria} />);
+
   return (
     <div className="portada-b">
       <div className="pb-fija">
@@ -155,7 +160,6 @@ export function InicioB() {
           </button>
         ))}
         {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")} data-ev="cat:vacaciones"><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
-        {USADOS_VISIBLE && <a className="pb-cat" href={ir("usados")} data-ev="cat:usados"><span className="pb-cat-ico">{ICONOS.bolsa}</span>Usados</a>}
       </nav>
       <section className="wrap" aria-labelledby="pb-titulo">
         <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>

@@ -4,6 +4,7 @@ import type { ErrorCampo, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
 import { ErrorApi, SinServidor, conServidor, publicar } from "../api.ts";
 import { FormAviso, mensajeWhatsApp, valoresIniciales, type ValoresForm } from "../components/form/FormAviso.tsx";
+import { FormUsado } from "../components/form/FormUsado.tsx";
 import { FaltaWhatsApp } from "../components/Pueblos.tsx";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { PORTADA_NUEVA } from "../pruebas.ts";
@@ -59,7 +60,7 @@ export function Publicar({ rubro }: { rubro: string }) {
   return (
     <div className="wrap">
       <div className="page-h">
-        <h1>Publicá tu aviso <em>gratis.</em></h1>
+        <h1>{v.rubro === "usados" ? <>Vendé lo que <em>no usás.</em></> : <>Publicá tu aviso <em>gratis.</em></>}</h1>
         <p>{hayServidor ? "Completá estos datos, agregá las fotos y listo: lo revisamos y queda publicado. Sin comisión." : "Completá estos datos y tocá el botón: se abre WhatsApp con el mensaje listo. Después mandás las fotos por ahí mismo. Sin comisión."}</p>
       </div>
       {PORTADA_NUEVA && hayServidor && !resultado && (
@@ -82,6 +83,13 @@ export function Publicar({ rubro }: { rubro: string }) {
           <details className="preview-box"><summary>Ver el mensaje</summary><pre className="preview">{mensajeWhatsApp(v)}</pre></details>
           <button type="button" className="linkbtn" onClick={() => setResultado(null)}>← Corregir datos</button>
         </div>
+      ) : v.rubro === "usados" ? (
+        <FormUsado valores={v} onCambio={setV} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
+          pie={<>
+            {error && <p className="form-err" role="alert">{error}</p>}
+            <p className="small">Lo revisamos antes de publicarlo. Dura {diasDeVigencia("usados")} días y es gratis. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
+            <button type="button" className="linkbtn" onClick={() => setV(valoresIniciales(""))}>¿Es un auto, una casa o maquinaria? Publicalo acá</button>
+          </>} />
       ) : (
         <FormAviso
           valores={v}

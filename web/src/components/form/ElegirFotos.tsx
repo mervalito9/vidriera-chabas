@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { LIMITES } from "../../../../shared/config.ts";
 import { achicarFoto } from "../../fotos.ts";
 
@@ -10,10 +10,12 @@ interface Props {
   onCambio: (fotos: string[]) => void;
   /** Avisa mientras se achican las fotos, para no dejar enviar a medias */
   onProcesando: (si: boolean) => void;
+  /** Otro título para el bloque (la Feria pide la foto primero) */
+  titulo?: ReactNode;
 }
 
 /** Elegir, sacar y ordenar las fotos. La primera es la de tapa. */
-export function ElegirFotos({ fotos, exigir, error, onCambio, onProcesando }: Props) {
+export function ElegirFotos({ fotos, exigir, error, onCambio, onProcesando, titulo }: Props) {
   const [procesando, setProcesando] = useState(false);
   const [errFoto, setErrFoto] = useState("");
   const ocupado = (si: boolean) => {
@@ -47,7 +49,7 @@ export function ElegirFotos({ fotos, exigir, error, onCambio, onProcesando }: Pr
 
   return (
     <fieldset>
-      <legend>3. Fotos {exigir ? "" : <span className="opc">(opcional)</span>}</legend>
+      <legend>{titulo ?? <>3. Fotos {exigir ? "" : <span className="opc">(opcional)</span>}</>}</legend>
       <div className="fotos-pick">
         {fotos.map((f, i) => (
           <div key={i} className="foto-mini">
