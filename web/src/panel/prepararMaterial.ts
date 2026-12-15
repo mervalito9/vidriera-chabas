@@ -5,7 +5,7 @@ import { firmaRedes } from "../../../shared/firmaRedes.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { imagenRedes, motivoSinRedes, textoHistoria, textoPosteo } from "./redes.ts";
 
-const POR_VEZ = 8;
+const POR_VEZ = 30;
 let corriendo = false;
 
 const aDataUrl = (b: Blob) => new Promise<string>((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => mal(r.error); r.readAsDataURL(b); });
