@@ -406,3 +406,15 @@ test("usados: tienen su sección, no se mezclan con la portada ni el buscador y 
   const pub = await (await fetch(`${URL_BASE}/api/avisos/${creado.id}`)).json();
   assert.equal(Math.round((Date.parse(pub.venceEn) - Date.parse(pub.publicadoEn)) / 864e5), 30);
 });
+
+test("material para anuncios: el feed pide la clave y solo el panel sube imágenes (JPEG de verdad)", async () => {
+  assert.equal((await fetch(`${URL_BASE}/material.json?k=otra`)).status, 404);
+  const feed = await (await fetch(`${URL_BASE}/material.json?k=m4t9zq`)).json();
+  assert.ok(Array.isArray(feed.avisos));
+  for (const a of feed.avisos) assert.match(a.link, new RegExp(`/a/${a.id}\\?de=an${a.id}$`));
+  const id = feed.avisos[0]?.id ?? 1;
+  assert.equal((await fetch(`${URL_BASE}/api/admin/material/${id}`, { method: "POST", headers: H, body: "{}" })).status, 401);
+  const cookie = await sesionAdmin();
+  const r = await fetch(`${URL_BASE}/api/admin/material/${id}`, { method: "POST", headers: { ...H, cookie }, body: JSON.stringify({ posteo: "data:image/jpeg;base64,AAAA", historia: "x" }) });
+  assert.ok(r.status === 400 || r.status === 404);
+});

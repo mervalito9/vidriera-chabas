@@ -18,6 +18,7 @@ import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
 import { borrarFotos, guardarFotos } from "../imagenes.ts";
 import { ASISTENTE_ACTIVO, mejorarEnSegundoPlano } from "../mejoras.ts";
 import { armarZip, escribirZip } from "../zip.ts";
+import { estadoMaterial, guardarMaterial, limpiarMaterial } from "../material.ts";
 import { idDe, type Pedido, type Rutas } from "./comun.ts";
 
 const limiteLogin = crearLimitador(8, 15 * 60_000);
@@ -52,6 +53,17 @@ export const rutasAdmin: Rutas = async (p) => {
   }
 
   exigirAdmin(req);
+  // Material para anuncios: el panel sube solo las imágenes "Para redes" de cada aviso (ver server/material.ts).
+  if (a1 === "material" && !p.a2 && metodo === "GET") {
+    limpiarMaterial();
+    json(res, 200, estadoMaterial());
+    return true;
+  }
+  if (a1 === "material" && p.a2 && metodo === "POST") {
+    guardarMaterial(idDe(p.a2), (await leerJson(req, 5_000_000)) as Record<string, unknown>);
+    json(res, 200, { ok: true });
+    return true;
+  }
   if (a1 === "actividad" && !p.a2 && metodo === "GET") {
     const periodo = p.url.searchParams.get("periodo");
     json(res, 200, actividad.resumen(periodo === "7d" || periodo === "30d" ? periodo : "24h"));

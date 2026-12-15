@@ -1,5 +1,6 @@
 // Armazón del panel: menú al costado en la compu, barra abajo en el celular.
 import { RedesDialogo } from "./Redes.tsx";
+import { prepararMaterial } from "./prepararMaterial.ts";
 import { clientesDe } from "../components/form/Cliente.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AvisoAdmin, Busqueda } from "../../../shared/tipos.ts";
@@ -47,6 +48,8 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
     return () => window.clearInterval(t);
   }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [param]);
+  // Imágenes para el equipo de anuncios: se arman solas en segundo plano (ver prepararMaterial.ts).
+  useEffect(() => { void prepararMaterial(); }, []);
 
   const accion = useCallback(async (fn: () => Promise<unknown>) => {
     setError("");

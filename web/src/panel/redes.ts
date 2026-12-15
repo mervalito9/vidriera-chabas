@@ -364,7 +364,7 @@ export interface ImagenRedes {
 }
 
 /** Arma una imagen PNG del aviso. Con `datosDe` se puede pasar otra foto (por ej. una recién elegida en el panel). */
-export async function imagenRedes(a: AvisoPublico, formato: Formato): Promise<ImagenRedes> {
+export async function imagenRedes(a: AvisoPublico, formato: Formato, mime: "image/png" | "image/jpeg" = "image/png"): Promise<ImagenRedes> {
   const d = datosRedes(a);
   await cargarFuentes();
   const [foto, logo] = await Promise.all([d.foto ? cargarImagen(d.foto) : Promise.resolve(null), cargarImagen(LOGO)]);
@@ -376,7 +376,7 @@ export async function imagenRedes(a: AvisoPublico, formato: Formato): Promise<Im
   if (!ctx) throw new Error("Tu navegador no pudo armar la imagen.");
   if (formato === "historia") await dibujarHistoria(ctx, d, foto, logo);
   else await dibujarPosteo(ctx, d, foto, logo);
-  const blob = await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo armar la imagen."))), "image/png"));
+  const blob = await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo armar la imagen."))), mime, 0.9));
   return { formato, blob, nombre: `aviso-${a.id}-${nombre}.png` };
 }
 

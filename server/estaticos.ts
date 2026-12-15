@@ -1,5 +1,6 @@
 // La web armada (web/dist), las fotos, robots.txt, la 404 y la página para compartir avisos (/a/:id).
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { MATERIAL_DIR, feedMaterial } from "./material.ts";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { fmtNum } from "../shared/texto.ts";
@@ -88,6 +89,8 @@ export function servirSitio(req: IncomingMessage, res: ServerResponse, url: URL)
   if (ruta === "/avisos" || ruta === "/avisos/") return paginaListaTexto(req, res);
   const compartir = /^\/a\/(\d{1,9})\/?$/.exec(ruta);
   if (compartir) return paginaCompartir(req, res, Number(compartir[1]), url.searchParams.get("de") ?? "");
+  if (ruta === "/material.json" && feedMaterial(req, res, url.searchParams.get("k") ?? "")) return;
+  if (/^\/material\/\d{1,9}-(posteo|historia)\.jpg$/.test(ruta) && servirArchivo(res, MATERIAL_DIR, ruta.slice("/material".length), "public, max-age=300")) return;
   if (ruta.startsWith("/fotos/") && servirArchivo(res, FOTOS_DIR, ruta.slice("/fotos".length), "public, max-age=31536000, immutable")) return;
   if (ruta === "/" || ruta === "/index.html") {
     if (servirArchivo(res, WEB_DIR, "/index.html", "no-cache")) return;
