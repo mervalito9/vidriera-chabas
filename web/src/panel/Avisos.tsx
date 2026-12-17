@@ -39,6 +39,8 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
   useEffect(() => setSel(new Set()), [vista]);
   const elegidos = lista.filter((a) => sel.has(a.id));
   const todos = lista.length > 0 && elegidos.length === lista.length;
+  // Los negocios que ya figuran como «Publicado por», para elegirlos sin tener que escribirlos igual.
+  const negocios = useMemo(() => [...new Set(avisos.map((a) => a.anunciante.trim()).filter(Boolean))].sort(), [avisos]);
   const enLote = (fn: (a: AvisoAdmin) => Promise<unknown>) => void accion(async () => { for (const a of elegidos) await fn(a); setSel(new Set()); });
 
   return (
@@ -116,7 +118,7 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
         </label>
       </div>
 
-      {elegidos.length > 0 && <BarraSeleccion elegidos={elegidos} vista={vista} enLote={enLote} limpiar={() => setSel(new Set())} />}
+      {elegidos.length > 0 && <BarraSeleccion elegidos={elegidos} vista={vista} enLote={enLote} limpiar={() => setSel(new Set())} negocios={negocios} />}
 
       {lista.length === 0 ? (
         <p className="pn-caja pn-gris">{q || rubro ? "Nada coincide con lo que buscaste." : vista === "publicado" ? "Todavía no hay avisos publicados." : "No hay avisos acá."}</p>
@@ -142,15 +144,22 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
   );
 }
 
-function BarraSeleccion({ elegidos, vista, enLote, limpiar }: { elegidos: AvisoAdmin[]; vista: Vista; enLote: (fn: (a: AvisoAdmin) => Promise<unknown>) => void; limpiar: () => void }) {
+function BarraSeleccion({ elegidos, vista, enLote, limpiar, negocios }: { elegidos: AvisoAdmin[]; vista: Vista; enLote: (fn: (a: AvisoAdmin) => Promise<unknown>) => void; limpiar: () => void; negocios: string[] }) {
   const [anunciante, setAnunciante] = useState<string | null>(null);
   const [borrar, setBorrar] = useState(false);
   return (
     <div className="pn-lote" role="region" aria-label="Acciones para los elegidos">
       <b>{elegidos.length} {elegidos.length === 1 ? "elegido" : "elegidos"}</b>
       {anunciante !== null ? (
-        <form className="pn-lote-form" onSubmit={(e) => { e.preventDefault(); enLote((a) => admin.editar(a.id, { ...aNuevo(a), anunciante: anunciante.trim() })); setAnunciante(null); }}>
-          <label><span className="sr">Publicado por</span><input type="text" maxLength={60} placeholder="Publicado por (vacío = nada)" value={anunciante} onChange={(e) => setAnunciante(e.target.value)} autoFocus /></label>
+        <form className="pn-lote-form" onSubmit={(e) => {
+          e.preventDefault();
+          const nombre = anunciante.trim();
+          // Si lo publica un negocio, el aviso pasa a decir «Publica: <negocio>» (antes, si figuraba como del dueño, se ignoraba).
+          enLote((a) => admin.editar(a.id, { ...aNuevo(a), anunciante: nombre, quien: nombre && a.quien === "dueno" ? (a.rubro === "inmuebles" ? "inmobiliaria" : "agencia") : a.quien }));
+          setAnunciante(null);
+        }}>
+          <label><span className="sr">Publicado por</span><input type="text" list="pn-negocios" maxLength={60} placeholder="Publicado por (vacío = nada)" value={anunciante} onChange={(e) => setAnunciante(e.target.value)} autoFocus /></label>
+          <datalist id="pn-negocios">{negocios.map((n) => <option key={n} value={n} />)}</datalist>
           <button type="submit">Aplicar</button>
           <button type="button" onClick={() => setAnunciante(null)}>Cancelar</button>
         </form>
