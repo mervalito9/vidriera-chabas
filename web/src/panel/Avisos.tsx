@@ -154,11 +154,11 @@ function BarraSeleccion({ elegidos, vista, enLote, limpiar, negocios }: { elegid
         <form className="pn-lote-form" onSubmit={(e) => {
           e.preventDefault();
           const nombre = anunciante.trim();
-          // Si lo publica un negocio, el aviso pasa a decir «Publica: <negocio>» (antes, si figuraba como del dueño, se ignoraba).
-          enLote((a) => admin.editar(a.id, { ...aNuevo(a), anunciante: nombre, quien: nombre && a.quien === "dueno" ? (a.rubro === "inmuebles" ? "inmobiliaria" : "agencia") : a.quien }));
+          // Con un negocio, el aviso pasa a decir «Publica: <negocio>»; vacío, vuelve a ser del dueño («Publica: <su nombre>»).
+          enLote((a) => admin.editar(a.id, { ...aNuevo(a), anunciante: nombre, quien: !nombre ? "dueno" : a.quien === "dueno" ? (a.rubro === "inmuebles" ? "inmobiliaria" : "agencia") : a.quien }));
           setAnunciante(null);
         }}>
-          <label><span className="sr">Publicado por</span><input type="text" list="pn-negocios" maxLength={60} placeholder="Publicado por (vacío = nada)" value={anunciante} onChange={(e) => setAnunciante(e.target.value)} autoFocus /></label>
+          <label><span className="sr">Publicado por</span><input type="text" list="pn-negocios" maxLength={60} placeholder="Negocio (vacío = vuelve a ser del dueño)" value={anunciante} onChange={(e) => setAnunciante(e.target.value)} autoFocus /></label>
           <datalist id="pn-negocios">{negocios.map((n) => <option key={n} value={n} />)}</datalist>
           <button type="submit">Aplicar</button>
           <button type="button" onClick={() => setAnunciante(null)}>Cancelar</button>
