@@ -71,11 +71,21 @@ export function limpiarMaterial(): void {
 }
 
 /** GET /material.json?k=…: lo que necesita quien arma los anuncios, en un solo pedido. */
-/** Devuelve false si la clave no es la correcta (y sigue como una dirección que no existe). */
-export function feedMaterial(req: IncomingMessage, res: ServerResponse, clave: string): boolean {
+/** Para comparar nombres sin importar mayúsculas, tildes ni espacios: "Di Giovanni" = "DIGIOVANNI". */
+const plano = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** ¿El aviso es de ese negocio o persona? Mira quién publica y, por las dudas, el título y la descripción. */
+export const esDe = (a: AvisoPublico, quien: string): boolean => {
+  const q = plano(quien);
+  return !q || [a.publica, a.anunciante, a.titulo, a.descripcion].some((x) => plano(x ?? "").includes(q));
+};
+
+/** Devuelve false si la clave no es la correcta (y sigue como una dirección que no existe).
+ *  Con &publica=<nombre> trae solo los avisos de ese negocio (ej. &publica=di giovanni). */
+export function feedMaterial(req: IncomingMessage, res: ServerResponse, clave: string, publica = ""): boolean {
   if (clave !== CLAVE_MATERIAL) return false;
   const sitio = sitioDe(req);
-  const avisos = avisosParaAnuncios().map((a) => {
+  const avisos = avisosParaAnuncios().filter((a) => esDe(a, publica.slice(0, 60))).map((a) => {
     const g = leerGuardado(a.id);
     const alDia = !!g && g.firma === firmaRedes(a);
     const v = g ? `?v=${g.firma}` : "";
@@ -88,6 +98,7 @@ export function feedMaterial(req: IncomingMessage, res: ServerResponse, clave: s
       precio: a.precio,
       moneda: a.moneda,
       pueblo: a.pueblo,
+      publica: a.publica,
       publicado: a.publicadoEn,
       // El link que va en el anuncio: abre la ficha y queda medido como «Anuncio <n>».
       link: `${sitio}/a/${a.id}?de=an${a.id}`,
@@ -100,6 +111,7 @@ export function feedMaterial(req: IncomingMessage, res: ServerResponse, clave: s
   json(res, 200, {
     sitio,
     generado: new Date().toISOString(),
+    ...(publica ? { filtro: `Solo avisos de: ${publica.slice(0, 60)}` } : {}),
     reglas: "Usar solo imagenPosteo/imagenHistoria (nunca capturas ni fotos sueltas). Cada anuncio lleva a UN aviso con su link. Si imagenPosteo es null, ese aviso todavía no tiene imágenes: no se promociona.",
     avisos,
   });

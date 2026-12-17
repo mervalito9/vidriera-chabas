@@ -418,3 +418,15 @@ test("material para anuncios: el feed pide la clave y solo el panel sube imágen
   const r = await fetch(`${URL_BASE}/api/admin/material/${id}`, { method: "POST", headers: { ...H, cookie }, body: JSON.stringify({ posteo: "data:image/jpeg;base64,AAAA", historia: "x" }) });
   assert.ok(r.status === 400 || r.status === 404);
 });
+
+test("material para anuncios: &publica= filtra por negocio sin importar mayúsculas, tildes ni espacios", async () => {
+  const { esDe } = await import("../server/material.ts");
+  const a = { publica: "Di Giovanni Automotores", anunciante: "", titulo: "Gol Trend", descripcion: "" } as Parameters<typeof esDe>[0];
+  assert.ok(esDe(a, "di giovanni") && esDe(a, "DIGIOVANNI") && esDe(a, ""));
+  assert.ok(!esDe(a, "ciciliani"));
+  const todos = (await (await fetch(`${URL_BASE}/material.json?k=m4t9zq`)).json()).avisos.length;
+  const nadie = await (await fetch(`${URL_BASE}/material.json?k=m4t9zq&publica=zzzznadie`)).json();
+  assert.equal(nadie.avisos.length, 0);
+  assert.match(nadie.filtro, /zzzznadie/);
+  assert.ok(todos >= 0);
+});
