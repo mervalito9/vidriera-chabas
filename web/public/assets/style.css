@@ -1379,3 +1379,13 @@ button.cal-dia { cursor: pointer; }
 .pueblo-pick.chico span { min-height: 42px; padding: 6px 14px; font-size: .95rem; }
 .form-mas summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .form-mas textarea { margin-top: 8px; }
+
+/* ---------- Mejoras de la revisión del 18/12 (en prueba: ?mejoras-p3=1) ---------- */
+.pb-nfotos { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(23,21,15,.72); color: #fff; font: 700 .72rem var(--sans); }
+.pb-extra { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 4px 0 0; font-size: .78rem; color: var(--tinta-2); }
+.pb-extra .pb-ok { padding: 1px 7px; border-radius: 999px; background: #E3EEDD; color: #2E5A2A; font-weight: 700; }
+.compartir-arriba { margin: -4px 0 10px; }
+.compartir-arriba a { font-size: .92rem; font-weight: 700; color: var(--terra-txt); text-decoration: none; }
+.parecidos { margin: 18px 0 6px; }
+.parecidos h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.parecidos .pb-feria-tira { padding-right: 0; }

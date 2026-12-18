@@ -86,3 +86,20 @@ test("origen: cada anuncio se mide aparte con ?de=an…", () => {
   assert.equal(origenDe("ig", "", "vidrierachabas.ar"), "Instagram");
   assert.equal(origenDe("an<script>", "", "vidrierachabas.ar"), "Directo");
 });
+
+import { coincide, gruposDeBusqueda, textoBuscable } from "../shared/buscar.ts";
+
+test("buscador: entiende cómo escribe la gente", () => {
+  const casa = textoBuscable({ titulo: "Casa 3 dormitorios con patio", tipo: "Casa", descripcion: "", pueblo: "Chabás", zona: null, datos: [], operacion: "alquiler", rubro: "inmuebles", moneda: "ARS" });
+  const hilux = textoBuscable({ titulo: "Toyota Hilux SRV 2019", tipo: "Camioneta o utilitario", descripcion: "", pueblo: "Chabás", zona: null, datos: ["Diésel"], operacion: "venta", rubro: "vehiculos" });
+  const ve = (t: string, q: string) => coincide(t, gruposDeBusqueda(q));
+  assert.ok(ve(casa, "alquiler casa") && ve(casa, "casa en alquiler") && ve(casa, "casas") && ve(casa, "alquilo"));
+  assert.ok(!ve(casa, "venta casa"));
+  assert.ok(ve(hilux, "pickup") && ve(hilux, "chata toyota") && ve(hilux, "camionetas"));
+  assert.ok(!ve(hilux, "moto"));
+});
+
+test("orden al azar: con nuevosPrimero, lo de 48 h va arriba (más nuevo primero) y el resto rota", () => {
+  const nuevos = AVISOS.filter((a) => T0 - Date.parse(a.publicadoEn) <= 48 * 3600e3).sort((x, y) => Date.parse(y.publicadoEn) - Date.parse(x.publicadoEn)).map((a) => a.id);
+  for (let s = 1; s <= 20; s++) assert.deepEqual(ids(mezclar(AVISOS, s, T0, { nuevosPrimero: true })).slice(0, nuevos.length), nuevos);
+});

@@ -1,7 +1,7 @@
 // Filtro en memoria. Lo usa la vista previa sin servidor; el backend hace lo mismo con SQL.
 import { OTRO_PUEBLO, PUEBLOS } from "./config.ts";
 import type { AvisoPublico, Filtros } from "./tipos.ts";
-import { slug } from "./texto.ts";
+import { coincide, gruposDeBusqueda, textoBuscable } from "./buscar.ts";
 
 /** Pesos por dólar que usa la vista previa (el servidor usa el oficial del día, ver server/dolar.ts). */
 export const DOLAR_VISTA_PREVIA = 1550;
@@ -11,7 +11,7 @@ export const enPesos = (a: Pick<AvisoPublico, "precio" | "moneda">, dolar: numbe
   a.precio === null ? null : a.moneda === "USD" ? a.precio * dolar : a.precio;
 
 export function filtrarAvisos(avisos: AvisoPublico[], f: Filtros, dolar = DOLAR_VISTA_PREVIA): AvisoPublico[] {
-  const palabras = slug(f.q).split("-").filter(Boolean);
+  const grupos = gruposDeBusqueda(f.q);
   const max = Number(f.max) * (f.moneda === "USD" ? dolar : 1);
   const res = avisos.filter((a) => {
     if (f.rubro && a.rubro !== f.rubro) return false;
@@ -22,10 +22,7 @@ export function filtrarAvisos(avisos: AvisoPublico[], f: Filtros, dolar = DOLAR_
     if (f.financia && !a.financia) return false;
     const precio = enPesos(a, dolar);
     if (f.max && max > 0 && (precio === null || precio > max)) return false;
-    if (palabras.length) {
-      const texto = slug([a.titulo, a.tipo, a.descripcion, a.zona, a.datos.join(" ")].join(" ")).replace(/-/g, " ");
-      if (!palabras.every((p) => texto.includes(p))) return false;
-    }
+    if (grupos.length && !coincide(textoBuscable(a), grupos)) return false;
     return true;
   });
   if (f.orden) {

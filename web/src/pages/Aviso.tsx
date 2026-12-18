@@ -12,8 +12,10 @@ import { datosVisibles, duenosDe, tieneCalendario } from "../../../shared/vacaci
 import { CalendarioAviso } from "../components/Calendario.tsx";
 import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { ir } from "../router.ts";
-import { PORTADA_B } from "../pruebas.ts";
+import { hayPantallaAnterior, ir } from "../router.ts";
+import { MEJORAS, PORTADA_B } from "../pruebas.ts";
+import { DOLAR_VISTA_PREVIA, enPesos } from "../../../shared/filtrar.ts";
+import { slug } from "../../../shared/texto.ts";
 
 /** La única página de aviso: se llena con los datos que devuelve el backend para ese id. */
 export function Aviso({ id }: { id: number }) {
@@ -73,7 +75,8 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
   const [grande, setGrande] = useState(false);
   const contacto = useContacto(a);
   const refBoton = useRef<HTMLDivElement>(null);
-  const otros = useCarga(() => listarAvisos({ rubro: a.rubro }, 5), [a.id]);
+  const otros = useCarga(() => listarAvisos({ rubro: a.rubro }, MEJORAS ? 40 : 5), [a.id]);
+  const parecidos = MEJORAS && otros.estado === "listo" && !otros.datos.soloEjemplos ? parecidosA(a, otros.datos.avisos) : [];
   const meta = [a.tipo, a.operacion === "alquiler" ? "Alquiler" : "Venta", a.zona].filter(Boolean).join(" · ");
   const bajo = a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior;
 
@@ -85,7 +88,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
       <div className="aviso-grid">
         <div className="galeria">
           <div className="foto-main" {...desliza}>
-            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.hash = ir("inicio"); }}>‹</button>}
+            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (hayPantallaAnterior()) window.history.back(); else window.location.hash = ir(R.ruta); }}>‹</button>}
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
@@ -126,6 +129,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
               <span><b>Los dueños son de {duenosDe(a)}</b><small>Le alquilás a gente de la zona. Hablás directo con ellos por WhatsApp, sin intermediarios.</small></span>
             </p>
           )}
+          {MEJORAS && !a.ejemplo && <Compartir a={a} arriba />}
           {!!a.condiciones?.expensas && <p className="small expensas">+ $ {fmtNum(a.condiciones.expensas)} de expensas por mes</p>}
           {bajo && a.precioAnterior !== null && (
             <p className="baja">Bajó de precio: antes {a.moneda === "ARS" ? "$" : "USD"} {fmtNum(a.precioAnterior)}</p>
@@ -133,6 +137,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
           {tieneCalendario(a) && <CalendarioAviso a={a} />}
           {a.rubro === "vacaciones" && <p className="seguro-linea"><span aria-hidden="true">🔒</span> Transferí solo a nombre del dueño y nunca el total antes de entrar.</p>}
           <Contacto a={a} c={contacto} refBoton={refBoton} />
+          {parecidos.length > 0 && <Parecidos avisos={parecidos} />}
           {a.publica && (
             <p className="publica">
               <span className="publica-ini" aria-hidden="true">{a.publica.charAt(0).toUpperCase()}</span>
@@ -155,11 +160,11 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
             </section>
           )}
           <p className="small">Publicado el {fmtFecha(new Date(a.publicadoEn))}. Se muestra hasta el {fmtFecha(new Date(a.venceEn))}.</p>
-          {!a.ejemplo && <Compartir a={a} />}
+          {!MEJORAS && !a.ejemplo && <Compartir a={a} />}
         </div>
       </div>
       <BarraContacto a={a} c={contacto} refBoton={refBoton} />
-      {otros.estado === "listo" && otros.datos.avisos.some((x) => x.id !== a.id) && (
+      {!MEJORAS && otros.estado === "listo" && otros.datos.avisos.some((x) => x.id !== a.id) && (
         <>
           <div className="sec-h"><h2>Más avisos de {R.nombre.toLowerCase()}</h2><a href={ir(R.ruta)}>Ver todos</a></div>
           <div className="grid mini reales">{otros.datos.avisos.filter((x) => x.id !== a.id).slice(0, 4).map((x) => <Tarjeta key={x.id} aviso={x} />)}</div>
@@ -258,13 +263,47 @@ function BarraContacto({ a, c, refBoton }: { a: AvisoPublico; c: EstadoContacto;
 }
 
 /** Link para compartir el aviso por WhatsApp (con foto y título en la vista previa). */
-function Compartir({ a }: { a: AvisoPublico }) {
+function Compartir({ a, arriba = false }: { a: AvisoPublico; arriba?: boolean }) {
   const link = `${window.location.origin}/a/${a.id}?de=wa`;
   const texto = `${a.titulo} · ${precioTexto(a)} — ${link}`;
+  const href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  // En prueba: al lado del precio, chico, pensado para mandárselo a alguien que anda buscando.
+  if (arriba) return <p className="compartir-arriba"><a href={href} target="_blank" rel="noopener noreferrer">↗ Mandáselo a alguien que esté buscando</a></p>;
   return (
     <p className="compartir">
-      <a className="btn btn-line" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
+      <a className="btn btn-line" href={href} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
     </p>
+  );
+}
+
+/** En prueba: hasta 8 avisos parecidos (mismo tipo primero y precio cercano), para seguir mirando sin volver atrás. */
+function parecidosA(a: AvisoPublico, lista: AvisoPublico[]): AvisoPublico[] {
+  const p = enPesos(a, DOLAR_VISTA_PREVIA);
+  const dist = (x: AvisoPublico) => {
+    const px = enPesos(x, DOLAR_VISTA_PREVIA);
+    const precio = p && px ? Math.abs(Math.log(px / p)) : 1.5;
+    return (slug(x.tipo) === slug(a.tipo) ? 0 : 1) + (x.operacion === a.operacion ? 0 : 2) + precio;
+  };
+  return lista.filter((x) => x.id !== a.id).sort((x, y) => dist(x) - dist(y)).slice(0, 8);
+}
+
+function Parecidos({ avisos }: { avisos: AvisoPublico[] }) {
+  return (
+    <section className="parecidos" aria-labelledby="parecidosT">
+      <h2 id="parecidosT">Parecidos</h2>
+      <div className="pb-feria-tira">
+        {avisos.map((x) => {
+          const f = fotoSegura(x.fotos[0] ?? "");
+          return (
+            <a key={x.id} className="pb-feria-item" href={ir("aviso", x.id)}>
+              {f ? <img src={f} alt="" width={120} height={120} loading="lazy" decoding="async" /> : <span className="sin-foto" />}
+              <b>{precioTexto(x)}</b>
+              <span>{x.titulo}</span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

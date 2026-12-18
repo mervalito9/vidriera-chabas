@@ -3,7 +3,7 @@
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { FeriaFranja } from "./Feria.tsx";
-import { USADOS_VISIBLE } from "../pruebas.ts";
+import { MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
@@ -32,7 +32,7 @@ const ICONOS = {
   megafono: <svg {...p} width="18" height="18"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M16 9a4 4 0 0 1 0 6" /></svg>,
 };
 
-type Cat = "todos" | "casa" | "alquiler" | "terreno" | "vehiculos" | "moto";
+type Cat = "todos" | "casa" | "alquiler" | "terreno" | "vehiculos" | "moto" | "auto" | "camioneta";
 const CATS: [Cat, string, keyof typeof ICONOS, (a: AvisoPublico) => boolean][] = [
   ["todos", "Todos", "todos", () => true],
   ["casa", "Casas", "casa", (a) => a.rubro === "inmuebles" && slug(a.tipo) === "casa"],
@@ -41,6 +41,20 @@ const CATS: [Cat, string, keyof typeof ICONOS, (a: AvisoPublico) => boolean][] =
   ["vehiculos", "Vehículos", "auto", (a) => a.rubro === "vehiculos"],
   ["moto", "Motos", "moto", (a) => a.rubro === "vehiculos" && slug(a.tipo) === "moto"],
 ];
+/** En prueba (MEJORAS): las categorías según lo que hay; casi todo son autos, así que van primero y separados. */
+const CATS_MEJORAS: typeof CATS = [
+  CATS[0]!,
+  ["auto", "Autos", "auto", (a) => a.rubro === "vehiculos" && slug(a.tipo) === "auto"],
+  ["camioneta", "Camionetas", "auto", (a) => a.rubro === "vehiculos" && slug(a.tipo) === "camioneta-o-utilitario"],
+  CATS[5]!, CATS[1]!, CATS[2]!, CATS[3]!,
+];
+const LAS_CATS = MEJORAS ? CATS_MEJORAS : CATS;
+
+/** "hoy", "ayer", "hace 5 días" (hasta 2 meses; después no se muestra). */
+export const haceCuanto = (iso: string, ahora = Date.now()): string => {
+  const d = Math.floor((ahora - Date.parse(iso)) / 864e5);
+  return d <= 0 ? "hoy" : d === 1 ? "ayer" : d <= 60 ? `hace ${d} días` : "";
+};
 
 /** Sin el año ni los km al principio o al final: van en la línea de abajo. */
 export const tituloCorto = (t: string): string =>
@@ -92,14 +106,29 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
           {!a.reservado && nuevo && <span className="tag tag-nuevo">Nuevo</span>}
           {!a.reservado && !nuevo && bajo && <span className="tag tag-baja">Bajó</span>}
         </div>
+        {MEJORAS && a.fotos.length > 1 && <span className="pb-nfotos" aria-label={`${a.fotos.length} fotos`}>{a.fotos.length} fotos</span>}
       </div>
       <div className="pb-body">
         <p className="pb-precio">{precioTexto(a)}{suf && <span> {suf}</span>}</p>
         <h3 className="pb-tit">{tituloCorto(a.titulo)}</h3>
         {clave && <p className="pb-clave">{clave}</p>}
         <p className="pb-lugar">{ICONOS.pin}{a.pueblo}</p>
+        {MEJORAS && <Extras a={a} />}
       </div>
     </a>
+  );
+}
+
+/** En prueba: más motivos para abrir la tarjeta (financia, permuta, hace cuánto se publicó). */
+function Extras({ a }: { a: AvisoPublico }) {
+  const cuando = haceCuanto(a.publicadoEn);
+  const cosas = [a.financia && "Financia", a.permuta && "Permuta"].filter(Boolean) as string[];
+  if (!cosas.length && !cuando) return null;
+  return (
+    <p className="pb-extra">
+      {cosas.map((c) => <span key={c} className="pb-ok">{c}</span>)}
+      {cuando && <span className="pb-cuando">{cuando}</span>}
+    </p>
   );
 }
 
@@ -115,9 +144,11 @@ export function InicioB() {
   const feria = usados.estado === "listo" && usados.datos && !usados.datos.soloEjemplos ? usados.datos.avisos : null;
   const datos = lista.estado === "listo" ? lista.datos : null;
   const reales = datos && !datos.soloEjemplos ? datos.avisos : [];
-  const cats = CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
+  const cats = LAS_CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
+  // En prueba: de más a menos avisos (Todos siempre primero).
+  if (MEJORAS) cats.sort((x, y) => (x.id === "todos" ? -1 : y.id === "todos" ? 1 : y.n - x.n));
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
-  const orden = useMemo(() => mezclar(reales.filter(CATS.find((c) => c[0] === actual)![3]), semilla, ahora), [reales, actual, semilla, ahora]);
+  const orden = useMemo(() => mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS }), [reales, actual, semilla, ahora]);
   useEffect(() => { if (actual === "todos") medirPrimero(orden[0]?.id); }, [actual, orden]);
   const elegir = (c: Cat) => { setCat(c); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
   const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
@@ -145,7 +176,7 @@ export function InicioB() {
       <div className="pb-fija">
         <form className="buscador wrap" role="search" onSubmit={buscar}>
           <label className="sr" htmlFor="buscar-home">¿Qué buscás?</label>
-          <input id="buscar-home" type="search" maxLength={60} enterKeyHint="search" placeholder="¿Qué buscás? Casa, terreno, Hilux…" autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <input id="buscar-home" type="search" maxLength={60} enterKeyHint="search" placeholder="¿Qué buscás? Amarok, Gol, casa en alquiler…" autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <button type="submit" className="btn btn-dark"><IconoBuscar /><span>Buscar</span></button>
         </form>
       </div>

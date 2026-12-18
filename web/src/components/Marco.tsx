@@ -1,7 +1,7 @@
 import { enTemporada } from "../../../shared/vacaciones.ts";
 import { BarraAbajo, conBarraAbajo } from "./BarraAbajo.tsx";
 import { useRef, type ReactNode } from "react";
-import { ir, navegar, salirDePantalla } from "../router.ts";
+import { hayPantallaAnterior, ir, navegar, salirDePantalla } from "../router.ts";
 import { Menu } from "./Menu.tsx";
 import { Novedades } from "./Novedades.tsx";
 
@@ -18,7 +18,8 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
   const main = useRef<HTMLElement>(null);
   const esInicio = ruta === "inicio";
   const volver = () => {
-    const irAtras = () => (window.history.length > 1 ? window.history.back() : navegar(ir("inicio")));
+    // Si se entró directo (por ejemplo desde un anuncio), "Volver" va a la portada en vez de salir del sitio.
+    const irAtras = () => (hayPantallaAnterior() ? window.history.back() : navegar(ir("inicio")));
     if (!salirDePantalla("atras", irAtras)) irAtras();
   };
 

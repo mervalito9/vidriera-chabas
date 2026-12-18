@@ -14,6 +14,21 @@ export function enPrueba(clave: string): boolean {
   }
 }
 
+/** Mejoras de la revisión del 18/12 (portada, tarjetas, ficha, cartel de novedades), en revisión de Felipe.
+ *  Se ven entrando una vez con vidrierachabas.ar/?mejoras-p3=1 (y ?mejoras-p3=0 las apaga). */
+export const MEJORAS = enPrueba("mejoras-p3");
+
+/** ¿Es la primera vez que esta persona entra al sitio (en este navegador)? */
+export const PRIMERA_VISITA = (() => {
+  try {
+    const ya = localStorage.getItem("vidriera-visito");
+    localStorage.setItem("vidriera-visito", "1");
+    return !ya;
+  } catch { return false; }
+})();
+/** ¿Llegó tocando un anuncio pago? (los links de anuncios llevan ?de=an…) */
+export const VINO_DE_ANUNCIO = /[?&]de=an/.test(window.location.search);
+
 /** Usados: sección nueva en revisión. Se ve entrando una vez con vidrierachabas.ar/?usados-k7q2=1 (y ?usados-k7q2=0 la apaga). */
 export const USADOS_VISIBLE = USADOS_PUBLICO || enPrueba(CLAVE_PRUEBA_USADOS);
 

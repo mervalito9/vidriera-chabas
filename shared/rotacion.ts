@@ -16,11 +16,14 @@ function azar(semilla: number): () => number {
   };
 }
 
-export function mezclar<T extends ParaRotar>(avisos: T[], semilla: number, ahora: number): T[] {
+export function mezclar<T extends ParaRotar>(avisos: T[], semilla: number, ahora: number, o: { nuevosPrimero?: boolean } = {}): T[] {
   // Los fijados (★ en el panel) van siempre primero; después, el resto al azar.
   const fijados = avisos.filter((a) => a.destacado);
-  if (fijados.length) return [...mezclarSueltos(fijados, semilla, ahora), ...mezclarSueltos(avisos.filter((a) => !a.destacado), semilla, ahora)];
-  return mezclarSueltos(avisos, semilla, ahora);
+  let resto = avisos.filter((a) => !a.destacado);
+  // Con nuevosPrimero, lo de las últimas 48 h va arriba (lo más nuevo primero), así quien vuelve ve qué cambió.
+  const nuevos = o.nuevosPrimero ? resto.filter((a) => ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS).sort((x, y) => Date.parse(y.publicadoEn) - Date.parse(x.publicadoEn)) : [];
+  if (nuevos.length) resto = resto.filter((a) => !nuevos.includes(a));
+  return [...(fijados.length ? mezclarSueltos(fijados, semilla, ahora) : []), ...nuevos, ...mezclarSueltos(resto, semilla, ahora)];
 }
 
 function mezclarSueltos<T extends ParaRotar>(avisos: T[], semilla: number, ahora: number): T[] {

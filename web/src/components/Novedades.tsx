@@ -9,6 +9,11 @@ import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
 import { listarAvisos, seBuscan } from "../api.ts";
 import { hace } from "../formato.ts";
 import { ir } from "../router.ts";
+import { MEJORAS, PRIMERA_VISITA, VINO_DE_ANUNCIO } from "../pruebas.ts";
+
+/** En prueba (MEJORAS): la tarjeta grande no le sale a quien entra por primera vez ni a quien llega de un anuncio
+ *  (vino a mirar un aviso, no a que lo interrumpan). La pastilla con el número sigue igual. */
+const SIN_TARJETA = MEJORAS && (PRIMERA_VISITA || VINO_DE_ANUNCIO);
 
 declare const __VISTA_PREVIA__: boolean;
 
@@ -229,7 +234,9 @@ export function Novedades({ ruta }: { ruta: string }) {
     if (veces.current >= 4) return;
     reloj.current = window.setTimeout(() => {
       const escribiendo = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
-      if (escribiendo || document.hidden) return programarTarjeta.current(10_000);
+      // En prueba: tampoco cuando la búsqueda no encontró nada (taparía el «Avisame cuando aparezca»).
+      const sinResultados = MEJORAS && !!document.querySelector(".empty");
+      if (escribiendo || document.hidden || sinResultados) return programarTarjeta.current(10_000);
       const m = lista[(veces.current * 2) % Math.max(1, lista.length)];
       if (!m) return;
       veces.current += 1;
@@ -241,7 +248,7 @@ export function Novedades({ ruta }: { ruta: string }) {
     }, ms);
   };
   useEffect(() => {
-    if (!visible || !lista.length || abierto) {
+    if (!visible || !lista.length || abierto || SIN_TARJETA) {
       setTarjeta(null);
       window.clearTimeout(reloj.current);
       return;
