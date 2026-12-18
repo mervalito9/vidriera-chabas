@@ -1389,3 +1389,18 @@ button.cal-dia { cursor: pointer; }
 .parecidos { margin: 18px 0 6px; }
 .parecidos h2 { margin: 0 0 8px; font-size: 1.05rem; }
 .parecidos .pb-feria-tira { padding-right: 0; }
+/* Guía (en prueba): puertas en la grilla, filtros de un toque, pista de primera visita, «¿Y ahora?» en la ficha */
+.pb-puerta { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--papel); border: 1.5px dashed rgba(23,21,15,.18); color: var(--tinta); text-decoration: none; }
+.pb-puerta-ico { font-size: 1.4rem; }
+.pb-puerta b { display: block; font-size: 1rem; }
+.pb-puerta small { display: block; color: var(--tinta-2); font-size: .85rem; margin-top: 2px; }
+.pb-rapidos { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 4px; margin: -4px 0 10px; scrollbar-width: none; }
+.pb-rapidos::-webkit-scrollbar { display: none; }
+.pb-rapidos button { flex: none; min-height: 36px; padding: 4px 14px; border-radius: 999px; border: 1.5px solid rgba(23,21,15,.14); background: transparent; color: var(--tinta); font: 700 .88rem var(--sans); }
+.pb-rapidos button.activa { background: var(--terra); border-color: var(--terra); color: #fff; }
+.pb-pista { display: flex; gap: 10px; align-items: center; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: #FFF6DA; font-size: .9rem; line-height: 1.35; }
+.pb-pista button { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--tinta); color: var(--crema); font: 700 .8rem var(--sans); }
+.y-ahora { display: grid; gap: 8px; margin: 14px 0 4px; }
+.y-ahora a { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--papel); color: var(--tinta); text-decoration: none; }
+.y-ahora a span { grid-row: span 2; font-size: 1.2rem; text-align: center; }
+.y-ahora small { color: var(--tinta-2); font-size: .82rem; }

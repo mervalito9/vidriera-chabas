@@ -2,6 +2,8 @@
 // con foto, operación, precio, dato clave y pueblo, en un orden al azar para cada visita (las novedades con más chance).
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { DOLAR_VISTA_PREVIA, enPesos } from "../../../shared/filtrar.ts";
+import { prepararBusqueda } from "./Busco.tsx";
 import { FeriaFranja } from "./Feria.tsx";
 import { MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
@@ -132,12 +134,47 @@ function Extras({ a }: { a: AvisoPublico }) {
   );
 }
 
+type Rapido = "" | "barato" | "10m" | "20m" | "financia" | "permuta";
+/** Filtros de un toque (en prueba). */
+const RAPIDOS: [Exclude<Rapido, "">, string, (a: AvisoPublico) => boolean][] = [
+  ["10m", "Hasta $10 M", (a) => { const p = enPesos(a, DOLAR_VISTA_PREVIA); return p !== null && p <= 10_000_000; }],
+  ["20m", "Hasta $20 M", (a) => { const p = enPesos(a, DOLAR_VISTA_PREVIA); return p !== null && p <= 20_000_000; }],
+  ["financia", "Financia", (a) => a.financia],
+  ["permuta", "Permuta", (a) => a.permuta],
+  ["barato", "Más baratos primero", () => true],
+];
+
+/** Una «puerta» en la grilla: lleva a una parte del sitio que mucha gente no sabe que existe. */
+function Puerta({ href, ico, t, d, onClick }: { href: string; ico: string; t: string; d: string; onClick?: () => void }) {
+  return (
+    <a className="pb-puerta" href={href} onClick={onClick} data-ev={`menu:${href.replace(/^#/, "").slice(0, 20)}`}>
+      <span className="pb-puerta-ico" aria-hidden="true">{ico}</span>
+      <span><b>{t}</b><small>{d}</small></span>
+      <span className="pb-flecha" aria-hidden="true">→</span>
+    </a>
+  );
+}
+
+/** Para quien entra por primera vez: cómo se usa, en una línea, y se puede cerrar. */
+function Pista() {
+  const [ver, setVer] = useState(() => { try { return !localStorage.getItem("vidriera-pista"); } catch { return false; } });
+  if (!ver) return null;
+  const cerrar = () => { setVer(false); try { localStorage.setItem("vidriera-pista", "1"); } catch { /* sin almacenamiento */ } };
+  return (
+    <p className="pb-pista">
+      <span>👆 Tocá un aviso para ver todas las fotos y escribirle <b>directo al dueño por WhatsApp</b>.</span>
+      <button type="button" aria-label="Entendido" onClick={cerrar}>Entendido</button>
+    </p>
+  );
+}
+
 export function InicioB() {
   useTitulo("");
   const lista = useCarga(() => listarAvisos({}, 60), []);
   const pedidos = useCarga(() => seBuscan(), []);
   const [cat, setCat] = useState<Cat>(leerCat);
   const [texto, setTexto] = useState("");
+  const [rapido, setRapido] = useState<Rapido>("");
   const ahora = useMemo(() => Date.now(), []);
   const semilla = useMemo(semillaDeLaVisita, []);
   const usados = useCarga(() => (USADOS_VISIBLE ? listarAvisos({ rubro: "usados" }, 8) : Promise.resolve(null)), []);
@@ -148,9 +185,17 @@ export function InicioB() {
   // En prueba: de más a menos avisos (Todos siempre primero).
   if (MEJORAS) cats.sort((x, y) => (x.id === "todos" ? -1 : y.id === "todos" ? 1 : y.n - x.n));
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
-  const orden = useMemo(() => mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS }), [reales, actual, semilla, ahora]);
+  const mezclados = useMemo(() => mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS }), [reales, actual, semilla, ahora]);
+  // En prueba: filtros de un toque debajo de las categorías (solo los que cambian algo).
+  const rapidos = MEJORAS ? RAPIDOS.filter(([id, , ok]) => { const n = mezclados.filter(ok).length; return n > 0 && (id === "barato" || n < mezclados.length); }) : [];
+  const elegido = rapidos.find((r) => r[0] === rapido);
+  const orden = useMemo(() => {
+    if (!elegido) return mezclados;
+    const l = mezclados.filter(elegido[2]);
+    return elegido[0] === "barato" ? [...l].sort((x, y) => (enPesos(x, DOLAR_VISTA_PREVIA) ?? Infinity) - (enPesos(y, DOLAR_VISTA_PREVIA) ?? Infinity)) : l;
+  }, [mezclados, elegido]);
   useEffect(() => { if (actual === "todos") medirPrimero(orden[0]?.id); }, [actual, orden]);
-  const elegir = (c: Cat) => { setCat(c); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
+  const elegir = (c: Cat) => { setCat(c); setRapido(""); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
   const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
   const sb = pedidos.estado === "listo" && pedidos.datos.length ? pedidos.datos[semilla % pedidos.datos.length] : null;
   const nombre = cats.find((c) => c.id === actual)?.nombre ?? "Todos";
@@ -168,6 +213,27 @@ export function InicioB() {
     ));
   }
 
+  // En prueba: «puertas» dentro de la grilla que llevan a lugares que la gente no sabe que existen.
+  if (MEJORAS) {
+    // Las franjas ocupan todo el ancho: se meten después de un número par de tarjetas para no dejar huecos.
+    const trasTarjetas = (n: number) => {
+      let vistas = 0;
+      for (let i = 0; i < tarjetas.length; i++) {
+        if (String(tarjetas[i]!.key).startsWith(`${actual}-`)) vistas++;
+        if (vistas === n) return i + 1;
+      }
+      return tarjetas.length;
+    };
+    const esAuto = actual === "auto" || actual === "camioneta" || actual === "moto" || actual === "vehiculos";
+    const esCasa = actual === "casa" || actual === "alquiler" || actual === "terreno";
+    if ((esAuto || esCasa) && orden.length > 6) {
+      const opcion = esAuto ? (actual === "moto" ? "Moto" : "Auto o camioneta") : actual === "alquiler" ? "Casa o departamento para alquilar" : actual === "terreno" ? "Terreno" : "Casa o departamento para comprar";
+      tarjetas.splice(trasTarjetas(6), 0, <Puerta key="p-avisame" href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion })} ico="🔔" t={`¿Buscás ${esAuto ? "uno" : "algo"} en particular?`} d="Decime qué y te aviso por WhatsApp cuando entre." />);
+    }
+    if (actual === "todos" && enTemporada() && orden.length > 12) tarjetas.splice(trasTarjetas(12), 0, <Puerta key="p-vac" href={ir("vacaciones")} ico="☀️" t="Vacaciones" d="Casas de dueños para el verano, sin inmobiliaria." />);
+    if (actual === "todos" && orden.length > 16) tarjetas.splice(trasTarjetas(16), 0, <Puerta key="p-pub" href={ir("publicar")} ico="＋" t="¿Tenés algo para vender?" d="Publicarlo es gratis y lo ve toda la zona." />);
+  }
+
   // Feria de usados (en prueba): una franja después de los primeros avisos, solo en «Todos».
   if (feria && actual === "todos" && orden.length > 0) tarjetas.splice(Math.min(tarjetas.length, 9), 0, <FeriaFranja key="feria" avisos={feria} />);
 
@@ -183,6 +249,7 @@ export function InicioB() {
       <section className="wrap pb-intro">
         <p className="pb-lema">Casas, autos y más de <em>Chabás y la zona</em>, directo con el dueño.</p>
         <a className="btn btn-main pb-publicar" href={ir("publicar")} data-ev="publicar:portada"><IconoMas />Publicar gratis</a>
+        {MEJORAS && <Pista />}
       </section>
       <nav className="pb-cats" aria-label="Categorías">
         {cats.map((c) => (
@@ -192,6 +259,13 @@ export function InicioB() {
         ))}
         {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")} data-ev="cat:vacaciones"><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
       </nav>
+      {rapidos.length > 0 && (
+        <nav className="pb-rapidos" aria-label="Filtrar">
+          {rapidos.map(([id, t]) => (
+            <button key={id} type="button" className={id === rapido ? "activa" : undefined} aria-pressed={id === rapido} onClick={() => setRapido(id === rapido ? "" : id)}>{t}</button>
+          ))}
+        </nav>
+      )}
       <section className="wrap" aria-labelledby="pb-titulo">
         <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>
         {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className="pb-grid">{tarjetas}</div>}

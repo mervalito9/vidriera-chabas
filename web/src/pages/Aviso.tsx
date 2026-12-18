@@ -2,7 +2,8 @@ import { MAPA_ACTIVO } from "../mapa/activo.ts";
 import { Mapa } from "../mapa/Mapa.tsx";
 import { renglonesCondiciones } from "../../../shared/alquiler.ts";
 import { useEffect, useRef, useState, type PointerEvent as PE, type RefObject } from "react";
-import { RUBROS } from "../../../shared/config.ts";
+import { ATAJOS, RUBROS } from "../../../shared/config.ts";
+import { prepararBusqueda } from "./Busco.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { fmtFecha, fmtNum } from "../../../shared/texto.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
@@ -137,7 +138,6 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
           {tieneCalendario(a) && <CalendarioAviso a={a} />}
           {a.rubro === "vacaciones" && <p className="seguro-linea"><span aria-hidden="true">🔒</span> Transferí solo a nombre del dueño y nunca el total antes de entrar.</p>}
           <Contacto a={a} c={contacto} refBoton={refBoton} />
-          {parecidos.length > 0 && <Parecidos avisos={parecidos} />}
           {a.publica && (
             <p className="publica">
               <span className="publica-ini" aria-hidden="true">{a.publica.charAt(0).toUpperCase()}</span>
@@ -159,6 +159,8 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
               <a className="small" href={`https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lng}`} target="_blank" rel="noopener noreferrer">Abrir en Google Maps para ir</a>
             </section>
           )}
+          {parecidos.length > 0 && <Parecidos avisos={parecidos} />}
+          {MEJORAS && !a.ejemplo && <YAhora a={a} />}
           <p className="small">Publicado el {fmtFecha(new Date(a.publicadoEn))}. Se muestra hasta el {fmtFecha(new Date(a.venceEn))}.</p>
           {!MEJORAS && !a.ejemplo && <Compartir a={a} />}
         </div>
@@ -285,6 +287,22 @@ function parecidosA(a: AvisoPublico, lista: AvisoPublico[]): AvisoPublico[] {
     return (slug(x.tipo) === slug(a.tipo) ? 0 : 1) + (x.operacion === a.operacion ? 0 : 2) + precio;
   };
   return lista.filter((x) => x.id !== a.id).sort((x, y) => dist(x) - dist(y)).slice(0, 8);
+}
+
+/** En prueba: tres caminos después del WhatsApp, para no quedarse sin saber qué hacer. */
+function YAhora({ a }: { a: AvisoPublico }) {
+  const R = RUBROS[a.rubro];
+  const atajo = slug(a.tipo);
+  const tieneAtajo = (ATAJOS[a.rubro] ?? []).some(([k]) => k === atajo);
+  const opcion = a.rubro === "vehiculos" ? (atajo === "moto" ? "Moto" : "Auto o camioneta") : a.rubro === "inmuebles" ? (a.operacion === "alquiler" ? "Casa o departamento para alquilar" : atajo === "terreno" ? "Terreno" : "Casa o departamento para comprar") : a.rubro === "vacaciones" ? "Alquiler para vacaciones" : "Otra cosa";
+  const presupuesto = a.precio ? `hasta ${a.moneda === "USD" ? "USD" : "$"} ${fmtNum(a.precio)}` : "";
+  return (
+    <nav className="y-ahora" aria-label="Seguir">
+      <a href={tieneAtajo ? ir(R.ruta, atajo) : ir(R.ruta)}><span aria-hidden="true">🔎</span><b>Ver {tieneAtajo ? (ATAJOS[a.rubro]!.find(([k]) => k === atajo)![1]).toLowerCase() : R.nombre.toLowerCase()}</b><small>Todos los de la zona</small></a>
+      <a href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion, que: a.tipo, presupuesto })}><span aria-hidden="true">🔔</span><b>Avisame si entra uno así</b><small>Te escribo por WhatsApp</small></a>
+      <a href={ir("publicar", a.rubro)}><span aria-hidden="true">＋</span><b>¿Tenés uno para vender?</b><small>Publicalo gratis</small></a>
+    </nav>
+  );
 }
 
 function Parecidos({ avisos }: { avisos: AvisoPublico[] }) {
