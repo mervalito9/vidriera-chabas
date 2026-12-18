@@ -1404,3 +1404,23 @@ button.cal-dia { cursor: pointer; }
 .y-ahora a { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--papel); color: var(--tinta); text-decoration: none; }
 .y-ahora a span { grid-row: span 2; font-size: 1.2rem; text-align: center; }
 .y-ahora small { color: var(--tinta-2); font-size: .82rem; }
+/* Tarjeta con favorito y WhatsApp (en prueba, como Argenprop/Zonaprop) */
+.pb-card-mas { position: relative; }
+.pb-card-link { display: flex; flex-direction: column; flex: 1; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.pb-card-mas:active { transform: none; }
+.pb-card-link:active { opacity: .85; }
+.pb-fav { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.pb-fav svg { fill: none; stroke: var(--tinta); stroke-width: 2; }
+.pb-fav.si svg { fill: var(--terra); stroke: var(--terra); }
+.pb-wa { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin: 0 10px 10px; border: 0; border-radius: 12px; background: #1E7D46; color: #fff; font: 800 .9rem var(--sans); }
+.pb-wa svg { fill: none; stroke: currentColor; stroke-width: 2; }
+.pb-wa:disabled { opacity: .7; }
+/* «Actividad» */
+.actividad { padding-top: 14px; padding-bottom: 40px; }
+.actividad h1 { margin: 0; }
+.act-pest { display: flex; gap: 8px; margin: 12px 0 16px; }
+.act-pest button { flex: 1; min-height: 42px; border-radius: 999px; border: 1.5px solid rgba(23,21,15,.14); background: var(--papel); color: var(--tinta); font: 700 .9rem var(--sans); }
+.act-pest button.activa { background: var(--tinta); border-color: var(--tinta); color: var(--crema); }
+.act-pest span { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--terra); color: #fff; font-size: .75rem; }
+.ba-ico { position: relative; }
+.ba-num { position: absolute; top: -4px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--terra); color: #fff; font: 800 .65rem/16px var(--sans); font-style: normal; }

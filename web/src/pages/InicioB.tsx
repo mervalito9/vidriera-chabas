@@ -2,6 +2,8 @@
 // con foto, operación, precio, dato clave y pueblo, en un orden al azar para cada visita (las novedades con más chance).
 // En prueba: solo la ve quien entró con ?portadab=1 (ver pruebas.ts).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { alternarFavorito, useActividad } from "../actividad.ts";
+import { useContacto } from "../contacto.ts";
 import { DOLAR_VISTA_PREVIA, enPesos } from "../../../shared/filtrar.ts";
 import { prepararBusqueda } from "./Busco.tsx";
 import { FeriaFranja } from "./Feria.tsx";
@@ -98,8 +100,8 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
   const alquila = a.rubro === "vacaciones" || a.operacion === "alquiler";
   const bajo = a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior;
   const clave = datoClave(a);
-  return (
-    <a className="pb-card" href={ir("aviso", a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>
+  const contenido = (
+    <>
       <div className="pb-ph">
         {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
         <div className="pb-tags">
@@ -117,7 +119,36 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
         <p className="pb-lugar">{ICONOS.pin}{a.pueblo}</p>
         {MEJORAS && <Extras a={a} />}
       </div>
-    </a>
+    </>
+  );
+  if (!MEJORAS) return <a className="pb-card" href={ir("aviso", a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>{contenido}</a>;
+  // En prueba (como Argenprop/Zonaprop): favorito y WhatsApp en la misma tarjeta, sin tener que abrir el aviso.
+  return (
+    <div className="pb-card pb-card-mas" style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>
+      <a className="pb-card-link" href={ir("aviso", a.id)}>{contenido}</a>
+      <Corazon id={a.id} />
+      {!a.ejemplo && <ConsultarTarjeta a={a} />}
+    </div>
+  );
+}
+
+function Corazon({ id }: { id: number }) {
+  const favs = useActividad("favoritos");
+  const es = favs.includes(id);
+  return (
+    <button type="button" className={es ? "pb-fav si" : "pb-fav"} aria-pressed={es} aria-label={es ? "Sacar de favoritos" : "Guardar en favoritos"} onClick={() => alternarFavorito(id)}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" /></svg>
+    </button>
+  );
+}
+
+function ConsultarTarjeta({ a }: { a: AvisoPublico }) {
+  const c = useContacto(a);
+  return (
+    <button type="button" className="pb-wa" onClick={() => void c.pedir()} disabled={c.estado === "pidiendo"} data-ev="menu:wa-tarjeta">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" /></svg>
+      {c.estado === "pidiendo" ? "Abriendo…" : "WhatsApp"}
+    </button>
   );
 }
 

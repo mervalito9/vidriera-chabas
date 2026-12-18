@@ -1,4 +1,6 @@
 import { MAPA_ACTIVO } from "../mapa/activo.ts";
+import { useContacto } from "../contacto.ts";
+import { marcarVisto } from "../actividad.ts";
 import { Mapa } from "../mapa/Mapa.tsx";
 import { renglonesCondiciones } from "../../../shared/alquiler.ts";
 import { useEffect, useRef, useState, type PointerEvent as PE, type RefObject } from "react";
@@ -7,7 +9,7 @@ import { prepararBusqueda } from "./Busco.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { fmtFecha, fmtNum } from "../../../shared/texto.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
-import { ErrorApi, avisoConocido, linkContacto, listarAvisos, obtenerAviso } from "../api.ts";
+import { avisoConocido, listarAvisos, obtenerAviso } from "../api.ts";
 import { Cargando, Tarjeta } from "../components/Tarjeta.tsx";
 import { datosVisibles, duenosDe, tieneCalendario } from "../../../shared/vacaciones.ts";
 import { CalendarioAviso } from "../components/Calendario.tsx";
@@ -75,6 +77,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
   };
   const [grande, setGrande] = useState(false);
   const contacto = useContacto(a);
+  useEffect(() => { if (MEJORAS && !a.ejemplo) marcarVisto(a.id); }, [a.id]);
   const refBoton = useRef<HTMLDivElement>(null);
   const otros = useCarga(() => listarAvisos({ rubro: a.rubro }, MEJORAS ? 40 : 5), [a.id]);
   const parecidos = MEJORAS && otros.estado === "listo" && !otros.datos.soloEjemplos ? parecidosA(a, otros.datos.avisos) : [];
@@ -194,25 +197,6 @@ function Condiciones({ a }: { a: AvisoPublico }) {
   );
 }
 
-function useContacto(a: AvisoPublico) {
-  const [estado, setEstado] = useState<"" | "pidiendo" | "listo">("");
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-  const pedir = async () => {
-    setEstado("pidiendo");
-    setError("");
-    try {
-      const r = await linkContacto(a.id);
-      setUrl(r.url);
-      setEstado("listo");
-      window.location.assign(r.url); // en el celular abre WhatsApp directo; si no, queda el botón
-    } catch (e) {
-      setEstado("");
-      setError(e instanceof ErrorApi ? e.message : "No se pudo abrir el contacto. Probá de nuevo.");
-    }
-  };
-  return { estado, url, error, pedir };
-}
 type EstadoContacto = ReturnType<typeof useContacto>;
 
 /** "con el dueño", "con la agencia"… según quién publica. */
