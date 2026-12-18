@@ -1424,3 +1424,19 @@ button.cal-dia { cursor: pointer; }
 .act-pest span { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--terra); color: #fff; font-size: .75rem; }
 .ba-ico { position: relative; }
 .ba-num { position: absolute; top: -4px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--terra); color: #fff; font: 800 .65rem/16px var(--sans); font-style: normal; }
+/* En prueba: una columna en el celular, foto grande y datos fijos (como Argenprop/Zonaprop/Kavak) */
+@media (max-width: 699px) {
+  .pb-grid.pb-lista { grid-template-columns: 1fr; gap: 14px; }
+  .pb-lista .pb-ph { aspect-ratio: 16 / 10; }
+  .pb-lista .pb-body { padding: 12px 14px 12px; }
+  .pb-lista .pb-precio { font-size: 1.35rem; }
+  .pb-lista .pb-tit { font-size: 1rem; -webkit-line-clamp: 1; }
+  .pb-lista .pb-clave { font-size: .95rem; }
+  .pb-lista .pb-wa { margin: 0 14px 14px; min-height: 44px; font-size: 1rem; }
+}
+.pb-cat-n { margin-left: 4px; font-size: .72rem; font-weight: 700; opacity: .65; }
+.pb-ordenar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: -6px 0 10px; font-size: .88rem; color: var(--tinta-2); }
+.pb-ordenar select { width: auto; min-height: 36px; padding: 4px 8px; border-radius: 10px; border: 1.5px solid rgba(23,21,15,.14); background: var(--papel); color: var(--tinta); font: 700 .88rem var(--sans); }
+.pb-vistos { margin: 0 auto 14px; }
+.pb-vistos h2 { margin: 0 0 8px; font-size: 1rem; }
+.pb-vistos .pb-feria-tira { padding-right: 0; }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { USADOS_VISIBLE } from "../pruebas.ts";
+import { MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
 import { WA_NUMERO } from "../../../shared/config.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { ir } from "../router.ts";
@@ -80,10 +80,12 @@ const ICO = {
   campana: <svg {...pm}><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>,
   pasos: <svg {...pm}><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>,
   pregunta: <svg {...pm}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5h.01" /></svg>,
+  corazon: <svg {...pm}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" /></svg>,
   wa: <svg {...pm}><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7Z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2Z" /></svg>,
 };
 type Fila = [href: string, ico: keyof typeof ICO, titulo: string, bajada: string, clase?: string, afuera?: boolean];
 const GRUPOS: [string, Fila[]][] = [
+  ...(MEJORAS ? [["Lo tuyo", [[ir("actividad"), "corazon", "Tus guardados", "Favoritos, vistos y consultados"] as Fila]] as [string, Fila[]]] : []),
   ["Más secciones", [[ir("vacaciones"), "sol", "Vacaciones", "Casas de dueños de la zona", "pl-vac"],
     ...(USADOS_VISIBLE ? [[ir("usados"), "etiqueta", "Feria de usados", "Lo que la gente de la zona ya no usa"] as Fila] : []),
     [ir("agro"), "tractor", "Maquinaria agro", "Tractores, cosechadoras y más"]]],

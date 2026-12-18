@@ -115,7 +115,7 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
       <div className="pb-body">
         <p className="pb-precio">{precioTexto(a)}{suf && <span> {suf}</span>}</p>
         <h3 className="pb-tit">{tituloCorto(a.titulo)}</h3>
-        {clave && <p className="pb-clave">{clave}</p>}
+        {MEJORAS ? <p className="pb-clave">{datosFijos(a)}</p> : clave && <p className="pb-clave">{clave}</p>}
         <p className="pb-lugar">{ICONOS.pin}{a.pueblo}</p>
         {MEJORAS && <Extras a={a} />}
       </div>
@@ -152,6 +152,16 @@ function ConsultarTarjeta({ a }: { a: AvisoPublico }) {
   );
 }
 
+/** En prueba: siempre los mismos datos en el mismo lugar (año · km en vehículos; dormitorios · m² en casas). */
+export function datosFijos(a: AvisoPublico): string {
+  if (a.rubro === "vehiculos" || a.rubro === "agro") {
+    const [anio, km] = datoClave(a).split(" · ");
+    const pareceAnio = anio && /^\d{4}$/.test(anio);
+    return `${pareceAnio ? anio : "Año s/d"} · ${pareceAnio ? (km ?? "km s/d") : (anio ?? "km s/d")}`;
+  }
+  return datoClave(a) || (a.rubro === "inmuebles" ? "Medidas s/d" : "");
+}
+
 /** En prueba: más motivos para abrir la tarjeta (financia, permuta, hace cuánto se publicó). */
 function Extras({ a }: { a: AvisoPublico }) {
   const cuando = haceCuanto(a.publicadoEn);
@@ -165,15 +175,41 @@ function Extras({ a }: { a: AvisoPublico }) {
   );
 }
 
-type Rapido = "" | "barato" | "10m" | "20m" | "financia" | "permuta";
+type Rapido = "" | "semana" | "10m" | "20m" | "financia" | "permuta";
 /** Filtros de un toque (en prueba). */
 const RAPIDOS: [Exclude<Rapido, "">, string, (a: AvisoPublico) => boolean][] = [
   ["10m", "Hasta $10 M", (a) => { const p = enPesos(a, DOLAR_VISTA_PREVIA); return p !== null && p <= 10_000_000; }],
   ["20m", "Hasta $20 M", (a) => { const p = enPesos(a, DOLAR_VISTA_PREVIA); return p !== null && p <= 20_000_000; }],
   ["financia", "Financia", (a) => a.financia],
   ["permuta", "Permuta", (a) => a.permuta],
-  ["barato", "Más baratos primero", () => true],
+  ["semana", "Nuevos esta semana", (a) => Date.now() - Date.parse(a.publicadoEn) <= 7 * 864e5],
 ];
+type Orden = "" | "nuevos" | "barato" | "caro";
+
+/** En prueba: «Vistos recientemente», para retomar lo que estaba mirando (guardado en el celular). */
+function VistosFranja({ todos }: { todos: AvisoPublico[] }) {
+  const ids = useActividad("vistos");
+  const porId = new Map(todos.map((a) => [a.id, a]));
+  const vistos = ids.map((id) => porId.get(id)).filter(Boolean).slice(0, 10) as AvisoPublico[];
+  if (vistos.length < 2) return null;
+  return (
+    <section className="wrap pb-vistos" aria-label="Vistos recientemente">
+      <h2>Vistos recientemente</h2>
+      <div className="pb-feria-tira">
+        {vistos.map((x) => {
+          const f = fotoSegura(x.fotos[0] ?? "");
+          return (
+            <a key={x.id} className="pb-feria-item" href={ir("aviso", x.id)}>
+              {f ? <img src={f} alt="" width={120} height={120} loading="lazy" decoding="async" /> : <span className="sin-foto" />}
+              <b>{precioTexto(x)}</b>
+              <span>{x.titulo}</span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 /** Una «puerta» en la grilla: lleva a una parte del sitio que mucha gente no sabe que existe. */
 function Puerta({ href, ico, t, d, onClick }: { href: string; ico: string; t: string; d: string; onClick?: () => void }) {
@@ -206,6 +242,7 @@ export function InicioB() {
   const [cat, setCat] = useState<Cat>(leerCat);
   const [texto, setTexto] = useState("");
   const [rapido, setRapido] = useState<Rapido>("");
+  const [ordenar, setOrdenar] = useState<Orden>("");
   const ahora = useMemo(() => Date.now(), []);
   const semilla = useMemo(semillaDeLaVisita, []);
   const usados = useCarga(() => (USADOS_VISIBLE ? listarAvisos({ rubro: "usados" }, 8) : Promise.resolve(null)), []);
@@ -218,13 +255,16 @@ export function InicioB() {
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
   const mezclados = useMemo(() => mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS }), [reales, actual, semilla, ahora]);
   // En prueba: filtros de un toque debajo de las categorías (solo los que cambian algo).
-  const rapidos = MEJORAS ? RAPIDOS.filter(([id, , ok]) => { const n = mezclados.filter(ok).length; return n > 0 && (id === "barato" || n < mezclados.length); }) : [];
+  const rapidos = MEJORAS ? RAPIDOS.filter(([, , ok]) => { const n = mezclados.filter(ok).length; return n > 0 && n < mezclados.length; }) : [];
   const elegido = rapidos.find((r) => r[0] === rapido);
   const orden = useMemo(() => {
-    if (!elegido) return mezclados;
-    const l = mezclados.filter(elegido[2]);
-    return elegido[0] === "barato" ? [...l].sort((x, y) => (enPesos(x, DOLAR_VISTA_PREVIA) ?? Infinity) - (enPesos(y, DOLAR_VISTA_PREVIA) ?? Infinity)) : l;
-  }, [mezclados, elegido]);
+    const l = elegido ? mezclados.filter(elegido[2]) : mezclados;
+    const pesos = (x: AvisoPublico) => enPesos(x, DOLAR_VISTA_PREVIA);
+    if (ordenar === "nuevos") return [...l].sort((x, y) => Date.parse(y.publicadoEn) - Date.parse(x.publicadoEn));
+    if (ordenar === "barato") return [...l].sort((x, y) => (pesos(x) ?? Infinity) - (pesos(y) ?? Infinity));
+    if (ordenar === "caro") return [...l].sort((x, y) => (pesos(y) ?? -Infinity) - (pesos(x) ?? -Infinity));
+    return l;
+  }, [mezclados, elegido, ordenar]);
   useEffect(() => { if (actual === "todos") medirPrimero(orden[0]?.id); }, [actual, orden]);
   const elegir = (c: Cat) => { setCat(c); setRapido(""); try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
   const buscar = (e: FormEvent) => { e.preventDefault(); medirEvento("buscar"); buscarDesdePortada(texto); };
@@ -285,7 +325,7 @@ export function InicioB() {
       <nav className="pb-cats" aria-label="Categorías">
         {cats.map((c) => (
           <button key={c.id} type="button" className={c.id === actual ? "pb-cat activa" : "pb-cat"} aria-pressed={c.id === actual} data-ev={`cat:${c.id}`} onClick={() => elegir(c.id)}>
-            <span className="pb-cat-ico">{ICONOS[c.ico]}</span>{c.nombre}
+            <span className="pb-cat-ico">{ICONOS[c.ico]}</span>{c.nombre}{MEJORAS && c.id !== "todos" && <small className="pb-cat-n">{c.n}</small>}
           </button>
         ))}
         {enTemporada() && <a className="pb-cat pb-cat-vac" href={ir("vacaciones")} data-ev="cat:vacaciones"><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
@@ -297,9 +337,20 @@ export function InicioB() {
           ))}
         </nav>
       )}
+      {MEJORAS && <VistosFranja todos={reales} />}
       <section className="wrap" aria-labelledby="pb-titulo">
         <div className="pb-res"><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>
-        {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className="pb-grid">{tarjetas}</div>}
+        {MEJORAS && orden.length > 1 && (
+          <label className="pb-ordenar">Ordenar:
+            <select value={ordenar} onChange={(e) => setOrdenar(e.target.value as Orden)}>
+              <option value="">Destacados</option>
+              <option value="nuevos">Más nuevos</option>
+              <option value="barato">Menor precio</option>
+              <option value="caro">Mayor precio</option>
+            </select>
+          </label>
+        )}
+        {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{tarjetas}</div>}
         {datos && datos.total > reales.length && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
         <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>
       </section>
