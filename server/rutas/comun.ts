@@ -44,6 +44,7 @@ export function filtrosDe(q: URLSearchParams): Filtros {
     permuta: q.get("permuta") === "1",
     financia: q.get("financia") === "1",
     orden: orden === "barato" || orden === "caro" ? orden : "",
+    buscar2: q.get("b2") === "1",
   };
 }
 

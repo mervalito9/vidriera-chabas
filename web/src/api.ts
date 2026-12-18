@@ -1,6 +1,7 @@
 // Cliente del backend. Si no hay servidor (por ejemplo, en la vista previa de Claude),
 // pasa solo a "modo vista previa" con los avisos de ejemplo y publica por WhatsApp.
 import { BUSQUEDAS_INICIALES } from "../../shared/busquedasIniciales.ts";
+import { MEJORAS } from "./pruebas.ts";
 import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
@@ -110,7 +111,7 @@ const VIGENCIA_LISTADO = 60_000;
 
 export async function listarAvisos(f: Partial<Filtros>, limite: number, desde = 0): Promise<ListaAvisos> {
   if (await conServidor()) {
-    const consulta = `avisos?${aQuery(f, limite, desde)}`;
+    const consulta = `avisos?${aQuery(f, limite, desde)}${MEJORAS && f.q ? "&b2=1" : ""}`;
     const guardado = listadosRecientes.get(consulta);
     if (guardado && Date.now() - guardado.hora < VIGENCIA_LISTADO) return guardado.pedido;
     const pedido = pedir<ListaAvisos>("GET", consulta).then((l) => {

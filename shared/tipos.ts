@@ -204,6 +204,8 @@ export interface Filtros {
   permuta: boolean;
   financia: boolean;
   orden: "" | "barato" | "caro";
+  /** Buscador nuevo (sinónimos, plurales, venta/alquiler). En prueba: solo lo pide quien entró con ?mejoras-p3=1. */
+  buscar2?: boolean;
 }
 
 export interface Rubro {

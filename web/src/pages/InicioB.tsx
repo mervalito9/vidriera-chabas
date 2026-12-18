@@ -176,7 +176,7 @@ export function InicioB() {
       <div className="pb-fija">
         <form className="buscador wrap" role="search" onSubmit={buscar}>
           <label className="sr" htmlFor="buscar-home">¿Qué buscás?</label>
-          <input id="buscar-home" type="search" maxLength={60} enterKeyHint="search" placeholder="¿Qué buscás? Amarok, Gol, casa en alquiler…" autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <input id="buscar-home" type="search" maxLength={60} enterKeyHint="search" placeholder={MEJORAS ? "¿Qué buscás? Amarok, Gol, casa en alquiler…" : "¿Qué buscás? Casa, terreno, Hilux…"} autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <button type="submit" className="btn btn-dark"><IconoBuscar /><span>Buscar</span></button>
         </form>
       </div>

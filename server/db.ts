@@ -1,6 +1,7 @@
 // Base de datos: SQLite incorporado en Node 24 (node:sqlite). Un solo archivo, sin servidor aparte.
 import { prepararConfirmaciones, encolarConfirmacion } from "./confirmacionWA.ts";
 import { coincide, gruposDeBusqueda, textoBuscable } from "../shared/buscar.ts";
+import { slug } from "../shared/texto.ts";
 import { numeroWA } from "../shared/whatsapp.ts";
 import { ErrorHttp } from "./http.ts";
 import { liberarRubro } from "./migraciones.ts";
@@ -289,9 +290,19 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
 
   let filas = db.prepare(`SELECT * FROM avisos WHERE ${where.join(" AND ")} ORDER BY ${orden}`).all(...args) as Fila[];
   // Búsqueda por palabras sin tildes (se hace acá para no depender de extensiones de SQLite)
-  const grupos = gruposDeBusqueda(filtros.q);
-  if (grupos.length) {
-    filas = filas.filter((f) => coincide(textoBuscable({ titulo: str(f.titulo), tipo: str(f.tipo), descripcion: str(f.descripcion), pueblo: str(f.pueblo), zona: str(f.zona), datos: str(f.datos), operacion: str(f.operacion), rubro: str(f.rubro), moneda: str(f.moneda) }), grupos));
+  if (filtros.buscar2) {
+    // Buscador nuevo (en prueba): sinónimos, plurales, palabras vacías, venta/alquiler y categoría.
+    const grupos = gruposDeBusqueda(filtros.q);
+    if (grupos.length) filas = filas.filter((f) => coincide(textoBuscable({ titulo: str(f.titulo), tipo: str(f.tipo), descripcion: str(f.descripcion), pueblo: str(f.pueblo), zona: str(f.zona), datos: str(f.datos), operacion: str(f.operacion), rubro: str(f.rubro), moneda: str(f.moneda) }), grupos));
+  } else {
+    // Búsqueda por palabras sin tildes (se hace acá para no depender de extensiones de SQLite)
+    const palabras = slug(filtros.q).split("-").filter(Boolean);
+    if (palabras.length) {
+      filas = filas.filter((f) => {
+        const texto = slug([f.titulo, f.tipo, f.descripcion, f.pueblo, f.zona, f.datos].map(str).join(" ")).replace(/-/g, " ");
+        return palabras.every((p) => texto.includes(p));
+      });
+    }
   }
   const conteo = { inmuebles: 0, vehiculos: 0, agro: 0, vacaciones: 0, usados: 0 } as Record<RubroId, number>;
   if (reales) {

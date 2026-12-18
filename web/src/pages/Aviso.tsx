@@ -88,7 +88,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
       <div className="aviso-grid">
         <div className="galeria">
           <div className="foto-main" {...desliza}>
-            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (hayPantallaAnterior()) window.history.back(); else window.location.hash = ir(R.ruta); }}>‹</button>}
+            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (MEJORAS ? hayPantallaAnterior() : window.history.length > 1) window.history.back(); else window.location.hash = ir(MEJORAS ? R.ruta : "inicio"); }}>‹</button>}
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
