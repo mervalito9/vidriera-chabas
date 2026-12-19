@@ -14,9 +14,9 @@ export function enPrueba(clave: string): boolean {
   }
 }
 
-/** Mejoras de la revisión del 18/12. Se prendieron para todos el 19/12 y Felipe pidió volver atrás a los minutos:
- *  quedan otra vez solo con vidrierachabas.ar/?mejoras-p3=1 hasta revisarlas. */
-export const MEJORAS = enPrueba("mejoras-p3");
+/** Mejoras de la revisión del 18/12. Revisadas en dos rondas de pruebas y publicadas para todos el 19/12
+ *  (pedido de Felipe). Para volver atrás: `export const MEJORAS = enPrueba("mejoras-p3");`. */
+export const MEJORAS = true;
 // Los estilos que solo valen en prueba cuelgan de esta clase.
 if (MEJORAS) document.documentElement.classList.add("mejoras");
 
