@@ -293,7 +293,7 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
   if (filtros.buscar2) {
     // Buscador nuevo (en prueba): sinónimos, plurales, palabras vacías, venta/alquiler y categoría.
     const grupos = gruposDeBusqueda(filtros.q);
-    if (grupos.length) filas = filas.filter((f) => coincide(textoBuscable({ titulo: str(f.titulo), tipo: str(f.tipo), descripcion: str(f.descripcion), pueblo: str(f.pueblo), zona: str(f.zona), datos: str(f.datos), operacion: str(f.operacion), rubro: str(f.rubro), moneda: str(f.moneda) }), grupos));
+    if (grupos.length) filas = filas.filter((f) => coincide(textoBuscable({ titulo: str(f.titulo), tipo: str(f.tipo), descripcion: str(f.descripcion), pueblo: str(f.pueblo), zona: str(f.zona), datos: str(f.datos), operacion: str(f.operacion), rubro: str(f.rubro), moneda: str(f.moneda), permuta: num(f.permuta) === 1, financia: num(f.financia) === 1 }), grupos));
   } else {
     // Búsqueda por palabras sin tildes (se hace acá para no depender de extensiones de SQLite)
     const palabras = slug(filtros.q).split("-").filter(Boolean);

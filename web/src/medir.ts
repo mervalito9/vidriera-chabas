@@ -43,9 +43,12 @@ document.addEventListener("click", (ev) => {
   const marcado = t.closest("[data-ev]");
   if (marcado) medirEvento(marcado.getAttribute("data-ev") ?? "");
   if (paginaActual !== "inicio") return;
-  const tarjeta = t.closest(".pb-grid > a.pb-card, .grid.feed > a.card");
+  // La tarjeta puede ser el link (portada de siempre) o una caja con el link adentro (en prueba, con ♡ y WhatsApp):
+  // cuenta solo el toque que abre el aviso.
+  if (!t.closest(".pb-grid a.pb-card, .pb-grid a.pb-card-link, .grid.feed > a.card")) return;
+  const tarjeta = t.closest(".pb-grid > .pb-card, .grid.feed > a.card");
   if (tarjeta?.parentElement) {
-    const puesto = [...tarjeta.parentElement.children].filter((c) => c.matches("a.pb-card, a.card")).indexOf(tarjeta) + 1;
+    const puesto = [...tarjeta.parentElement.children].filter((c) => c.matches(".pb-card, a.card")).indexOf(tarjeta) + 1;
     medirEvento(`aviso:${puesto <= 2 ? puesto : "3mas"}`);
   }
 }, { capture: true, passive: true });
@@ -77,7 +80,8 @@ export function medirPagina(nombre: string, param: string): void {
   mandar({ t: "pv", aviso, p: nombre, ent: primera, de: primera ? de : "", ref: primera ? document.referrer : "" });
   if (primera && de) {
     // Saca el ?de=wa de la dirección para que, si la comparten de nuevo, no se cuente mal.
-    try { history.replaceState(null, "", window.location.pathname + window.location.hash); } catch { /* nada */ }
+    // Conserva el estado (el número de pantalla que usa "Volver", ver router.ts).
+    try { history.replaceState(history.state, "", window.location.pathname + window.location.hash); } catch { /* nada */ }
   }
   primera = false;
 }

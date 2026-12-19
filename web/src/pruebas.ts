@@ -20,6 +20,7 @@ export const MEJORAS = enPrueba("mejoras-p3");
 
 /** ¿Es la primera vez que esta persona entra al sitio (en este navegador)? */
 export const PRIMERA_VISITA = (() => {
+  if (!MEJORAS) return false;
   try {
     const ya = localStorage.getItem("vidriera-visito");
     localStorage.setItem("vidriera-visito", "1");

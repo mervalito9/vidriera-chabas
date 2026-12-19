@@ -7,16 +7,21 @@ const CLAVE: Record<Lista, string> = { favoritos: "vidriera-favoritos", vistos: 
 const MAX: Record<Lista, number> = { favoritos: 100, vistos: 30, contactados: 60 };
 const EVENTO = "vidriera-actividad";
 
+// Si el navegador no deja guardar (modo privado estricto), queda en memoria mientras la página esté abierta.
+const memoria: Record<Lista, number[]> = { favoritos: [], vistos: [], contactados: [] };
 const leer = (l: Lista): number[] => {
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE[l]) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => Number.isInteger(x)) : [];
-  } catch { return []; }
+  } catch { return memoria[l]; }
 };
 const guardar = (l: Lista, ids: number[]) => {
-  try { localStorage.setItem(CLAVE[l], JSON.stringify(ids.slice(0, MAX[l]))); } catch { /* sin almacenamiento */ }
+  memoria[l] = ids.slice(0, MAX[l]);
+  try { localStorage.setItem(CLAVE[l], JSON.stringify(memoria[l])); } catch { /* sin almacenamiento: queda en memoria */ }
   window.dispatchEvent(new Event(EVENTO));
 };
+
+export const leerActividad = (l: Lista): number[] => leer(l);
 
 /** Pone el id primero (lo más reciente arriba). */
 const alFrente = (l: Lista, id: number) => guardar(l, [id, ...leer(l).filter((x) => x !== id)]);
@@ -34,7 +39,11 @@ export const alternarFavorito = (id: number): boolean => {
 export function useActividad(l: Lista): number[] {
   const [ids, setIds] = useState(() => leer(l));
   useEffect(() => {
-    const al = () => setIds(leer(l));
+    const al = (e: Event) => {
+      // De otra pestaña: solo si cambió esta lista.
+      if (e instanceof StorageEvent && e.key !== null && e.key !== CLAVE[l]) return;
+      setIds(leer(l));
+    };
     window.addEventListener(EVENTO, al);
     window.addEventListener("storage", al);
     return () => { window.removeEventListener(EVENTO, al); window.removeEventListener("storage", al); };

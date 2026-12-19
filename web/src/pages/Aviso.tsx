@@ -16,8 +16,10 @@ import { CalendarioAviso } from "../components/Calendario.tsx";
 import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { hayPantallaAnterior, ir } from "../router.ts";
+import { TiraAvisos } from "../components/TiraAvisos.tsx";
+import { categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
 import { MEJORAS, PORTADA_B } from "../pruebas.ts";
-import { DOLAR_VISTA_PREVIA, enPesos } from "../../../shared/filtrar.ts";
+import { enPesos } from "../../../shared/filtrar.ts";
 import { slug } from "../../../shared/texto.ts";
 
 /** La única página de aviso: se llena con los datos que devuelve el backend para ese id. */
@@ -77,10 +79,15 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
   };
   const [grande, setGrande] = useState(false);
   const contacto = useContacto(a);
-  useEffect(() => { if (MEJORAS && !a.ejemplo) marcarVisto(a.id); }, [a.id]);
+  useEffect(() => {
+    if (!MEJORAS) return;
+    if (!a.ejemplo) marcarVisto(a.id);
+    // Entró directo (un anuncio, un link compartido): al volver, la portada ya muestra lo de este tipo.
+    if (!hayPantallaAnterior()) recordarCategoria(categoriaDe(a));
+  }, [a.id]);
   const refBoton = useRef<HTMLDivElement>(null);
-  const otros = useCarga(() => listarAvisos({ rubro: a.rubro }, MEJORAS ? 40 : 5), [a.id]);
-  const parecidos = MEJORAS && otros.estado === "listo" && !otros.datos.soloEjemplos ? parecidosA(a, otros.datos.avisos) : [];
+  const otros = useCarga(() => listarAvisos({ rubro: a.rubro }, MEJORAS ? 60 : 5), [a.id]);
+  const parecidos = MEJORAS && otros.estado === "listo" && !otros.datos.soloEjemplos ? parecidosA(a, otros.datos.avisos, otros.datos.dolar) : [];
   const meta = [a.tipo, a.operacion === "alquiler" ? "Alquiler" : "Venta", a.zona].filter(Boolean).join(" · ");
   const bajo = a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior;
 
@@ -92,7 +99,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
       <div className="aviso-grid">
         <div className="galeria">
           <div className="foto-main" {...desliza}>
-            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (MEJORAS ? hayPantallaAnterior() : window.history.length > 1) window.history.back(); else window.location.hash = ir(MEJORAS ? R.ruta : "inicio"); }}>‹</button>}
+            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (MEJORAS ? hayPantallaAnterior() : window.history.length > 1) window.history.back(); else window.location.hash = ir("inicio"); }}>‹</button>}
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
@@ -133,11 +140,11 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
               <span><b>Los dueños son de {duenosDe(a)}</b><small>Le alquilás a gente de la zona. Hablás directo con ellos por WhatsApp, sin intermediarios.</small></span>
             </p>
           )}
-          {MEJORAS && !a.ejemplo && <Compartir a={a} arriba />}
           {!!a.condiciones?.expensas && <p className="small expensas">+ $ {fmtNum(a.condiciones.expensas)} de expensas por mes</p>}
           {bajo && a.precioAnterior !== null && (
             <p className="baja">Bajó de precio: antes {a.moneda === "ARS" ? "$" : "USD"} {fmtNum(a.precioAnterior)}</p>
           )}
+          {MEJORAS && !a.ejemplo && <Compartir a={a} arriba />}
           {tieneCalendario(a) && <CalendarioAviso a={a} />}
           {a.rubro === "vacaciones" && <p className="seguro-linea"><span aria-hidden="true">🔒</span> Transferí solo a nombre del dueño y nunca el total antes de entrar.</p>}
           <Contacto a={a} c={contacto} refBoton={refBoton} />
@@ -254,7 +261,7 @@ function Compartir({ a, arriba = false }: { a: AvisoPublico; arriba?: boolean })
   const texto = `${a.titulo} · ${precioTexto(a)} — ${link}`;
   const href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
   // En prueba: al lado del precio, chico, pensado para mandárselo a alguien que anda buscando.
-  if (arriba) return <p className="compartir-arriba"><a href={href} target="_blank" rel="noopener noreferrer">↗ Mandáselo a alguien que esté buscando</a></p>;
+  if (arriba) return <p className="compartir-arriba"><a href={href} target="_blank" rel="noopener noreferrer">↗ Mandáselo a alguien que busca</a></p>;
   return (
     <p className="compartir">
       <a className="btn btn-line" href={href} target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
@@ -262,29 +269,39 @@ function Compartir({ a, arriba = false }: { a: AvisoPublico; arriba?: boolean })
   );
 }
 
-/** En prueba: hasta 8 avisos parecidos (mismo tipo primero y precio cercano), para seguir mirando sin volver atrás. */
-function parecidosA(a: AvisoPublico, lista: AvisoPublico[]): AvisoPublico[] {
-  const p = enPesos(a, DOLAR_VISTA_PREVIA);
+/** En prueba: hasta 8 avisos parecidos: la misma operación (un alquiler con alquileres), el mismo tipo primero
+ * (una moto con motos) y después el precio más cercano. */
+function parecidosA(a: AvisoPublico, lista: AvisoPublico[], dolar: number): AvisoPublico[] {
+  const p = enPesos(a, dolar);
   const dist = (x: AvisoPublico) => {
-    const px = enPesos(x, DOLAR_VISTA_PREVIA);
-    const precio = p && px ? Math.abs(Math.log(px / p)) : 1.5;
-    return (slug(x.tipo) === slug(a.tipo) ? 0 : 1) + (x.operacion === a.operacion ? 0 : 2) + precio;
+    const px = enPesos(x, dolar);
+    const precio = p && px ? Math.min(2, Math.abs(Math.log(px / p))) : 2;
+    return (slug(x.tipo) === slug(a.tipo) ? 0 : 3) + precio;
   };
-  return lista.filter((x) => x.id !== a.id).sort((x, y) => dist(x) - dist(y)).slice(0, 8);
+  return lista.filter((x) => x.id !== a.id && x.operacion === a.operacion).sort((x, y) => dist(x) - dist(y)).slice(0, 8);
 }
 
 /** En prueba: tres caminos después del WhatsApp, para no quedarse sin saber qué hacer. */
 function YAhora({ a }: { a: AvisoPublico }) {
   const R = RUBROS[a.rubro];
-  const atajo = slug(a.tipo);
-  const tieneAtajo = (ATAJOS[a.rubro] ?? []).some(([k]) => k === atajo);
-  const opcion = a.rubro === "vehiculos" ? (atajo === "moto" ? "Moto" : "Auto o camioneta") : a.rubro === "inmuebles" ? (a.operacion === "alquiler" ? "Casa o departamento para alquilar" : atajo === "terreno" ? "Terreno" : "Casa o departamento para comprar") : a.rubro === "vacaciones" ? "Alquiler para vacaciones" : "Otra cosa";
-  const presupuesto = a.precio ? `hasta ${a.moneda === "USD" ? "USD" : "$"} ${fmtNum(a.precio)}` : "";
+  const tipo = slug(a.tipo);
+  const alquiler = a.rubro === "inmuebles" && a.operacion === "alquiler";
+  const atajo = (ATAJOS[a.rubro] ?? []).find(([k]) => k === (alquiler ? "alquiler" : tipo));
+  const opcion =
+    a.rubro === "vehiculos" ? (tipo === "moto" ? "Moto" : tipo === "auto" || tipo === "camioneta-o-utilitario" ? "Auto o camioneta" : "Otra cosa")
+    : a.rubro === "inmuebles" ? (alquiler ? "Casa o departamento para alquilar" : tipo === "terreno" ? "Terreno" : tipo === "galpon-o-local" ? "Galpón o local" : "Casa o departamento para comprar")
+    : a.rubro === "agro" ? "Maquinaria agro o herramientas"
+    : a.rubro === "vacaciones" ? "Alquiler para vacaciones" : "Otra cosa";
+  // Lo que busca, más preciso que el tipo: "Toyota Hilux SRV" en vez de "Camioneta".
+  const que = a.rubro === "vehiculos" || a.rubro === "agro" || a.rubro === "usados" ? tituloCorto(a.titulo).slice(0, 60) : a.tipo;
+  const suf = sufijo(a);
+  const presupuesto = a.precio ? `hasta ${a.moneda === "USD" ? "USD" : "$"} ${fmtNum(a.precio)}${suf ? ` ${suf}` : ""}` : "";
+  const tenes = a.rubro === "vacaciones" ? "¿Tenés una casa para alquilar en vacaciones?" : alquiler ? "¿Tenés uno para alquilar?" : "¿Tenés uno para vender?";
   return (
     <nav className="y-ahora" aria-label="Seguir">
-      <a href={tieneAtajo ? ir(R.ruta, atajo) : ir(R.ruta)}><span aria-hidden="true">🔎</span><b>Ver {tieneAtajo ? (ATAJOS[a.rubro]!.find(([k]) => k === atajo)![1]).toLowerCase() : R.nombre.toLowerCase()}</b><small>Todos los de la zona</small></a>
-      <a href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion, que: a.tipo, presupuesto })}><span aria-hidden="true">🔔</span><b>Avisame si entra uno así</b><small>Te escribo por WhatsApp</small></a>
-      <a href={ir("publicar", a.rubro)}><span aria-hidden="true">＋</span><b>¿Tenés uno para vender?</b><small>Publicalo gratis</small></a>
+      <a href={atajo ? ir(R.ruta, atajo[0]) : ir(R.ruta)}><span aria-hidden="true">🔎</span><b>Ver {(atajo ? atajo[1] : R.nombre).toLowerCase()}</b><small>Todos los de la zona</small></a>
+      <a href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion, que, presupuesto })}><span aria-hidden="true">🔔</span><b>Avisame si entra uno así</b><small>Te escribo por WhatsApp</small></a>
+      <a href={ir("publicar", a.rubro)}><span aria-hidden="true">+</span><b>{tenes}</b><small>Publicalo gratis</small></a>
     </nav>
   );
 }
@@ -293,18 +310,7 @@ function Parecidos({ avisos }: { avisos: AvisoPublico[] }) {
   return (
     <section className="parecidos" aria-labelledby="parecidosT">
       <h2 id="parecidosT">Parecidos</h2>
-      <div className="pb-feria-tira">
-        {avisos.map((x) => {
-          const f = fotoSegura(x.fotos[0] ?? "");
-          return (
-            <a key={x.id} className="pb-feria-item" href={ir("aviso", x.id)}>
-              {f ? <img src={f} alt="" width={120} height={120} loading="lazy" decoding="async" /> : <span className="sin-foto" />}
-              <b>{precioTexto(x)}</b>
-              <span>{x.titulo}</span>
-            </a>
-          );
-        })}
-      </div>
+      <TiraAvisos avisos={avisos} />
     </section>
   );
 }

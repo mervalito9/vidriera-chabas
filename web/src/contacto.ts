@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { AvisoPublico } from "../../shared/tipos.ts";
 import { marcarContactado } from "./actividad.ts";
 import { ErrorApi, linkContacto } from "./api.ts";
+import { MEJORAS } from "./pruebas.ts";
 
 export function useContacto(a: AvisoPublico) {
   const [estado, setEstado] = useState<"" | "pidiendo" | "listo">("");
@@ -15,7 +16,7 @@ export function useContacto(a: AvisoPublico) {
       const r = await linkContacto(a.id);
       setUrl(r.url);
       setEstado("listo");
-      marcarContactado(a.id);
+      if (MEJORAS) marcarContactado(a.id);
       window.location.assign(r.url); // en el celular abre WhatsApp directo; si no, queda el botón
     } catch (e) {
       setEstado("");

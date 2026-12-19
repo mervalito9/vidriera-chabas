@@ -257,6 +257,31 @@ export function Novedades({ ruta }: { ruta: string }) {
     return () => window.clearTimeout(reloj.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, lista.length, abierto]);
+  // En prueba: si la tarjeta ya está abierta y aparece «no encontré nada», se va (si no, tapa el «Avisame cuando aparezca»).
+  useEffect(() => {
+    if (!MEJORAS || !tarjeta) return;
+    const mirar = window.setInterval(() => {
+      if (!document.querySelector(".empty")) return;
+      setTarjeta(null);
+      programarTarjeta.current(40_000);
+    }, 500);
+    return () => window.clearInterval(mirar);
+  }, [tarjeta]);
+
+  // En prueba: mientras la persona desliza la página, la burbuja se corre (si no, queda encima del ♡ o del WhatsApp de una tarjeta).
+  const [moviendo, setMoviendo] = useState(false);
+  useEffect(() => {
+    if (!MEJORAS) return;
+    let quieto = 0;
+    const al = () => {
+      setMoviendo(true);
+      window.clearTimeout(quieto);
+      quieto = window.setTimeout(() => setMoviendo(false), 700);
+    };
+    window.addEventListener("scroll", al, { passive: true });
+    return () => { window.removeEventListener("scroll", al); window.clearTimeout(quieto); };
+  }, []);
+
   const masTarde = () => {
     medir("tarde");
     setTarjeta(null);
@@ -335,7 +360,7 @@ export function Novedades({ ruta }: { ruta: string }) {
         </div>
       )}
 
-      <div className={`burbuja${globito && msj && !abierto ? " abierta" : ""}${tarjeta && !abierto ? " con-tarjeta" : ""}`}>
+      <div className={`burbuja${globito && msj && !abierto ? " abierta" : ""}${tarjeta && !abierto ? " con-tarjeta" : ""}${moviendo && !abierto && !tarjeta ? " corrida" : ""}`}>
         <div className="burbuja-pill">
           <button
             type="button"

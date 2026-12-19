@@ -30,11 +30,10 @@ const alturas = new Map<number, number>();
 let siguiente = 1;
 let pantallaActual = 0;
 let restaurando = 0;
-/** Pantallas que se vieron desde que se abrió la página (para saber si "Volver" queda dentro del sitio). */
-const vistas = new Set<number>();
-
-/** ¿Hay una pantalla del sitio antes de esta? Si se entró directo (link de un anuncio), no. */
-export const hayPantallaAnterior = (): boolean => vistas.has(pantallaActual - 1);
+/** ¿Hay una pantalla del sitio antes de esta? Si se entró directo (link de un anuncio), no.
+ * La primera pantalla de cada visita es la 1 y las siguientes tienen números más altos; el número queda guardado
+ * en el historial, así que esto sigue valiendo después de recargar. */
+export const hayPantallaAnterior = (): boolean => pantallaActual > 1;
 
 /** Número de la pantalla actual; si es nueva, se lo pone. Devuelve también si ya existía (= se volvió a ella). */
 function marcarPantalla(): { numero: number; vuelta: boolean } {
@@ -70,12 +69,10 @@ export function useRuta(): Ruta {
   useEffect(() => {
     if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
     pantallaActual = marcarPantalla().numero;
-    vistas.add(pantallaActual);
     const mostrar = () => {
       alturas.set(pantallaActual, window.scrollY);
       const { numero, vuelta } = marcarPantalla();
       pantallaActual = numero;
-      vistas.add(numero);
       // Hacia dónde se movió la persona: la pantalla nueva entra desde la derecha, o desde la izquierda si volvió.
       document.documentElement.dataset.nav = vuelta ? "atras" : "adelante";
       setRuta(leerRuta(window.location.hash));

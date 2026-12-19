@@ -123,8 +123,18 @@ export async function listarAvisos(f: Partial<Filtros>, limite: number, desde = 
     if (listadosRecientes.size > 40) listadosRecientes.delete(listadosRecientes.keys().next().value ?? "");
     return pedido;
   }
-  const res = filtrarAvisos(avisosDemo(), { ...FILTROS_VACIOS, ...f });
+  const res = filtrarAvisos(avisosDemo(), { ...FILTROS_VACIOS, ...f, buscar2: MEJORAS });
   return { avisos: res.slice(desde, desde + limite), total: res.length, soloEjemplos: true, conteo: { usados: 0, inmuebles: 0, vehiculos: 0, agro: 0, vacaciones: 0 }, dolar: DOLAR_VISTA_PREVIA };
+}
+
+/** Todos los avisos que coinciden, pedidos de a 60 (hasta `max`). Para contar y filtrar sobre todo lo que hay. */
+export async function listarTodos(f: Partial<Filtros>, max = 300): Promise<ListaAvisos> {
+  const primera = await listarAvisos(f, 60);
+  const pedidos: Promise<ListaAvisos>[] = [];
+  for (let desde = 60; desde < Math.min(primera.total, max); desde += 60) pedidos.push(listarAvisos(f, 60, desde));
+  const vistos = new Set<number>();
+  const avisos = [primera, ...(await Promise.all(pedidos))].flatMap((l) => l.avisos).filter((a) => !vistos.has(a.id) && vistos.add(a.id));
+  return { ...primera, avisos };
 }
 
 export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {

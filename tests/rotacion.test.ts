@@ -103,3 +103,14 @@ test("orden al azar: con nuevosPrimero, lo de 48 h va arriba (más nuevo primero
   const nuevos = AVISOS.filter((a) => T0 - Date.parse(a.publicadoEn) <= 48 * 3600e3).sort((x, y) => Date.parse(y.publicadoEn) - Date.parse(x.publicadoEn)).map((a) => a.id);
   for (let s = 1; s <= 20; s++) assert.deepEqual(ids(mezclar(AVISOS, s, T0, { nuevosPrimero: true })).slice(0, nuevos.length), nuevos);
 });
+
+test("buscador: sin falsos positivos (auto no trae motos, tres no es entre) y con «o» y marcas", () => {
+  const moto = textoBuscable({ titulo: "Honda XR 150", tipo: "Moto", descripcion: "Entre 2 y 3 dueños", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos" });
+  const gol = textoBuscable({ titulo: "VW Gol Trend 2015", tipo: "Auto", descripcion: "", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos", permuta: true });
+  const depto = textoBuscable({ titulo: "Departamento 2 ambientes", tipo: "Departamento", descripcion: "", pueblo: "Casilda", zona: null, datos: [], operacion: "alquiler", rubro: "inmuebles" });
+  const ve = (t: string, q: string) => coincide(t, gruposDeBusqueda(q));
+  assert.ok(ve(gol, "auto") && ve(gol, "autos") && ve(gol, "vendo auto"));
+  assert.ok(!ve(moto, "auto") && !ve(moto, "autos") && !ve(moto, "tres"));
+  assert.ok(ve(depto, "casa o depto") && ve(depto, "depto o casa en alquiler"));
+  assert.ok(ve(gol, "permuta") && !ve(moto, "permuta"));
+});
