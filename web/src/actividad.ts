@@ -9,15 +9,19 @@ const EVENTO = "vidriera-actividad";
 
 // Si el navegador no deja guardar (modo privado estricto), queda en memoria mientras la página esté abierta.
 const memoria: Record<Lista, number[]> = { favoritos: [], vistos: [], contactados: [] };
+/** Se pone en true si alguna vez no se pudo guardar: desde ahí, lo que vale es lo de la memoria. */
+let sinGuardar = false;
 const leer = (l: Lista): number[] => {
+  if (sinGuardar) return memoria[l];
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE[l]) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => Number.isInteger(x)) : [];
   } catch { return memoria[l]; }
 };
 const guardar = (l: Lista, ids: number[]) => {
+  if (!sinGuardar) for (const k of Object.keys(memoria) as Lista[]) if (k !== l) memoria[k] = leer(k);
   memoria[l] = ids.slice(0, MAX[l]);
-  try { localStorage.setItem(CLAVE[l], JSON.stringify(memoria[l])); } catch { /* sin almacenamiento: queda en memoria */ }
+  try { localStorage.setItem(CLAVE[l], JSON.stringify(memoria[l])); } catch { sinGuardar = true; }
   window.dispatchEvent(new Event(EVENTO));
 };
 

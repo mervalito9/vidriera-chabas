@@ -107,7 +107,7 @@ export function categoriaDe(a: Pick<AvisoPublico, "rubro" | "tipo" | "operacion"
 }
 /** Algo de la portada que dura toda la visita (filtro, orden, cuántos avisos se ven), para encontrarlo igual al volver. */
 const leerVisita = (k: string): string => { try { return sessionStorage.getItem(`vidriera-portada-${k}`) ?? ""; } catch { return ""; } };
-const guardarVisita = (k: string, v: string): void => { try { sessionStorage.setItem(`vidriera-portada-${k}`, v); } catch { /* sin almacenamiento */ } };
+const guardarVisita = (k: string, v: string): void => { if (!MEJORAS) return; try { sessionStorage.setItem(`vidriera-portada-${k}`, v); } catch { /* sin almacenamiento */ } };
 let semillaSinAlmacenamiento = 0;
 
 export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
@@ -177,6 +177,7 @@ export function datosFijos(a: AvisoPublico): string {
     const anio = /\b(19[4-9]\d|20[0-4]\d)\b/.exec(todo)?.[0];
     const km = /(\d{1,3}(?:\.\d{3})+|\d+)\s?km\b/i.exec(todo)?.[1];
     const horas = /(\d[\d.]*)\s?(hs|horas)\b/i.exec(todo)?.[1];
+    if (!anio && !km && !horas) return a.tipo;
     const uso = km ? `${km} km` : horas ? `${horas} h` : a.rubro === "agro" ? "horas s/d" : "km s/d";
     return `${anio ?? "Año s/d"} · ${uso}`;
   }
@@ -212,11 +213,13 @@ const RAPIDOS: [Exclude<Rapido, "">, string, (a: AvisoPublico, dolar: number) =>
 type Orden = "" | "nuevos" | "barato" | "caro";
 const ORDENES: [Orden, string][] = [["", "Más relevantes"], ["nuevos", "Más nuevos"], ["barato", "Menor precio"], ["caro", "Mayor precio"]];
 
-/** Ordena por precio: primero lo que se compra y después los alquileres, cada grupo por su precio; «Consultar» al final. */
+/** Ordena por precio: primero lo que se compra, después los alquileres por mes y después los de vacaciones, cada grupo
+ * por su precio; los «Consultar precio» al final de todo. */
 function porPrecio(l: AvisoPublico[], dolar: number, barato: boolean): AvisoPublico[] {
   const clave = (a: AvisoPublico): [number, number] => {
     const p = enPesos(a, dolar);
-    return [esVenta(a) ? 0 : 1, p === null ? Infinity : barato ? p : -p];
+    if (p === null) return [3, 0];
+    return [esVenta(a) ? 0 : a.rubro === "vacaciones" ? 2 : 1, barato ? p : -p];
   };
   return [...l].sort((x, y) => { const [gx, px] = clave(x), [gy, py] = clave(y); return gx - gy || px - py; });
 }
@@ -254,10 +257,12 @@ function Puerta({ href, ico, t, d, ev, onClick }: { href: string; ico: string; t
   );
 }
 
-/** Para quien entra por primera vez: cómo se usa, en una línea, y se puede cerrar. */
+const LEMA = <p className="pb-lema">Casas, autos y más de <em>Chabás y la zona</em>, directo con el dueño.</p>;
+/** Para quien entra por primera vez: cómo se usa, en una línea, y se puede cerrar. Va en lugar del lema
+ * (dicen casi lo mismo) para no empujar los avisos hacia abajo. */
 function Pista() {
   const [ver, setVer] = useState(() => { try { return !localStorage.getItem("vidriera-pista"); } catch { return false; } });
-  if (!ver) return null;
+  if (!ver) return LEMA;
   const cerrar = () => { setVer(false); try { localStorage.setItem("vidriera-pista", "1"); } catch { /* sin almacenamiento */ } };
   return (
     <p className="pb-pista">
@@ -350,18 +355,23 @@ export function InicioB() {
     const esCasa = actual === "casa" || actual === "alquiler" || actual === "terreno";
     const sb = pedidoPara(listaPedidos, actual, semilla);
     const extras: [number, ReactNode][] = [[4, <VistosFranja key="vistos" todos={reales} />]];
+    const puesto = (casas: number, todos: number) => (actual === "todos" ? todos : casas);
     if ((esAuto || esCasa) && orden.length > 6) {
       const opcion = esAuto ? (actual === "moto" ? "Moto" : "Auto o camioneta") : actual === "alquiler" ? "Casa o departamento para alquilar" : actual === "terreno" ? "Terreno" : "Casa o departamento para comprar";
-      extras.push([6, <Puerta key="p-avisame" ev="busco" href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion })} ico="🔔" t={`¿Buscás ${esAuto ? "uno" : "algo"} en particular?`} d="Decime qué y te aviso por WhatsApp cuando entre." />]);
+      extras.push([8, <Puerta key="p-avisame" ev="busco" href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion })} ico="🔔" t={`¿Buscás ${esAuto ? "uno" : "algo"} en particular?`} d="Decime qué y te aviso por WhatsApp cuando entre." />]);
     }
-    if (sb && orden.length > 8) extras.push([8, <SeBuscaTarjeta key="sebusca" sb={sb} otros={listaPedidos.length - 1} />]);
-    if (feria && actual === "todos") extras.push([10, <FeriaFranja key="feria" avisos={feria} />]);
-    if (actual === "todos" && enTemporada() && orden.length > 12) extras.push([12, <Puerta key="p-vac" ev="vacaciones" href={ir("vacaciones")} ico="☀️" t="Vacaciones" d="Casas de dueños para el verano, sin inmobiliaria." />]);
-    if (actual === "todos" && orden.length > 16) extras.push([16, <Puerta key="p-pub" ev="publicar" href={ir("publicar")} ico="＋" t="¿Tenés algo para vender?" d="Publicarlo es gratis y lo ve toda la zona." />]);
+    if (sb && orden.length > puesto(12, 8)) extras.push([puesto(12, 8), <SeBuscaTarjeta key="sebusca" sb={sb} otros={listaPedidos.length - 1} />]);
+    if (feria && actual === "todos") extras.push([12, <FeriaFranja key="feria" avisos={feria} />]);
+    if (actual === "todos" && enTemporada() && orden.length > 16) extras.push([16, <Puerta key="p-vac" ev="vacaciones" href={ir("vacaciones")} ico="☀️" t="Vacaciones" d="Casas de dueños para el verano, sin inmobiliaria." />]);
+    if (actual === "todos" && orden.length > 20) extras.push([20, <Puerta key="p-pub" ev="publicar" href={ir("publicar")} ico="＋" t="¿Tenés algo para vender?" d="Publicarlo es gratis y lo ve toda la zona." />]);
+    // Una franja necesita al menos 3 avisos después (los que suben a llenar el hueco en la compu, de hasta 4
+    // columnas); si no los hay, va al final de la lista.
+    const visibles = orden.slice(0, cuantos);
+    const lugar = (tras: number) => (visibles.length - tras >= 3 ? tras : visibles.length);
     grilla = [];
-    orden.slice(0, cuantos).forEach((a, i) => {
+    visibles.forEach((a, i) => {
       grilla.push(tarjeta(a, i));
-      for (const [tras, el] of extras) if (tras === i + 1) grilla.push(el);
+      for (const [tras, el] of extras) if (lugar(tras) === i + 1) grilla.push(el);
     });
   }
   const faltan = MEJORAS ? orden.length - Math.min(cuantos, orden.length) : 0;
@@ -376,9 +386,8 @@ export function InicioB() {
         </form>
       </div>
       <section className="wrap pb-intro">
-        <p className="pb-lema">Casas, autos y más de <em>Chabás y la zona</em>, directo con el dueño.</p>
+        {MEJORAS ? <Pista /> : LEMA}
         <a className="btn btn-main pb-publicar" href={ir("publicar")} data-ev="publicar:portada"><IconoMas />Publicar gratis</a>
-        {MEJORAS && <Pista />}
       </section>
       <nav className="pb-cats" aria-label="Categorías">
         {cats.map((c) => (
@@ -410,7 +419,7 @@ export function InicioB() {
             </>
           ) : <><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</>}
         </div>
-        {lista.estado === "cargando" ? <Cargando /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
+        {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <p className="form-err" role="alert">No se pudieron cargar los avisos. Revisá la conexión y probá de nuevo.</p> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
         {faltan > 0 && <p className="pb-mas"><button type="button" className="btn btn-line" onClick={verMas}>Ver {Math.min(faltan, DE_A)} avisos más</button></p>}
         {datos && datos.total > reales.length && faltan === 0 && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
         <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>

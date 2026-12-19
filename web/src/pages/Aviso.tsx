@@ -286,7 +286,8 @@ function YAhora({ a }: { a: AvisoPublico }) {
   const R = RUBROS[a.rubro];
   const tipo = slug(a.tipo);
   const alquiler = a.rubro === "inmuebles" && a.operacion === "alquiler";
-  const atajo = (ATAJOS[a.rubro] ?? []).find(([k]) => k === (alquiler ? "alquiler" : tipo));
+  // Vacaciones no tiene filtro por tipo: va a todas.
+  const atajo = a.rubro === "vacaciones" ? undefined : (ATAJOS[a.rubro] ?? []).find(([k]) => k === (alquiler ? "alquiler" : tipo));
   const opcion =
     a.rubro === "vehiculos" ? (tipo === "moto" ? "Moto" : tipo === "auto" || tipo === "camioneta-o-utilitario" ? "Auto o camioneta" : "Otra cosa")
     : a.rubro === "inmuebles" ? (alquiler ? "Casa o departamento para alquilar" : tipo === "terreno" ? "Terreno" : tipo === "galpon-o-local" ? "Galpón o local" : "Casa o departamento para comprar")

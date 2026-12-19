@@ -163,8 +163,16 @@ export async function guardarBusqueda(b: NuevaBusqueda): Promise<{ id: number }>
 }
 
 /** Las búsquedas que Felipe eligió mostrar (sin datos de contacto). Sin servidor: las de Instagram. */
+/** Los pedidos de «Se busca», guardados 1 minuto: al volver a la portada están al instante y no corren la lista. */
+let seBuscanReciente: { hora: number; pedido: Promise<SeBusca[]> } | null = null;
 export async function seBuscan(): Promise<SeBusca[]> {
-  if (await conServidor()) return pedir<SeBusca[]>("GET", "se-buscan");
+  if (await conServidor()) {
+    if (seBuscanReciente && Date.now() - seBuscanReciente.hora < VIGENCIA_LISTADO) return seBuscanReciente.pedido;
+    const pedido = pedir<SeBusca[]>("GET", "se-buscan");
+    seBuscanReciente = { hora: Date.now(), pedido };
+    pedido.catch(() => { seBuscanReciente = null; });
+    return pedido;
+  }
   const hace = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   return BUSQUEDAS_INICIALES.map((b, i) => ({ ...b, cuantas: 1, desde: hace(i + 1) }));
 }

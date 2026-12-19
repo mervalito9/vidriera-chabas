@@ -114,3 +114,15 @@ test("buscador: sin falsos positivos (auto no trae motos, tres no es entre) y co
   assert.ok(ve(depto, "casa o depto") && ve(depto, "depto o casa en alquiler"));
   assert.ok(ve(gol, "permuta") && !ve(moto, "permuta"));
 });
+
+test("buscador: palabras enteras (moto no es motor, auto no es automática, coche no es cochera) y plurales con sinónimo", () => {
+  const focus = textoBuscable({ titulo: "Ford Focus 2.0", tipo: "Auto", descripcion: "Motor recién hecho", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos" });
+  const gilera = textoBuscable({ titulo: "Gilera Smash 110", tipo: "Moto", descripcion: "Transmisión automática", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos" });
+  const casa = textoBuscable({ titulo: "Casa 3 dormitorios con cochera", tipo: "Casa", descripcion: "", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "inmuebles" });
+  const hilux = textoBuscable({ titulo: "Toyota Hilux SRV", tipo: "Camioneta o utilitario", descripcion: "", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos" });
+  const ve = (t: string, q: string) => coincide(t, gruposDeBusqueda(q));
+  assert.ok(!ve(focus, "moto") && ve(gilera, "moto") && ve(gilera, "motos"));
+  assert.ok(!ve(gilera, "auto") && !ve(gilera, "autos") && ve(focus, "autos"));
+  assert.ok(!ve(casa, "coche") && !ve(casa, "coches") && ve(focus, "coches"));
+  assert.ok(ve(hilux, "chatas") && ve(hilux, "pickups") && ve(hilux, "toyo") === false && ve(hilux, "camionet"));
+});
