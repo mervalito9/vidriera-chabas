@@ -14,9 +14,10 @@ export function enPrueba(clave: string): boolean {
   }
 }
 
-/** Mejoras de la revisión del 18/12 (portada, tarjetas, ficha, cartel de novedades), en revisión de Felipe.
- *  Se ven entrando una vez con vidrierachabas.ar/?mejoras-p3=1 (y ?mejoras-p3=0 las apaga). */
-export const MEJORAS = enPrueba("mejoras-p3");
+/** Mejoras de la revisión del 18/12 (portada de una columna con WhatsApp y favorito, filtros, ordenar, guía,
+ *  ficha con parecidos, buscador nuevo). Aprobadas por Felipe el 19/12/2026: prendidas para todos.
+ *  Para apagarlas de nuevo, volver a: export const MEJORAS = enPrueba("mejoras-p3"); */
+export const MEJORAS = true;
 
 /** ¿Es la primera vez que esta persona entra al sitio (en este navegador)? */
 export const PRIMERA_VISITA = (() => {
