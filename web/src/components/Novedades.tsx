@@ -8,7 +8,7 @@ import type { AvisoPublico, SeBusca } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
 import { listarAvisos, seBuscan } from "../api.ts";
 import { hace } from "../formato.ts";
-import { ir } from "../router.ts";
+import { ir, irAviso } from "../router.ts";
 import { MEJORAS, PRIMERA_VISITA, VINO_DE_ANUNCIO } from "../pruebas.ts";
 
 /** En prueba (MEJORAS): la tarjeta grande no le sale a quien entra por primera vez ni a quien llega de un anuncio
@@ -86,7 +86,7 @@ export function armarItems(avisos: AvisoPublico[], buscan: SeBusca[], desde: num
       icono: "nuevo",
       titulo: desde ? (n === 1 ? "1 aviso nuevo desde tu última visita" : `${n} avisos nuevos desde tu última visita`) : n === 1 ? "Entró 1 aviso esta semana" : `Entraron ${n} avisos esta semana`,
       texto: n === 1 ? `${primero.titulo} · ${hace(primero.publicadoEn)}` : `El último: ${primero.titulo}`,
-      href: n === 1 ? ir("aviso", primero.id) : ir("buscar"),
+      href: n === 1 ? irAviso(primero.id) : ir("buscar"),
       firma: `n:${nuevos.map((a) => a.id).join(",")}`,
     });
   }
@@ -95,7 +95,7 @@ export function armarItems(avisos: AvisoPublico[], buscan: SeBusca[], desde: num
     .filter((a) => a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior && !a.reservado)
     .sort((a, b) => b.publicadoEn.localeCompare(a.publicadoEn))[0];
   if (bajo) {
-    items.push({ clave: "bajo", icono: "bajo", titulo: "Bajó de precio", texto: bajo.titulo, href: ir("aviso", bajo.id), firma: `b:${bajo.id}:${bajo.precio}` });
+    items.push({ clave: "bajo", icono: "bajo", titulo: "Bajó de precio", texto: bajo.titulo, href: irAviso(bajo.id), firma: `b:${bajo.id}:${bajo.precio}` });
   }
 
   if (buscan.length) {
@@ -143,9 +143,9 @@ export function armarMensajes(avisos: AvisoPublico[], buscan: SeBusca[], desde: 
     m.push({ icono: "busca", etiqueta: "Se busca · ¿tenés uno?", texto: `${b.titulo}${plata ? ` · ${plata.toLowerCase()}` : ""}`, href: ir("se-buscan") });
   }
   const corte = desde || ahora - SEMANA;
-  for (const a of reales.filter((x) => Date.parse(x.publicadoEn) > corte).slice(0, 2)) m.push({ icono: "nuevo", etiqueta: `Nuevo en ${a.pueblo}`, texto: a.titulo, href: ir("aviso", a.id) });
+  for (const a of reales.filter((x) => Date.parse(x.publicadoEn) > corte).slice(0, 2)) m.push({ icono: "nuevo", etiqueta: `Nuevo en ${a.pueblo}`, texto: a.titulo, href: irAviso(a.id) });
   const bajo = reales.find((a) => a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior && !a.reservado);
-  if (bajo) m.push({ icono: "bajo", etiqueta: "Bajó de precio", texto: bajo.titulo, href: ir("aviso", bajo.id) });
+  if (bajo) m.push({ icono: "bajo", etiqueta: "Bajó de precio", texto: bajo.titulo, href: irAviso(bajo.id) });
   // Intercalar: búsqueda, aviso, búsqueda… para que no pase todo lo mismo seguido.
   const bus = m.filter((x) => x.icono === "busca"), resto = m.filter((x) => x.icono !== "busca");
   const mezcla: Mensaje[] = [];
@@ -180,7 +180,7 @@ export function Novedades({ ruta }: { ruta: string }) {
   useEffect(() => {
     let vigente = true;
     const desde = Number(leer(ULTIMA)) || 0;
-    Promise.all([listarAvisos({}, 40).then((l) => l.avisos, () => [] as AvisoPublico[]), seBuscan().catch(() => [] as SeBusca[])]).then(([avisos, buscan]) => {
+    Promise.all([listarAvisos({}, 60).then((l) => l.avisos, () => [] as AvisoPublico[]), seBuscan().catch(() => [] as SeBusca[])]).then(([avisos, buscan]) => {
       if (!vigente) return;
       setItems(armarItems(avisos, buscan, desde));
       setMensajes(armarMensajes(avisos, buscan, desde));

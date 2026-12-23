@@ -6,7 +6,7 @@ import type { AvisoAdmin, Busqueda, ResumenActividad, ResumenEstadisticas } from
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
-import { fotoSegura, precioTexto } from "../formato.ts";
+import { fotoSegura, mini, precioTexto } from "../formato.ts";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { Confirmar, I, Ico, LoQueVeo, diasHasta, esNueva, type Accion } from "./comunes.tsx";
@@ -73,7 +73,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
               const foto = a ? fotoSegura(a.fotos[0] ?? "") : "";
               return (
                 <li key={x.id}>
-                  {foto ? <img src={foto} alt="" width={64} height={44} /> : <span className="pn-sinfoto" />}
+                  {foto ? <img src={mini(foto, 200)} loading="lazy" alt="" width={64} height={44} /> : <span className="pn-sinfoto" />}
                   <a href={ir("admin", `editar-${x.id}`)}><b>{x.titulo}</b><span>{a ? `${precioTexto(a)} · ${a.pueblo}` : ""}</span></a>
                   <span className="pn-top-n"><b>{x.contactos}</b> {x.contactos === 1 ? "contacto" : "contactos"}<br />{x.vistas} {x.vistas === 1 ? "vista" : "vistas"}</span>
                 </li>

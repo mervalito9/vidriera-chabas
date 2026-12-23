@@ -43,7 +43,7 @@ const servidor = createServer(async (req, res) => {
       throw new ErrorHttp(404, "No encontrado.");
     }
     if (metodo !== "GET" && metodo !== "HEAD") throw new ErrorHttp(405, "Método no permitido.");
-    servirSitio(req, res, url);
+    await servirSitio(req, res, url);
   } catch (err) {
     actividad.anotarError(res, err instanceof Error ? err.message : String(err));
     if (err instanceof ErrorHttp) return json(res, err.status, { error: err.message, campos: err.campos });

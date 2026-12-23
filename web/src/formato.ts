@@ -28,3 +28,9 @@ export function hace(iso: string): string {
   if (dias < 60) return `Hace ${Math.floor(dias / 7)} semanas`;
   return `Hace ${Math.floor(dias / 30)} meses`;
 }
+
+/** Versión chica de una foto del sitio (la hace el servidor, ver server/mini.ts). */
+export const mini = (ruta: string, ancho: 200 | 400 | 800 | 1200): string => (/^\/fotos\//.test(ruta) ? `${ruta}?w=${ancho}` : ruta);
+/** src + srcSet de una foto de tarjeta. Tope de 800 px: en el celular se ve igual y pesa la quinta parte. */
+export const fotoTarjeta = (ruta: string): { src: string; srcSet?: string; sizes?: string } =>
+  /^\/fotos\//.test(ruta) ? { src: mini(ruta, 800), srcSet: `${mini(ruta, 400)} 400w, ${mini(ruta, 800)} 800w`, sizes: "(max-width: 640px) 100vw, 320px" } : { src: ruta };

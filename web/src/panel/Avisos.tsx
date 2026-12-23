@@ -5,7 +5,7 @@ import { fmtFecha, soloDigitos } from "../../../shared/texto.ts";
 import type { AvisoAdmin, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
 import { formatearTelefono, linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
-import { fotoSegura, precioTexto } from "../formato.ts";
+import { fotoSegura, mini, precioTexto } from "../formato.ts";
 import { ir } from "../router.ts";
 import { Confirmar, I, Ico, Titulo, diasHasta, type Accion } from "./comunes.tsx";
 import { RedesDialogo } from "./Redes.tsx";
@@ -58,7 +58,7 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
               const foto = fotoSegura(a.fotos[0] ?? "");
               return (
                 <div key={a.id} className="pn-pend-item">
-                  {foto ? <img src={foto} alt="" width={96} height={72} /> : <span className="pn-sinfoto grande">Sin foto</span>}
+                  {foto ? <img src={mini(foto, 200)} loading="lazy" alt="" width={96} height={72} /> : <span className="pn-sinfoto grande">Sin foto</span>}
                   <div className="pn-pend-txt">
                     <b>{a.titulo}</b>
                     <span>{precioTexto(a)} · {a.pueblo} · {a.fotos.length} {a.fotos.length === 1 ? "foto" : "fotos"}</span>
@@ -203,7 +203,7 @@ export function FilaAviso({ a, elegido, onElegir, menuAbierto, onMenu, accion }:
     <div className={`pn-fila${elegido ? " elegida" : ""}`} role="row">
       <span role="cell" className="pn-c-sel"><input type="checkbox" aria-label={`Elegir ${a.titulo}`} checked={elegido} onChange={onElegir} /></span>
       <span role="cell" className="pn-c-aviso">
-        {foto ? <img src={foto} alt="" width={72} height={52} /> : <span className="pn-sinfoto" />}
+        {foto ? <img src={mini(foto, 200)} loading="lazy" alt="" width={72} height={52} /> : <span className="pn-sinfoto" />}
         <a href={ir("admin", `editar-${a.id}`)}><b>{a.destacado && <span title="Fijado arriba" className="pn-estrella">★ </span>}{a.titulo}</b><span>{meta}</span></a>
       </span>
       <span role="cell" className="pn-c-precio">{precioTexto(a)}</span>

@@ -8,9 +8,9 @@ import { NOVEDAD_MS } from "../../../shared/rotacion.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { listarAvisos } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
-import { fotoSegura, precioTexto } from "../formato.ts";
+import { fotoSegura, mini, precioTexto } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { ir } from "../router.ts";
+import { ir, irAviso } from "../router.ts";
 import { TarjetaB } from "./InicioB.tsx";
 
 const CORTO: Record<string, string> = { "Hogar y muebles": "Casa", "Electrodomésticos": "Electro", "Repuestos y cubiertas": "Repuestos", "Bicis y deportes": "Bicis", "Bebés y chicos": "Chicos", "Ropa y calzado": "Ropa" };
@@ -66,8 +66,8 @@ export function FeriaFranja({ avisos }: { avisos: AvisoPublico[] }) {
           {avisos.slice(0, 8).map((a) => {
             const foto = fotoSegura(a.fotos[0] ?? "");
             return (
-              <a key={a.id} className="pb-feria-item" href={ir("aviso", a.id)}>
-                {foto ? <img src={foto} alt="" width={120} height={120} loading="lazy" decoding="async" /> : <span className="sin-foto" />}
+              <a key={a.id} className="pb-feria-item" href={irAviso(a.id)}>
+                {foto ? <img src={mini(foto, 400)} alt="" width={120} height={120} loading="lazy" decoding="async" /> : <span className="sin-foto" />}
                 <b>{precioTexto(a)}</b>
                 <span>{a.titulo}</span>
               </a>

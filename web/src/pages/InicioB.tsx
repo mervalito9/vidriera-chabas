@@ -12,16 +12,16 @@ import type { AvisoPublico, SeBusca } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
 import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
-import { listarAvisos, listarTodos, seBuscan } from "../api.ts";
+import { listaDeEntrada, listarAvisos, listarTodos, seBuscan } from "../api.ts";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import type { ReactNode } from "react";
 import { IconoBuscar, IconoMas } from "../components/Iconos.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { partirDetalle } from "../components/SeBuscan.tsx";
 import { Cargando, Vacio } from "../components/Tarjeta.tsx";
-import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
+import { fotoSegura, fotoTarjeta, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { ir } from "../router.ts";
+import { ir, irAviso } from "../router.ts";
 import { buscarDesdePortada } from "./Listado.tsx";
 import { medirEvento, medirPrimero } from "../medir.ts";
 
@@ -119,7 +119,7 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
   const contenido = (
     <>
       <div className="pb-ph">
-        {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
+        {foto ? <img {...fotoTarjeta(foto)} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
         <div className="pb-tags">
           {a.rubro !== "usados" && <span className={`tag ${alquila ? "op-alq" : "op-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : alquila ? "Alquiler" : "Venta"}</span>}
           {a.reservado && <span className="tag tag-res">Reservado</span>}
@@ -137,11 +137,11 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
       </div>
     </>
   );
-  if (!MEJORAS) return <a className="pb-card" href={ir("aviso", a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>{contenido}</a>;
+  if (!MEJORAS) return <a className="pb-card" href={irAviso(a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>{contenido}</a>;
   // En prueba (como Argenprop/Zonaprop): favorito y WhatsApp en la misma tarjeta, sin tener que abrir el aviso.
   return (
     <div className="pb-card pb-card-mas" style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>
-      <a className="pb-card-link" href={ir("aviso", a.id)}>{contenido}</a>
+      <a className="pb-card-link" href={irAviso(a.id)}>{contenido}</a>
       <Corazon id={a.id} />
       {!a.ejemplo && <ConsultarTarjeta a={a} />}
     </div>
@@ -295,7 +295,7 @@ const DE_A = 40;
 
 export function InicioB() {
   useTitulo("");
-  const lista = useCarga(() => (MEJORAS ? listarTodos({}, 300) : listarAvisos({}, 60)), []);
+  const lista = useCarga(() => (MEJORAS ? listarTodos({}, 300) : listarAvisos({}, 60)), [], () => { const l = listaDeEntrada(); return l && l.avisos.length >= l.total ? l : null; });
   const pedidos = useCarga(() => seBuscan(), []);
   const [cat, setCat] = useState<Cat>(leerCat);
   const [texto, setTexto] = useState("");
@@ -422,7 +422,7 @@ export function InicioB() {
         {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <p className="form-err" role="alert">No se pudieron cargar los avisos. Revisá la conexión y probá de nuevo.</p> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
         {faltan > 0 && <p className="pb-mas"><button type="button" className="btn btn-line" onClick={verMas}>Ver {Math.min(faltan, DE_A)} avisos más</button></p>}
         {datos && datos.total > reales.length && faltan === 0 && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
-        <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>
+        {lista.estado !== "cargando" && <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>}
       </section>
     </div>
   );

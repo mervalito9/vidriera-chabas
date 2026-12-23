@@ -13,13 +13,14 @@ import { avisoConocido, listarAvisos, obtenerAviso } from "../api.ts";
 import { Cargando, Tarjeta } from "../components/Tarjeta.tsx";
 import { datosVisibles, duenosDe, tieneCalendario } from "../../../shared/vacaciones.ts";
 import { CalendarioAviso } from "../components/Calendario.tsx";
-import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
+import { fotoSegura, mini, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { hayPantallaAnterior, ir } from "../router.ts";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import { categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
 import { MEJORAS, PORTADA_B } from "../pruebas.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
+import { tituloAviso } from "../../../shared/categorias.ts";
 import { slug } from "../../../shared/texto.ts";
 
 /** La única página de aviso: se llena con los datos que devuelve el backend para ese id. */
@@ -28,7 +29,7 @@ export function Aviso({ id }: { id: number }) {
   // Si venía de una tarjeta, ya tenemos el aviso: se muestra enseguida y se actualiza cuando llegan los datos.
   const conocido = carga.estado === "cargando" ? avisoConocido(id) : null;
   const aviso = carga.estado === "listo" ? carga.datos : conocido;
-  useTitulo(aviso ? aviso.titulo : carga.estado === "cargando" ? "Aviso" : "Aviso no encontrado");
+  useTitulo(aviso ? tituloAviso(aviso, precioTexto(aviso)) : carga.estado === "cargando" ? "Aviso" : "Aviso no encontrado");
 
   if (conocido) return <FichaAviso a={conocido} />;
   if (carga.estado === "cargando") return <div className="wrap"><Cargando /></div>;
@@ -103,7 +104,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
-                  <img src={fotos[foto]} alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined} />
+                  <img src={mini(fotos[foto]!, 800)} srcSet={/^\/fotos\//.test(fotos[foto]!) ? `${mini(fotos[foto]!, 800)} 800w, ${mini(fotos[foto]!, 1200)} 1200w` : undefined} sizes="(max-width: 640px) 260px, 640px" fetchPriority="high" alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined} />
                 </button>
                 <span className="foto-lupa" aria-hidden="true">Tocá para verla entera</span>
                 {fotos.length > 1 && <>
@@ -120,7 +121,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
             <div className="thumbs">
               {fotos.map((f, i) => (
                 <button key={f} type="button" aria-label={`Ver foto ${i + 1}`} aria-current={i === foto} onClick={() => setFoto(i)}>
-                  <img src={f} alt="" width={120} height={80} />
+                  <img src={mini(f, 200)} alt="" width={120} height={80} loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>

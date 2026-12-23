@@ -3,9 +3,9 @@
    Orden: variables y base · botones · encabezado · portada · tarjetas · listado · ficha · formularios
           · textos y pie · pantallas grandes · movimiento · secciones de "Cómo funciona" · ajustes por pantalla.
    Al agregar algo, ponelo en su sección: el orden importa (lo de abajo gana si dos reglas pisan lo mismo). */
-@font-face { font-family: "Inter"; src: url("fonts/inter-regular.woff") format("woff"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("fonts/inter-semibold.woff") format("woff"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("fonts/inter-extrabold.woff") format("woff"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-regular.woff2") format("woff2"), url("fonts/inter-regular.woff") format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-semibold.woff2") format("woff2"), url("fonts/inter-semibold.woff") format("woff"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-extrabold.woff2") format("woff2"), url("fonts/inter-extrabold.woff") format("woff"); font-weight: 800; font-display: swap; }
 
 :root {
   --crema: #F2ECDF; --crema-2: #E9E1CF; --papel: #FBF8F1;
@@ -1477,3 +1477,13 @@ button.cal-dia { cursor: pointer; }
   .mejoras .pb-rapidos { margin: 2px 0 0; }
 }
 @media (max-width: 699px) and (max-height: 760px) { .pb-lista .pb-ph { aspect-ratio: 2 / 1; } }
+
+/* El pie no se ve mientras carga: así no salta cuando llegan los avisos (CLS). */
+#contenido { min-height: 100vh; min-height: 100svh; }
+
+/* La página ya vino dibujada del servidor: React la toma sin volver a animar la entrada. */
+html:not([data-nav]) .pantalla { animation: none; }
+.indice-pie { padding-block: 8px 40px; font-size: .95rem; } .indice-pie ul { columns: 2; padding-left: 18px; }
+.thumb-vacia { display: block; aspect-ratio: 3 / 2; background: var(--crema-2); }
+.pagina-cat { padding-block: 14px 48px; } .pagina-cat h1 { margin: 8px 0; } .pagina-cat h2 { margin-top: 32px; } .pagina-cat li { margin: 10px 0; }
+.pagina-cat .botones { margin-top: 24px; }

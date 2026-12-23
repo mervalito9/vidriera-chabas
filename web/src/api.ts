@@ -24,7 +24,7 @@ export class SinServidor extends Error {}
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`api/${ruta}`, {
+    res = await fetch(`/api/${ruta}`, {
       method: metodo,
       credentials: "same-origin",
       headers: cuerpo === undefined ? { "x-vidriera": "1" } : { "x-vidriera": "1", "content-type": "application/json" },
@@ -46,6 +46,7 @@ declare const __VISTA_PREVIA__: boolean;
 let hayServidor: Promise<boolean> | null = null;
 export function conServidor(): Promise<boolean> {
   if (__VISTA_PREVIA__ || window.location.protocol === "file:") return Promise.resolve(false);
+  if (datosWeb.lista || datosWeb.aviso) return Promise.resolve(true);
   hayServidor ??= pedir<{ ok: boolean }>("GET", "salud").then(
     (r) => r.ok === true,
     () => false,
@@ -105,9 +106,23 @@ const FILTROS_VACIOS: Filtros = { rubro: "", pueblo: "", q: "", tipo: "", op: ""
 const conocidos = new Map<number, AvisoPublico>();
 export const avisoConocido = (id: number): AvisoPublico | null => conocidos.get(id) ?? null;
 
+/** Lo que el servidor ya mandó adentro de la página (server/paginas.ts): el primer listado o el aviso, sin pedirlos de nuevo. */
+const datosWeb = (() => {
+  try { return JSON.parse(document.getElementById("datos-web")?.textContent || "{}") as { lista?: ListaAvisos; aviso?: AvisoPublico }; } catch { return {}; }
+})();
+let avisoDeEntrada: AvisoPublico | null = datosWeb.aviso ?? null;
+if (datosWeb.aviso) conocidos.set(datosWeb.aviso.id, datosWeb.aviso);
+for (const a of datosWeb.lista?.avisos ?? []) conocidos.set(a.id, a);
+
 /** Listados pedidos hace menos de 1 minuto: al volver atrás aparecen al instante, sin "cargando". */
 const listadosRecientes = new Map<string, { hora: number; pedido: Promise<ListaAvisos> }>();
 const VIGENCIA_LISTADO = 60_000;
+if (datosWeb.lista) listadosRecientes.set(`avisos?${aQuery({}, 60, 0)}`, { hora: Date.now(), pedido: Promise.resolve(datosWeb.lista) });
+/** Para dibujar la portada en el primer intento, sin pasar por «cargando». */
+export const listaDeEntrada = (): ListaAvisos | null => {
+  const g = listadosRecientes.get(`avisos?${aQuery({}, 60, 0)}`);
+  return datosWeb.lista && g && Date.now() - g.hora < VIGENCIA_LISTADO ? datosWeb.lista : null;
+};
 
 export async function listarAvisos(f: Partial<Filtros>, limite: number, desde = 0): Promise<ListaAvisos> {
   if (await conServidor()) {
@@ -138,6 +153,7 @@ export async function listarTodos(f: Partial<Filtros>, max = 300): Promise<Lista
 }
 
 export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {
+  if (avisoDeEntrada?.id === id) { const a = avisoDeEntrada; avisoDeEntrada = null; return a; }
   if (await conServidor()) {
     try {
       return await pedir<AvisoPublico>("GET", `avisos/${id}`);

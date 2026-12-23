@@ -287,7 +287,13 @@ test("sitio: comprime, 404 con diseño y vista previa de WhatsApp con links comp
   const id = lista.avisos[0].id;
   const html = await (await fetch(`${URL_BASE}/a/${id}?de=wa`, { headers: { "x-forwarded-proto": "https", "x-forwarded-host": "vidrierachabas.ar" } })).text();
   assert.match(html, /og:image" content="https:\/\/vidrierachabas\.ar\//);
-  assert.match(html, /url=\/\?de=wa#aviso--/);
+  // La misma página para personas y para Google: con el contenido adentro, sin saltar a otra y sin noindex en los avisos reales.
+  assert.doesNotMatch(html, /http-equiv="refresh"/);
+  assert.match(html, /<h1>[^<]+<\/h1>/);
+  assert.match(html, new RegExp(`rel="canonical" href="https://vidrierachabas\\.ar/a/${id}"`));
+  assert.equal((await fetch(`${URL_BASE}/a/999999`)).status, 404);
+  const mapa = await (await fetch(`${URL_BASE}/autos-usados`)).text();
+  assert.match(mapa, /<h1>Autos usados en Chabás y la zona<\/h1>/);
   const raro = await (await fetch(`${URL_BASE}/a/${id}`, { headers: { "x-forwarded-host": "malo\"><script>" } })).text();
   assert.doesNotMatch(raro, /<script>/);
 });
