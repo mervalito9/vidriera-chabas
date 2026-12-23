@@ -4,12 +4,14 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm install --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/datos PORT=3000
 COPY --from=armado /app/package.json ./
+# Para sharp, que achica las fotos (si faltara, se sirven las originales).
+COPY --from=armado /app/node_modules ./node_modules
 COPY --from=armado /app/shared ./shared
 COPY --from=armado /app/server ./server
 COPY --from=armado /app/scripts/clave.ts ./scripts/clave.ts

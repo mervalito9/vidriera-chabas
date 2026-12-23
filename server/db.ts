@@ -331,6 +331,11 @@ export function obtenerPublico(id: number): AvisoPublico | null {
   return f ? aPublico(f) : null;
 }
 
+/** Las fotos de lo que está a la vista (para tener hechas las versiones chicas). */
+export function fotosPublicadas(): { archivo: string; tapa: boolean }[] {
+  return (db.prepare(`SELECT f.archivo, f.orden = (SELECT MIN(orden) FROM fotos WHERE aviso_id = f.aviso_id) AS tapa FROM fotos f WHERE f.aviso_id IN (SELECT id FROM avisos WHERE ${VIGENTE}) ORDER BY tapa DESC, f.aviso_id DESC`).all() as Fila[]).map((f) => ({ archivo: str(f.archivo), tapa: num(f.tapa) === 1 }));
+}
+
 /** Qué era un aviso que ya no se ve (solo rubro, tipo y si se vendió): para ofrecer parecidos a quien llega con un link viejo. */
 export function queEra(id: number): { rubro: string; tipo: string; operacion: string; vendido: boolean } | null {
   const f = db.prepare("SELECT rubro, tipo, operacion, estado FROM avisos WHERE id = ? AND publicado_en IS NOT NULL AND ejemplo = 0").get(id) as Fila | undefined;

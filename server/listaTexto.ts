@@ -24,7 +24,7 @@ function ficha(a: AvisoPublico, sitio: string): string {
   const op = a.rubro === "vacaciones" ? "Alquiler temporario" : a.operacion === "alquiler" ? "Alquiler" : "Venta";
   const extras = [a.permuta && "Acepta permuta", a.financia && "Financia", a.reservado && "RESERVADO"].filter(Boolean).join(" · ");
   const desc = a.descripcion.length > 600 ? `${a.descripcion.slice(0, 600).trimEnd()}…` : a.descripcion;
-  const tapa = a.fotos[0] ? `<img class="foto" src="${esc(a.fotos[0])}" alt="" loading="lazy" width="96" height="96">` : `<span class="foto"></span>`;
+  const tapa = a.fotos[0] ? `<img class="foto" src="${esc(a.fotos[0])}?w=200" alt="" loading="lazy" width="96" height="96">` : `<span class="foto"></span>`;
   return `<article>${tapa}<div>
 <h3><a href="${sitio}/a/${a.id}">${esc(a.titulo)}</a></h3>
 <p><span class="precio">${esc(precio(a))}</span> · ${esc(op)} · ${esc(a.tipo)} · ${esc(a.pueblo)}${a.zona ? ` (${esc(a.zona)})` : ""}${extras ? ` · ${esc(extras)}` : ""}</p>

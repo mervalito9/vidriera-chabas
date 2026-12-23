@@ -20,7 +20,7 @@ import { IconoBuscar, IconoMas } from "../components/Iconos.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { partirDetalle } from "../components/SeBuscan.tsx";
 import { Cargando, Vacio } from "../components/Tarjeta.tsx";
-import { diasDeCalendario, fotoSegura, precioTexto, sufijo } from "../formato.ts";
+import { fotoTarjeta, diasDeCalendario, fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { buscarDesdePortada } from "./Listado.tsx";
@@ -120,7 +120,7 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
   const contenido = (
     <>
       <div className="pb-ph">
-        {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
+        {foto ? <img {...fotoTarjeta(foto)} alt="" width={640} height={420} loading="lazy" decoding="async" style={{ objectPosition: posicionFoco(a.foco) }} /> : <div className="sin-foto">Sin foto</div>}
         <div className="pb-tags">
           {a.rubro !== "usados" && <span className={`tag ${alquila ? "op-alq" : "op-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : alquila ? "Alquiler" : "Venta"}</span>}
           {a.reservado && <span className="tag tag-res">Reservado</span>}
@@ -432,7 +432,8 @@ export function InicioB() {
         {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <Reintentar mensaje="No se pudieron cargar los avisos. Revisá la conexión." reintentar={lista.reintentar} /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
         {faltan > 0 && <p className="pb-mas"><button type="button" className="btn btn-line" onClick={verMas}>Ver {Math.min(faltan, DE_A)} avisos más</button></p>}
         {datos && datos.total > reales.length && faltan === 0 && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
-        <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>
+        {/* Aparece recién con los avisos: si no, salta cuando llegan. */}
+        {(!MEJORAS || lista.estado !== "cargando") && <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>}
       </section>
     </div>
   );

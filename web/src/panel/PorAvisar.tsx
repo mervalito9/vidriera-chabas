@@ -5,7 +5,7 @@ import { mensajeParaQuienBusca } from "../../../shared/coincidencias.ts";
 import type { PedidoPorAvisar } from "../../../shared/tipos.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
-import { fotoSegura, hace, precioTexto } from "../formato.ts";
+import { mini, fotoSegura, hace, precioTexto } from "../formato.ts";
 import { ir } from "../router.ts";
 import { mensajeError } from "./comunes.tsx";
 
@@ -52,7 +52,7 @@ function Persona({ p, marcar }: { p: PedidoPorAvisar; marcar: (id: number, aviso
             <li key={a.id}>
               <label>
                 <input type="checkbox" checked={si.has(a.id)} onChange={() => cambiar(a.id)} />
-                {foto ? <img src={foto} alt="" width={64} height={52} /> : <span className="pn-sinfoto" />}
+                {foto ? <img src={mini(foto, 200)} loading="lazy" alt="" width={64} height={52} /> : <span className="pn-sinfoto" />}
                 <span className="pn-av-txt">
                   <b>{a.titulo}</b>
                   <span>{precioTexto(a)} · {a.pueblo}{a.despues ? " · entró después del pedido" : ""} · <a href={ir("aviso", a.id)} target="_blank" rel="noopener" aria-label={`Ver ${a.titulo}`}>Ver</a></span>

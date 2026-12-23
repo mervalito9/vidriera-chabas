@@ -1,5 +1,6 @@
 // La web armada (web/dist), las fotos, robots.txt, la 404 y la página para compartir avisos (/a/:id).
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { servirMini } from "./mini.ts";
 import { MATERIAL_DIR, feedMaterial } from "./material.ts";
 import { pipeline } from "node:stream";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
@@ -74,7 +75,7 @@ function paginaCompartir(req: IncomingMessage, res: ServerResponse, id: number, 
 }
 
 /** Todo lo que no es /api: devuelve siempre una respuesta (la 404 con diseño si no existe). */
-export function servirSitio(req: IncomingMessage, res: ServerResponse, url: URL): void {
+export async function servirSitio(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   const ruta = url.pathname;
   if (ruta === "/robots.txt") {
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
@@ -95,10 +96,11 @@ export function servirSitio(req: IncomingMessage, res: ServerResponse, url: URL)
   if (compartir) return paginaCompartir(req, res, Number(compartir[1]), url.searchParams.get("de") ?? "");
   if (ruta === "/material.json" && feedMaterial(req, res, url.searchParams.get("k") ?? "", url.searchParams.get("publica") ?? "")) return;
   if (/^\/material\/\d{1,9}-(posteo|historia)\.jpg$/.test(ruta) && servirArchivo(res, MATERIAL_DIR, ruta.slice("/material".length), "public, max-age=300")) return;
+  if (ruta.startsWith("/fotos/") && url.searchParams.has("w") && await servirMini(res, ruta.slice("/fotos/".length), Number(url.searchParams.get("w")))) return;
   if (ruta.startsWith("/fotos/") && servirArchivo(res, FOTOS_DIR, ruta.slice("/fotos".length), "public, max-age=31536000, immutable")) return;
   if (ruta === "/" || ruta === "/index.html") {
     if (servirArchivo(res, WEB_DIR, "/index.html", "no-cache")) return;
-  } else if (servirArchivo(res, WEB_DIR, ruta, ruta.startsWith("/assets/") ? "public, max-age=86400" : "no-cache")) return;
+  } else if (servirArchivo(res, WEB_DIR, ruta, (ruta.startsWith("/assets/") && (ruta.startsWith("/assets/partes/") || url.searchParams.has("v"))) ? "public, max-age=31536000, immutable" : ruta.startsWith("/assets/") ? "public, max-age=86400" : "no-cache")) return;
   anotarError(res, "No existe esa dirección");
   const pagina = join(WEB_DIR, "404.html");
   enviar(res, 404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }, existsSync(pagina) ? readFileSync(pagina) : Buffer.from("No encontrado"));

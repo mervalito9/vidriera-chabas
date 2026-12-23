@@ -43,9 +43,14 @@ if (mirar) {
   const ctx = await context(opciones);
   await ctx.watch();
 } else {
-  await build(opciones);
+  const armado = await build({ ...opciones, metafile: true });
   const version = (archivo) => huella(`${dist}/assets/${archivo}`);
+  // Los pedazos que app.js necesita sí o sí se avisan de entrada: si no, el celular los descubre recién después de leerlo.
+  const principal = Object.entries(armado.metafile.outputs).find(([n]) => n.endsWith("assets/app.js"))[1];
+  const partes = principal.imports.filter((i) => i.kind === "import-statement").map((i) => i.path.split("/").pop());
+  const antes = partes.map((p) => `<link rel="modulepreload" href="assets/partes/${p}">`).join("");
   const html = readFileSync(`${dist}/index.html`, "utf8")
+    .replace('<link rel="stylesheet"', `${antes}<link rel="stylesheet"`)
     .replace('href="assets/style.css"', `href="assets/style.css?v=${version("style.css")}"`)
     .replace('src="assets/app.js"', `src="assets/app.js?v=${version("app.js")}"`);
   writeFileSync(`${dist}/index.html`, html);

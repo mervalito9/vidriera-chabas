@@ -6,6 +6,7 @@ import { join, basename } from "node:path";
 import { LIMITES } from "../shared/config.ts";
 import { FOTOS_DIR } from "./db.ts";
 import { ErrorHttp } from "./http.ts";
+import { borrarMinis } from "./mini.ts";
 
 function tipoReal(b: Buffer): "jpg" | "png" | "webp" | null {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
@@ -59,4 +60,5 @@ export function guardarFotos(dataUrls: string[]): string[] {
 
 export function borrarFotos(nombres: string[]): void {
   for (const n of nombres) rmSync(join(FOTOS_DIR, basename(n)), { force: true });
+  borrarMinis(nombres);
 }

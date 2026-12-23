@@ -23,6 +23,7 @@ import type { Pedido, Rutas } from "./rutas/comun.ts";
 import { rutasMedicion } from "./rutas/medicion.ts";
 import { rutasPublicas } from "./rutas/publicas.ts";
 import { iniciarBot } from "./bot/index.ts";
+import { prepararMinis } from "./mini.ts";
 import { retomarMejoras } from "./mejoras.ts";
 import { cargarBusquedasIniciales } from "./semillas.ts";
 
@@ -49,7 +50,7 @@ const servidor = createServer(async (req, res) => {
       throw new ErrorHttp(404, "No encontrado.");
     }
     if (metodo !== "GET" && metodo !== "HEAD") throw new ErrorHttp(405, "Método no permitido.");
-    servirSitio(req, res, url);
+    await servirSitio(req, res, url);
   } catch (err) {
     actividad.anotarError(res, err instanceof Error ? err.message : String(err));
     if (err instanceof ErrorHttp && !res.headersSent) return json(res, err.status, { error: err.message, campos: err.campos });
@@ -73,6 +74,7 @@ servidor.listen(PUERTO, () => {
   seguirDolar();
   retomarMejoras();
   cargarBusquedasIniciales();
+  if (process.env.NODE_ENV !== "test") setTimeout(() => void prepararMinis().catch((e) => console.error("minis:", e)), 5_000).unref();
   iniciarConfirmaciones(db);
   iniciarBot();
 });

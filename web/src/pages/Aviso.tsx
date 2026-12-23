@@ -13,7 +13,7 @@ import { queEra, avisoConocido, listarAvisos, obtenerAviso } from "../api.ts";
 import { Cargando, Tarjeta } from "../components/Tarjeta.tsx";
 import { datosVisibles, duenosDe, tieneCalendario } from "../../../shared/vacaciones.ts";
 import { CalendarioAviso } from "../components/Calendario.tsx";
-import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
+import { mini, fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { hayPantallaAnterior, ir, salirDePantalla } from "../router.ts";
 import { olvidarPueblo } from "./Listado.tsx";
@@ -131,7 +131,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
-                  <img src={fotos[foto]} alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined}
+                  <img src={mini(fotos[foto]!, 800)} srcSet={/^\/fotos\//.test(fotos[foto]!) ? `${mini(fotos[foto]!, 800)} 800w, ${mini(fotos[foto]!, 1200)} 1200w` : undefined} sizes="(max-width: 899px) 100vw, 640px" fetchPriority="high" alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined}
                     onError={(e) => { e.currentTarget.closest(".foto-main")?.classList.add("foto-rota"); }} onLoad={(e) => { e.currentTarget.closest(".foto-main")?.classList.remove("foto-rota"); }} />
                 </button>
                 <span className="foto-lupa" aria-hidden="true">Tocá para verla entera</span>
@@ -149,7 +149,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
             <div className="thumbs">
               {fotos.map((f, i) => (
                 <button key={f} type="button" aria-label={`Ver foto ${i + 1}`} aria-current={i === foto} onClick={() => setFoto(i)}>
-                  <img src={f} alt="" width={120} height={80} />
+                  <img src={mini(f, 200)} alt="" width={120} height={80} loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>

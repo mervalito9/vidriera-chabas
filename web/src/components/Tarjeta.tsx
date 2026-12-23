@@ -4,7 +4,7 @@ import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { ir } from "../router.ts";
 import { posicionFoco } from "./form/Encuadre.tsx";
 import { datosVisibles, duenosDe, fechaCorta, periodosLibres } from "../../../shared/vacaciones.ts";
-import { fotoSegura, hace, precioTexto, sufijo } from "../formato.ts";
+import { fotoTarjeta, fotoSegura, hace, precioTexto, sufijo } from "../formato.ts";
 
 /** Si la foto ya estaba bajada (por ejemplo al volver atrás), se muestra sin esperar. */
 const fotoLista = (img: HTMLImageElement | null): void => {
@@ -24,7 +24,7 @@ export function Tarjeta({ aviso: a, previa, nuevo }: { aviso: AvisoPublico; prev
   return (
     <Caja className="card" {...(previa ? {} : { href: ir("aviso", a.id) })}>
       <div className="card-ph">
-        {foto ? <img src={foto} alt="" width={640} height={420} loading="lazy" decoding="async" className="foto-entra" style={{ objectPosition: posicionFoco(a.foco) }} ref={fotoLista} onLoad={(e) => e.currentTarget.classList.add("lista")} /> : <div className="sin-foto">Sin foto</div>}
+        {foto ? <img {...fotoTarjeta(foto)} alt="" width={640} height={420} loading="lazy" decoding="async" className="foto-entra" style={{ objectPosition: posicionFoco(a.foco) }} ref={fotoLista} onLoad={(e) => e.currentTarget.classList.add("lista")} /> : <div className="sin-foto">Sin foto</div>}
         {a.fotos.length > 1 && <span className="n-fotos">{a.fotos.length} fotos</span>}
         <div className="tags">
           <span className={`tag tag-operacion ${a.operacion === "alquiler" || a.rubro === "vacaciones" ? "tag-alquiler" : "tag-venta"}`}>{a.rubro === "vacaciones" ? "Vacaciones" : a.operacion === "alquiler" ? "Alquiler" : "Venta"}</span>

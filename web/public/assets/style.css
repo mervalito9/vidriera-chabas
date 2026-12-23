@@ -3,9 +3,9 @@
    Orden: variables y base · botones · encabezado · portada · tarjetas · listado · ficha · formularios
           · textos y pie · pantallas grandes · movimiento · secciones de "Cómo funciona" · ajustes por pantalla.
    Al agregar algo, ponelo en su sección: el orden importa (lo de abajo gana si dos reglas pisan lo mismo). */
-@font-face { font-family: "Inter"; src: url("fonts/inter-regular.woff") format("woff"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("fonts/inter-semibold.woff") format("woff"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("fonts/inter-extrabold.woff") format("woff"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-regular.woff2") format("woff2"), url("fonts/inter-regular.woff") format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-semibold.woff2") format("woff2"), url("fonts/inter-semibold.woff") format("woff"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-extrabold.woff2") format("woff2"), url("fonts/inter-extrabold.woff") format("woff"); font-weight: 800; font-display: swap; }
 
 :root {
   --crema: #F2ECDF; --crema-2: #E9E1CF; --papel: #FBF8F1;
@@ -1515,3 +1515,6 @@ button.cal-dia { cursor: pointer; }
 .foto-main .pb-fav { z-index: 3; top: 12px; right: 12px; }
 .foto-rota .foto-abrir img { visibility: hidden; }
 .foto-rota .foto-abrir::after { content: "La foto no cargó"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 700; }
+
+/* El pie no se ve mientras carga: así la página no salta cuando llegan los avisos. */
+#contenido { min-height: 100vh; min-height: 100svh; }
