@@ -35,7 +35,7 @@ const fmtFecha = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numer
 /** Fecha de Argentina, "2026-11-18". */
 export const hoy = (d = new Date()): string => fmtFecha.format(d);
 
-const ROBOT = /bot|crawl|spider|slurp|facebookexternalhit|headless|lighthouse|curl|wget|python|node-fetch|axios|monitor|uptime|claude|gpt|anthropic|externalads|externalagent|landingcheck|[a-z]-agent|compatible;/i;
+const ROBOT = /(?<!cu)bot|crawl|spider|slurp|facebookexternalhit|headless|lighthouse|curl|wget|python|node-fetch|axios|monitor|uptime|claude|gpt|anthropic|externalads|externalagent|landingcheck|[a-z]-agent|compatible;/i;
 export const esRobot = (req: IncomingMessage): boolean => {
   const ua = req.headers["user-agent"] ?? "";
   return !ua || ROBOT.test(ua);
@@ -74,17 +74,17 @@ function primeraVez(fecha: string, marca: string): boolean {
 const sumarSt = db.prepare("INSERT INTO estad (fecha, clave, valor) VALUES (?, ?, 1) ON CONFLICT (fecha, clave) DO UPDATE SET valor = valor + 1");
 const sumar = (fecha: string, ...claves: string[]) => { for (const c of claves) sumarSt.run(fecha, c.slice(0, 80)); };
 
-const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram" };
+const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio" };
 /** De dónde vino: primero la marca del link (?de=wa), si no, la página anterior. */
 export function origenDe(de: string, ref: string, propio: string): string {
-  if (ORIGENES[de]) return ORIGENES[de];
+  if (Object.hasOwn(ORIGENES, de)) return ORIGENES[de]!;
   // Cada anuncio pago lleva su marca: ?de=an + una palabra (ej. ?de=anamarok → «Anuncio amarok»).
   if (/^an[a-z0-9]{1,24}$/.test(de)) return `Anuncio ${de.slice(2)}`;
   if (!ref) return "Directo";
   let host = "";
   try { host = new URL(ref).hostname.replace(/^www\./, ""); } catch { return "Directo"; }
   if (!host || host === propio || host.endsWith(".railway.app")) return "Directo";
-  if (/whatsapp|wa\.me/.test(host)) return "WhatsApp";
+  if (/whatsapp|wa\.me|(^|\.)wl\.co$/.test(host)) return "WhatsApp";
   if (/instagram/.test(host)) return "Instagram";
   if (/facebook|fb\.|messenger/.test(host)) return "Facebook";
   if (/google\./.test(host)) return "Google";
@@ -97,6 +97,13 @@ interface InfoAviso { id: number; rubro: string; pueblo: string }
 const infoAviso = (id: number): InfoAviso | null =>
   (db.prepare("SELECT id, rubro, pueblo FROM avisos WHERE id = ? AND ejemplo = 0").get(id) as InfoAviso | undefined) ?? null;
 
+const ultimoOrigen = (fecha: string, v: string): string =>
+  (db.prepare("SELECT marca FROM estad_vis WHERE fecha = ? AND marca LIKE ?").get(fecha, `${v}:o=%`) as { marca: string } | undefined)?.marca.split(":o=")[1] ?? "";
+function anotarOrigen(fecha: string, v: string, origen: string): void {
+  db.prepare("DELETE FROM estad_vis WHERE fecha = ? AND marca LIKE ?").run(fecha, `${v}:o=%`);
+  primeraVez(fecha, `${v}:o=${origen}`);
+}
+
 /** Una página vista. Devuelve si contó una visita nueva a un aviso (para el contador del aviso). */
 export function registrarPagina(req: IncomingMessage, d: { pagina?: string; entrada?: boolean; avisoId: number | null; de: string; ref: string; propio: string }): void {
   const fecha = hoy();
@@ -106,8 +113,18 @@ export function registrarPagina(req: IncomingMessage, d: { pagina?: string; entr
   if (d.pagina && d.pagina !== "inicio" && !d.entrada && entroPorPortada(fecha, v) && primeraVez(fecha, `${v}:sig`)) sumar(fecha, "portada:siguen");
   if (primeraVez(fecha, v)) {
     const origen = origenDe(d.de, d.ref, d.propio);
-    sumar(fecha, "personas", `de:${origen}`);
-    primeraVez(fecha, `${v}:o=${origen}`); // para saber de dónde vino quien después escribe por WhatsApp
+    sumar(fecha, "personas");
+    if (!d.entrada) { sumar(fecha, `de:${origen}`); anotarOrigen(fecha, v, origen); }
+  }
+  // Cada llegada cuenta para su fuente (una vez por persona, fuente y día): quien entró directo a la mañana y a la tarde
+  // tocó un anuncio suma en las dos. La consulta va para la última fuente con nombre.
+  if (d.entrada) {
+    const origen = origenDe(d.de, d.ref, d.propio);
+    // «Directo» solo si todavía no se sabe de dónde vino (recargar la página no es una llegada nueva).
+    if (origen !== "Directo" || !ultimoOrigen(fecha, v)) {
+      if (primeraVez(fecha, `${v}:l${origen}`)) sumar(fecha, `de:${origen}`);
+      anotarOrigen(fecha, v, origen);
+    }
   }
   sumar(fecha, "paginas");
   if (d.avisoId) {
@@ -148,13 +165,14 @@ const GRUPOS_EV: Record<string, string> = { ve: "ve", aviso: "aviso", publicar: 
 export const registrarEnvio = (): void => sumar(hoy(), "per:envio");
 
 /** Un clic en "Consultar por WhatsApp". Una vez por persona, aviso y día. Devuelve si contó. */
-export function registrarContacto(req: IncomingMessage, avisoId: number): boolean {
+export function registrarContacto(req: IncomingMessage, avisoId: number, de = ""): boolean {
   const fecha = hoy();
   const a = infoAviso(avisoId);
   if (!a || !primeraVez(fecha, `${visitante(req, fecha)}:c${a.id}`)) return false;
   sumar(fecha, "contactos", `a:${a.id}:c`, `r:${a.rubro}:c`, `p:${a.pueblo}:c`);
-  const o = db.prepare("SELECT marca FROM estad_vis WHERE fecha = ? AND marca LIKE ?").get(fecha, `${visitante(req, fecha)}:o=%`) as { marca: string } | undefined;
-  if (o) sumar(fecha, `cde:${o.marca.split(":o=")[1]}`);
+  // Primero la marca del link con que entró (la manda la página); si no hay, la última fuente anotada hoy.
+  const marcado = de ? origenDe(de, "", "") : "Directo";
+  sumar(fecha, `cde:${marcado !== "Directo" ? marcado : ultimoOrigen(fecha, visitante(req, fecha)) || "Directo"}`);
   return true;
 }
 

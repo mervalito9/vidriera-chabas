@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { validarAviso, validarBusqueda } from "../../shared/validar.ts";
-import { fmtNum } from "../../shared/texto.ts";
+import { fmtNum, limpiarMarca } from "../../shared/texto.ts";
 import type { AvisoPublico } from "../../shared/tipos.ts";
 import { linkWA } from "../../shared/whatsapp.ts";
 import { esAdmin } from "../auth.ts";
@@ -78,12 +78,16 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       json(res, 200, aviso);
       return true;
     }
+    if (a2 === "era" && metodo === "GET") {
+      json(res, 200, { era: datos.queEra(id) });
+      return true;
+    }
     if (a2 === "contacto" && metodo === "POST") {
       limiteContacto(ip);
       const c = datos.telefonoParaContacto(id);
       if (!c) throw new ErrorHttp(404, "Este aviso no se puede contactar.");
       // Contar no puede frenar la consulta: si la base falla, el visitante igual recibe el WhatsApp.
-      try { if (!esAdmin(req) && !estad.esRobot(req) && estad.registrarContacto(req, id)) datos.sumarContacto(id); } catch (e) { console.error("contar contacto:", e instanceof Error ? e.message : e); }
+      try { if (!esAdmin(req) && !estad.esRobot(req) && estad.registrarContacto(req, id, limpiarMarca((url.searchParams.get("de") ?? "").slice(0, 60)))) datos.sumarContacto(id); } catch (e) { console.error("contar contacto:", e instanceof Error ? e.message : e); }
       const cuerpo = (await leerJson(req, 200).catch(() => null)) as { p?: unknown } | null;
       json(res, 200, { url: linkWA(c.telefono, mensajeContacto(c.titulo, datos.obtenerPublico(id), typeof cuerpo?.p === "string" ? cuerpo.p : "", `${sitioDe(req)}/a/${id}`)) });
       return true;

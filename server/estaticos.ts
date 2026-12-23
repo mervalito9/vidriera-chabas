@@ -5,6 +5,7 @@ import { pipeline } from "node:stream";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { fmtNum, limpiarMarca } from "../shared/texto.ts";
+import { sufijoPrecio } from "../shared/vacaciones.ts";
 import { anotarError } from "./actividad.ts";
 import { INDEXAR, WEB_DIR, sitioDe } from "./config.ts";
 import * as datos from "./db.ts";
@@ -61,7 +62,7 @@ function paginaCompartir(req: IncomingMessage, res: ServerResponse, id: number, 
   // La marca de origen (?de=wa) pasa al sitio para saber de dónde vino la gente.
   const destino = `/${limpiarMarca(de) ? `?de=${limpiarMarca(de)}` : ""}#aviso--${id}`;
   const titulo = a ? `${a.titulo} · Vidriera Chabás` : "Vidriera Chabás";
-  const precio = a?.precio ? `${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)}${a.operacion === "alquiler" ? " por mes" : ""}` : "";
+  const precio = a?.precio ? `${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)}${sufijoPrecio(a) ? ` ${sufijoPrecio(a)}` : ""}` : "";
   const desc = a ? [precio, a.tipo, a.pueblo].filter(Boolean).join(" · ") : "Casas, autos y más de Chabás y la zona.";
   const foto = a?.fotos[0] ? `${sitio}${a.fotos[0]}` : `${sitio}/assets/img/og-vidriera-chabas.png`;
   const html = `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

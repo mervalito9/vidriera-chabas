@@ -126,3 +126,8 @@ test("buscador: palabras enteras (moto no es motor, auto no es automática, coch
   assert.ok(!ve(casa, "coche") && !ve(casa, "coches") && ve(focus, "coches"));
   assert.ok(ve(hilux, "chatas") && ve(hilux, "pickups") && ve(hilux, "toyo") === false && ve(hilux, "camionet"));
 });
+
+test("origen: marcas largas y los canales propios no caen en Directo", () => {
+  for (const [de, nombre] of [["ancamionetas", "Anuncio camionetas"], ["grupo", "Grupos de Facebook"], ["estado", "Estado de WhatsApp"], ["canal", "Canal de WhatsApp"], ["constructor", "Directo"]] as const)
+    assert.equal(origenDe(de, "", "vidrierachabas.ar"), nombre);
+});

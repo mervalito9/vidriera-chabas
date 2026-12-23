@@ -328,6 +328,12 @@ export function obtenerPublico(id: number): AvisoPublico | null {
   return f ? aPublico(f) : null;
 }
 
+/** Qué era un aviso que ya no se ve (solo rubro, tipo y si se vendió): para ofrecer parecidos a quien llega con un link viejo. */
+export function queEra(id: number): { rubro: string; tipo: string; operacion: string; vendido: boolean } | null {
+  const f = db.prepare("SELECT rubro, tipo, operacion, estado FROM avisos WHERE id = ? AND publicado_en IS NOT NULL AND ejemplo = 0").get(id) as Fila | undefined;
+  return f ? { rubro: str(f.rubro), tipo: str(f.tipo), operacion: str(f.operacion), vendido: f.estado === "vendido" } : null;
+}
+
 /** Devuelve el teléfono solo de un aviso real vigente (el contacto lo cuenta estad.ts). */
 export function telefonoParaContacto(id: number): { telefono: string; titulo: string } | null {
   const f = db.prepare(`SELECT telefono, titulo, ejemplo FROM avisos WHERE id = ? AND ${VIGENTE}`).get(id) as Fila | undefined;

@@ -9,7 +9,7 @@ import { prepararBusqueda } from "./Busco.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { fmtFecha, fmtNum } from "../../../shared/texto.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
-import { avisoConocido, listarAvisos, obtenerAviso } from "../api.ts";
+import { queEra, avisoConocido, listarAvisos, obtenerAviso } from "../api.ts";
 import { Cargando, Tarjeta } from "../components/Tarjeta.tsx";
 import { datosVisibles, duenosDe, tieneCalendario } from "../../../shared/vacaciones.ts";
 import { CalendarioAviso } from "../components/Calendario.tsx";
@@ -33,24 +33,31 @@ export function Aviso({ id }: { id: number }) {
   if (conocido) return <FichaAviso a={conocido} />;
   if (carga.estado === "cargando") return <div className="wrap"><Cargando /></div>;
   if (carga.estado === "error") return <div className="wrap prose"><p className="form-err" role="alert">{carga.mensaje}</p></div>;
-  if (!aviso) return <AvisoQueNoEsta />;
+  if (!aviso) return <AvisoQueNoEsta id={id} />;
   return <FichaAviso a={aviso} />;
 }
 
 /** El link llegó por WhatsApp o Instagram pero el aviso ya no está: en vez de un callejón sin salida, otros avisos. */
-function AvisoQueNoEsta() {
-  const otros = useCarga(() => listarAvisos({}, 4), []);
-  const lista = otros.estado === "listo" && !otros.datos.soloEjemplos ? otros.datos.avisos : [];
+function AvisoQueNoEsta({ id }: { id: number }) {
+  const otros = useCarga(async () => {
+    const era = await queEra(id).catch(() => null);
+    const l = await listarAvisos(era ? { rubro: era.rubro } : {}, era ? 60 : 4);
+    // Primero los del mismo tipo (un auto con autos) y la misma operación (un alquiler con alquileres).
+    const cerca = (a: AvisoPublico) => (era ? (a.operacion === era.operacion ? 0 : 2) + (a.tipo === era.tipo ? 0 : 1) : 0);
+    return { era, avisos: l.soloEjemplos ? [] : [...l.avisos].sort((x, y) => cerca(x) - cerca(y)).slice(0, 4) };
+  }, [id]);
+  const era = otros.estado === "listo" ? otros.datos.era : null;
+  const lista = otros.estado === "listo" ? otros.datos.avisos : [];
   return (
     <div className="wrap">
       <div className="prose">
-        <h1>Este aviso ya no está.</h1>
-        <p>Puede que se haya vendido, que lo hayan bajado o que haya vencido (los avisos duran 90 días).</p>
+        <h1>{era?.vendido ? (era.operacion === "alquiler" ? "Este ya se alquiló." : "Este ya se vendió.") : "Este aviso ya no está."}</h1>
+        <p>{era?.vendido ? "Llegaste un poquito tarde, pero hay más." : "Puede que se haya vendido, que lo hayan bajado o que haya vencido."}{era ? " Mirá los parecidos o dejame dicho qué buscás y te aviso." : ""}</p>
         <p className="botones"><a className="btn btn-main" href={ir("buscar")}>Ver todos los avisos</a> <a className="btn btn-line" href={ir("busco")}>Avisame si aparece algo parecido</a></p>
       </div>
       {lista.length > 0 && (
         <section className="relacionados" aria-labelledby="otrosT">
-          <h2 id="otrosT">Mirá estos otros</h2>
+          <h2 id="otrosT">{era ? "Parecidos" : "Mirá estos otros"}</h2>
           <div className="grid mini reales">{lista.map((x) => <Tarjeta key={x.id} aviso={x} />)}</div>
         </section>
       )}
@@ -85,6 +92,14 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
     // Entró directo (un anuncio, un link compartido): al volver, la portada ya muestra lo de este tipo.
     if (!hayPantallaAnterior()) recordarCategoria(categoriaDe(a));
   }, [a.id]);
+  // «Compartir» del navegador (Chrome y Safari) manda el link canónico, no el de la barra: sin esto compartían la portada.
+  useEffect(() => {
+    const canonico = document.querySelector<HTMLLinkElement>("link[rel=canonical]");
+    if (!canonico || a.ejemplo) return;
+    const antes = canonico.href;
+    canonico.href = `${window.location.origin}/a/${a.id}`;
+    return () => { canonico.href = antes; };
+  }, [a.id, a.ejemplo]);
   const refBoton = useRef<HTMLDivElement>(null);
   const otros = useCarga(() => listarAvisos({ rubro: a.rubro }, MEJORAS ? 60 : 5), [a.id]);
   const parecidos = MEJORAS && otros.estado === "listo" && !otros.datos.soloEjemplos ? parecidosA(a, otros.datos.avisos, otros.datos.dolar) : [];

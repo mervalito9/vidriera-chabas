@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { AvisoPublico } from "../../shared/tipos.ts";
 import { marcarContactado } from "./actividad.ts";
 import { ErrorApi, linkContacto } from "./api.ts";
+import { origenVisita } from "./medir.ts";
 import { MEJORAS } from "./pruebas.ts";
 
 export function useContacto(a: AvisoPublico) {
@@ -13,7 +14,7 @@ export function useContacto(a: AvisoPublico) {
     setEstado("pidiendo");
     setError("");
     try {
-      const r = await linkContacto(a.id, pregunta);
+      const r = await linkContacto(a.id, pregunta, origenVisita);
       setUrl(r.url);
       setEstado("listo");
       if (MEJORAS) marcarContactado(a.id);

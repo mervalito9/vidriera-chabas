@@ -35,6 +35,8 @@ export interface DatosRedes {
   pueblo: string;
   reservado: boolean;
   foto: string;
+  /** Qué parte de la foto tiene que verse (lo elige Felipe en el panel). */
+  foco: AvisoPublico["foco"];
 }
 
 /** Los datos clave por rubro, sacados de lo que cargó el vendedor (nunca inventados). */
@@ -62,6 +64,7 @@ export function datosRedes(a: AvisoPublico): DatosRedes {
     pueblo: a.pueblo,
     reservado: a.reservado,
     foto: fotoSegura(a.fotos[0] ?? "") || (/^data:image\//.test(a.fotos[0] ?? "") ? a.fotos[0]! : ""),
+    foco: a.foco,
   };
 }
 
@@ -69,6 +72,7 @@ export function datosRedes(a: AvisoPublico): DatosRedes {
 export function motivoSinRedes(a: AvisoPublico & { estado?: string }): string {
   if (a.estado === "vendido") return "Está marcado como vendido.";
   if (a.estado && a.estado !== "publicado") return "No está publicado.";
+  if (!a.fotos[0]) return "No tiene foto: cargale una antes de promocionarlo.";
   if (Date.parse(a.venceEn) < Date.now()) return "Está vencido: renovalo para poder compartirlo.";
   return "";
 }
@@ -82,6 +86,13 @@ export function textoPosteo(a: AvisoPublico): string {
   const op = a.operacion === "alquiler" ? "Alquiler" : d.cinta.includes("PERMUTA") ? "Venta o permuta" : "Venta";
   const precio = d.precio === "Consultar" ? "Precio a consultar" : `${d.precio}${d.sufijo ? ` ${d.sufijo}` : ""}`;
   return `${d.titulo.replace(/[.\s]+$/, "")}. ${op} en ${d.pueblo}. ${precio}. Fotos y contacto directo ${conQuien(a)} en vidrierachabas.ar (link en la bio).`;
+}
+
+/** Para un anuncio pago: el anuncio ya lleva su botón y su link medido, así que no manda a la bio. */
+export function textoAnuncio(a: AvisoPublico): string {
+  const d = datosRedes(a);
+  const n = a.fotos.length;
+  return `${d.titulo.replace(/[.\s]+$/, "")}. ${precioTexto(a)}${sufijo(a) ? ` ${sufijo(a)}` : ""}. ${d.pueblo}.${d.reservado ? " Está reservado." : ""} Tocá para ver ${n > 1 ? `las ${n} fotos` : "el aviso"} y escribir por WhatsApp.`;
 }
 
 export function textoHistoria(a: AvisoPublico, link: string): string {
@@ -152,11 +163,11 @@ function tamQueEntra(ctx: CanvasRenderingContext2D, texto: string, ancho: number
   return min;
 }
 
-/** Foto recortada para cubrir el recuadro (como object-fit: cover), centrada. */
-function fotoCubriendo(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+/** Foto recortada para cubrir el recuadro (como object-fit: cover), con el encuadre elegido o centrada. */
+function fotoCubriendo(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, foco: AvisoPublico["foco"]) {
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   const sw = w / s, sh = h / s;
-  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+  ctx.drawImage(img, ((img.naturalWidth - sw) * (foco?.x ?? 50)) / 100, ((img.naturalHeight - sh) * (foco?.y ?? 50)) / 100, sw, sh, x, y, w, h);
 }
 
 function sinFoto(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
@@ -248,7 +259,7 @@ async function dibujarHistoria(ctx: CanvasRenderingContext2D, d: DatosRedes, fot
   ctx.beginPath();
   ctx.roundRect(M, fotoY, ANCHO, fotoH, 40);
   ctx.clip();
-  if (foto) fotoCubriendo(ctx, foto, M, fotoY, ANCHO, fotoH);
+  if (foto) fotoCubriendo(ctx, foto, M, fotoY, ANCHO, fotoH, d.foco);
   else sinFoto(ctx, M, fotoY, ANCHO, fotoH);
   ctx.restore();
   if (d.reservado) sello(ctx, W / 2, fotoY + fotoH / 2);
@@ -302,7 +313,7 @@ async function dibujarPosteo(ctx: CanvasRenderingContext2D, d: DatosRedes, foto:
 
   ctx.fillStyle = C.crema;
   ctx.fillRect(0, 0, W, H);
-  if (foto) fotoCubriendo(ctx, foto, 0, 0, W, fotoH);
+  if (foto) fotoCubriendo(ctx, foto, 0, 0, W, fotoH, d.foco);
   else sinFoto(ctx, 0, 0, W, fotoH);
   if (d.reservado) sello(ctx, W / 2, fotoH / 2, 0.9);
 

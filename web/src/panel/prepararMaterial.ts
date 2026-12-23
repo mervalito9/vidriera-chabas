@@ -3,7 +3,7 @@
 // vidrierachabas.ar/material.json?k=… sin tocar nada. Va de a una y con pausas, para no trabar el celular.
 import { firmaRedes } from "../../../shared/firmaRedes.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
-import { imagenRedes, motivoSinRedes, textoHistoria, textoPosteo } from "./redes.ts";
+import { imagenRedes, motivoSinRedes, textoAnuncio, textoHistoria, textoPosteo } from "./redes.ts";
 
 const POR_VEZ = 30;
 let corriendo = false;
@@ -24,7 +24,7 @@ export async function prepararMaterial(): Promise<void> {
         const [posteo, historia] = [await imagenRedes(a, "posteo", "image/jpeg"), await imagenRedes(a, "historia", "image/jpeg")];
         await pedir(`/api/admin/material/${a.id}`, {
           method: "POST",
-          body: JSON.stringify({ posteo: await aDataUrl(posteo.blob), historia: await aDataUrl(historia.blob), textoPosteo: textoPosteo(a), textoHistoria: textoHistoria(a, `${window.location.origin}/a/${a.id}?de=an${a.id}`) }),
+          body: JSON.stringify({ posteo: await aDataUrl(posteo.blob), historia: await aDataUrl(historia.blob), textoPosteo: textoPosteo(a), textoAnuncio: textoAnuncio(a), textoHistoria: textoHistoria(a, `${window.location.origin}/a/${a.id}?de=an${a.id}`) }),
         });
       } catch { /* esa foto no cargó: se reintenta la próxima vez */ }
       await pausa(1500);

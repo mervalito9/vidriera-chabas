@@ -9,6 +9,8 @@ const medir = !__VISTA_PREVIA__;
 
 const de = new URLSearchParams(window.location.search).get("de") ?? "";
 let primera = true;
+/** La marca del link con que entró (?de=…): acompaña la consulta por WhatsApp, así no se pierde si cambia de wifi a 4G. */
+export const origenVisita = de;
 
 function mandar(cuerpo: Record<string, unknown>): void {
   if (!medir) return;

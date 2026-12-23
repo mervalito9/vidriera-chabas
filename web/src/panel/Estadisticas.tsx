@@ -198,7 +198,7 @@ function Fuentes({ filas }: { filas: NonNullable<Resumen["salud"]>["fuentes"] })
       <h3>Qué fuente trae consultas <span className="small">· 30 días</span></h3>
       <table className="estad-tabla">
         <thead><tr><th></th><th>Visitas</th><th>Consultas</th><th>Cada 100</th></tr></thead>
-        <tbody>{filas.slice(0, 6).map((f) => <tr key={f.fuente}><td>{f.fuente}</td><td>{fmtNum(f.visitas)}</td><td><b>{fmtNum(f.contactos)}</b></td><td>{f.visitas ? Math.round((f.contactos / f.visitas) * 1000) / 10 : "—"}</td></tr>)}</tbody>
+        <tbody>{filas.map((f) => <tr key={f.fuente}><td>{f.fuente}</td><td>{fmtNum(f.visitas)}</td><td><b>{fmtNum(f.contactos)}</b></td><td>{f.visitas ? Math.round((f.contactos / f.visitas) * 1000) / 10 : "—"}</td></tr>)}</tbody>
       </table>
     </section>
   );

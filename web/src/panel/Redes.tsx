@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { mensajeError } from "./comunes.tsx";
-import { guardarImagen, imagenRedes, motivoSinRedes, textoHistoria, textoPosteo, type Formato, type ImagenRedes } from "./redes.ts";
+import { guardarImagen, imagenRedes, motivoSinRedes, textoAnuncio, textoHistoria, textoPosteo, type Formato, type ImagenRedes } from "./redes.ts";
 
 type Estado = { tipo: "armando" } | { tipo: "listo"; imagenes: Record<Formato, ImagenRedes & { url: string }> } | { tipo: "error"; mensaje: string };
 
@@ -64,6 +64,7 @@ export function RedesDialogo({ a, onCerrar, recienPublicado, link: linkDado }: {
           <button type="button" className="pn-btn pn-btn-main" disabled={apagado} onClick={() => void bajar("posteo")}>Bajar posteo</button>
           <button type="button" className="pn-btn pn-btn-line" disabled={!!motivo} onClick={() => void copiar(textoPosteo(a), "del posteo")}>Copiar texto del posteo</button>
           <button type="button" className="pn-btn pn-btn-line" disabled={!!motivo} onClick={() => void copiar(textoHistoria(a, link), "de la historia")}>Copiar texto de la historia</button>
+          <button type="button" className="pn-btn pn-btn-line" disabled={!!motivo} onClick={() => void copiar(textoAnuncio(a), "del anuncio")}>Copiar texto para anuncio pago</button>
         </div>
         <p className="pn-gris pn-redes-ayuda">En el celular, «Bajar» abre el menú de compartir: elegí <b>Instagram</b> o <b>Facebook</b> para subirla directo (historia o publicación), o <b>Guardar imagen</b> para tenerla en Fotos. Pegá el texto que copiaste. En la historia, poné el link con el sticker de enlace.</p>
         {aviso && <p className="pn-toast" role="status">{aviso}</p>}

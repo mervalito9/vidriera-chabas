@@ -19,7 +19,7 @@ export const MATERIAL_DIR = join(DATA_DIR, "material");
 const MAX_IMAGEN = 1_800_000;
 const JPEG = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/;
 
-interface Guardado { firma: string; textoPosteo: string; textoHistoria: string; armado: string }
+interface Guardado { firma: string; textoPosteo: string; textoHistoria: string; textoAnuncio?: string; armado: string }
 
 const leerGuardado = (id: number): Guardado | null => {
   try { return JSON.parse(readFileSync(join(MATERIAL_DIR, `${id}.json`), "utf8")) as Guardado; } catch { return null; }
@@ -56,7 +56,7 @@ export function guardarMaterial(id: number, cuerpo: Record<string, unknown>): vo
   mkdirSync(MATERIAL_DIR, { recursive: true });
   writeFileSync(join(MATERIAL_DIR, `${id}-posteo.jpg`), posteo);
   writeFileSync(join(MATERIAL_DIR, `${id}-historia.jpg`), historia);
-  const g: Guardado = { firma: firmaRedes(a), textoPosteo: texto(cuerpo.textoPosteo), textoHistoria: texto(cuerpo.textoHistoria), armado: new Date().toISOString() };
+  const g: Guardado = { firma: firmaRedes(a), textoPosteo: texto(cuerpo.textoPosteo), textoHistoria: texto(cuerpo.textoHistoria), textoAnuncio: texto(cuerpo.textoAnuncio), armado: new Date().toISOString() };
   writeFileSync(join(MATERIAL_DIR, `${id}.json`), JSON.stringify(g));
 }
 
@@ -98,12 +98,16 @@ export function feedMaterial(req: IncomingMessage, res: ServerResponse, clave: s
       precio: a.precio,
       moneda: a.moneda,
       pueblo: a.pueblo,
+      reservado: a.reservado,
+      fotos: a.fotos.length,
       publica: a.publica,
       publicado: a.publicadoEn,
       // El link que va en el anuncio: abre la ficha y queda medido como «Anuncio <n>».
       link: `${sitio}/a/${a.id}?de=an${a.id}`,
       imagenPosteo: alDia ? `${sitio}/material/${a.id}-posteo.jpg${v}` : null,
       imagenHistoria: alDia ? `${sitio}/material/${a.id}-historia.jpg${v}` : null,
+      // Para el anuncio pago (lleva su propio botón). textoPosteo es para publicar gratis en Instagram.
+      textoAnuncio: alDia ? g.textoAnuncio || null : null,
       textoPosteo: alDia ? g.textoPosteo : null,
       textoHistoria: alDia ? g.textoHistoria : null,
     };
@@ -112,7 +116,7 @@ export function feedMaterial(req: IncomingMessage, res: ServerResponse, clave: s
     sitio,
     generado: new Date().toISOString(),
     ...(publica ? { filtro: `Solo avisos de: ${publica.slice(0, 60)}` } : {}),
-    reglas: "Usar solo imagenPosteo/imagenHistoria (nunca capturas ni fotos sueltas). Cada anuncio lleva a UN aviso con su link. Si imagenPosteo es null, ese aviso todavía no tiene imágenes: no se promociona.",
+    reglas: "Usar solo imagenPosteo/imagenHistoria (nunca capturas ni fotos sueltas). Cada anuncio lleva a UN aviso con su link. Si imagenPosteo es null, ese aviso todavía no tiene imágenes: no se promociona. En anuncios pagos usar textoAnuncio (textoPosteo es para publicaciones comunes). No promocionar avisos con reservado = true.",
     avisos,
   });
   return true;

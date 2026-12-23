@@ -6,7 +6,7 @@ import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -149,8 +149,14 @@ export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {
   return avisosDemo().find((a) => a.id === id) ?? null;
 }
 
+/** Un aviso que ya no está: qué era, para mostrar parecidos. */
+export async function queEra(id: number): Promise<{ rubro: RubroId; tipo: string; operacion: string; vendido: boolean } | null> {
+  if (!(await conServidor())) return null;
+  return (await pedir<{ era: { rubro: RubroId; tipo: string; operacion: string; vendido: boolean } | null }>("GET", `avisos/${id}/era`)).era;
+}
+
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */
-export const linkContacto = (id: number, pregunta = "") => pedir<{ url: string }>("POST", `avisos/${id}/contacto`, { p: pregunta });
+export const linkContacto = (id: number, pregunta = "", de = "") => pedir<{ url: string }>("POST", `avisos/${id}/contacto${de ? `?de=${encodeURIComponent(de)}` : ""}`, { p: pregunta });
 
 export async function publicar(a: NuevoAviso, aceptaConfirmacionWA = false): Promise<{ id: number; confirmarWA?: boolean }> {
   if (!(await conServidor())) throw new SinServidor();
