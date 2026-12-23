@@ -9,11 +9,11 @@ export function useContacto(a: AvisoPublico) {
   const [estado, setEstado] = useState<"" | "pidiendo" | "listo">("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
-  const pedir = async () => {
+  const pedir = async (pregunta = "") => {
     setEstado("pidiendo");
     setError("");
     try {
-      const r = await linkContacto(a.id);
+      const r = await linkContacto(a.id, pregunta);
       setUrl(r.url);
       setEstado("listo");
       if (MEJORAS) marcarContactado(a.id);

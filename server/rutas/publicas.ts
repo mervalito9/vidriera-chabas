@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { validarAviso, validarBusqueda } from "../../shared/validar.ts";
+import { fmtNum } from "../../shared/texto.ts";
+import type { AvisoPublico } from "../../shared/tipos.ts";
 import { linkWA } from "../../shared/whatsapp.ts";
 import { esAdmin } from "../auth.ts";
 import { MAX_CON_FOTOS, MAX_JSON, MAX_PENDIENTES, MAX_SUBIDAS_A_LA_VEZ, MIN_LIBRE_BYTES, WEB_DIR, sitioDe } from "../config.ts";
@@ -19,6 +21,20 @@ import { filtrosDe, idDe, type Rutas } from "./comun.ts";
 const limiteContacto = crearLimitador(30, 10 * 60_000);
 const limitePublicar = crearLimitador(20, 60 * 60_000); // una agencia puede cargar varios seguidos
 const limiteBusqueda = crearLimitador(10, 60 * 60_000);
+
+/** Preguntas de un toque de la ficha: el navegador manda solo la clave; el texto sale de acá. */
+const PREGUNTAS: Record<string, string> = {
+  ver: "Me interesa. ¿Cuándo se puede ver?",
+  papeles: "¿Tiene los papeles al día para transferir?",
+  permuta: "¿Tomás algo en parte de pago?",
+  requisitos: "¿Qué piden para alquilar?",
+};
+/** El mensaje que le llega al vendedor: qué aviso es (con precio y link, por si tiene varios) y una pregunta concreta. */
+function mensajeContacto(titulo: string, a: AvisoPublico | null, clave: string, link: string): string {
+  const precio = a?.precio ? ` (${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)})` : "";
+  const pregunta = (Object.hasOwn(PREGUNTAS, clave) && PREGUNTAS[clave]) || (a?.reservado ? "Vi que está reservado: si se cae, ¿me avisás?" : "¿Sigue disponible?");
+  return `Hola! Vi tu aviso «${titulo}»${precio} en Vidriera Chabás. ${pregunta}\n${link}`;
+}
 
 let subidasEnCurso = 0;
 /** Avisos recibidos en la última hora, por contenido (huella): para no duplicar un reintento. */
@@ -68,7 +84,8 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       if (!c) throw new ErrorHttp(404, "Este aviso no se puede contactar.");
       // Contar no puede frenar la consulta: si la base falla, el visitante igual recibe el WhatsApp.
       try { if (!esAdmin(req) && !estad.esRobot(req) && estad.registrarContacto(req, id)) datos.sumarContacto(id); } catch (e) { console.error("contar contacto:", e instanceof Error ? e.message : e); }
-      json(res, 200, { url: linkWA(c.telefono, `Hola! Vi tu aviso «${c.titulo}» en Vidriera Chabás. ¿Sigue disponible?`) });
+      const cuerpo = (await leerJson(req, 200).catch(() => null)) as { p?: unknown } | null;
+      json(res, 200, { url: linkWA(c.telefono, mensajeContacto(c.titulo, datos.obtenerPublico(id), typeof cuerpo?.p === "string" ? cuerpo.p : "", `${sitioDe(req)}/a/${id}`)) });
       return true;
     }
   }

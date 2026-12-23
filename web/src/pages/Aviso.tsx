@@ -18,7 +18,7 @@ import { useCarga, useTitulo } from "../hooks.ts";
 import { hayPantallaAnterior, ir } from "../router.ts";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import { categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
-import { MEJORAS, PORTADA_B } from "../pruebas.ts";
+import { FICHA_NUEVA, MEJORAS, PORTADA_B } from "../pruebas.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
 import { slug } from "../../../shared/texto.ts";
 
@@ -91,6 +91,13 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
   const meta = [a.tipo, a.operacion === "alquiler" ? "Alquiler" : "Venta", a.zona].filter(Boolean).join(" · ");
   const bajo = a.precioAnterior !== null && a.precio !== null && a.precio < a.precioAnterior;
 
+  const datosLista = (
+    <ul className="datos">
+      {datosVisibles(a).map((d) => <li key={d}>{d}</li>)}
+      {a.permuta && <li className="ok">Acepta permuta</li>}
+      {a.financia && <li className="ok">Financia</li>}
+    </ul>
+  );
   return (
     <div className="wrap">
       <nav className="crumbs" aria-label="Estás en">
@@ -144,9 +151,10 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
           {bajo && a.precioAnterior !== null && (
             <p className="baja">Bajó de precio: antes {a.moneda === "ARS" ? "$" : "USD"} {fmtNum(a.precioAnterior)}</p>
           )}
-          {MEJORAS && !a.ejemplo && <Compartir a={a} arriba />}
+          {MEJORAS && !FICHA_NUEVA && !a.ejemplo && <Compartir a={a} arriba />}
           {tieneCalendario(a) && <CalendarioAviso a={a} />}
           {a.rubro === "vacaciones" && <p className="seguro-linea"><span aria-hidden="true">🔒</span> Transferí solo a nombre del dueño y nunca el total antes de entrar.</p>}
+          {FICHA_NUEVA && datosLista}
           <Contacto a={a} c={contacto} refBoton={refBoton} />
           {a.publica && (
             <p className="publica">
@@ -154,13 +162,10 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
               <span>Publica <b>{a.publica}</b><small>{QUIEN_TEXTO[a.quien]}</small></span>
             </p>
           )}
-          <ul className="datos">
-            {datosVisibles(a).map((d) => <li key={d}>{d}</li>)}
-            {a.permuta && <li className="ok">Acepta permuta</li>}
-            {a.financia && <li className="ok">Financia</li>}
-          </ul>
+          {!FICHA_NUEVA && datosLista}
           {a.operacion === "alquiler" && a.rubro !== "vacaciones" && <Condiciones a={a} />}
           {a.descripcion && <p className="desc">{a.descripcion}</p>}
+          {FICHA_NUEVA && !a.ejemplo && <Compartir a={a} arriba />}
           {a.rubro === "vacaciones" && <AntesDeSenar />}
           {MAPA_ACTIVO && a.lat !== null && a.lng !== null && (
             <section className="ubicacion" aria-labelledby="ubi-t">
@@ -219,6 +224,14 @@ function BotonWA({ c, corto, quien }: { c: EstadoContacto; corto?: boolean; quie
   );
 }
 
+/** En revisión: preguntas de un toque para quien no sabe cómo arrancar. Las claves las conoce el servidor. */
+const preguntasDe = (a: AvisoPublico): [string, string][] => {
+  const l: [string, string][] = [["ver", "¿Cuándo se puede ver?"]];
+  if (a.operacion === "venta" && (a.rubro === "vehiculos" || a.rubro === "agro")) l.push(["papeles", "¿Papeles al día?"], ["permuta", a.permuta ? "Tengo para permutar" : "¿Tomás permuta?"]);
+  if (a.operacion === "alquiler" && a.rubro !== "vacaciones") l.push(["requisitos", "¿Qué piden para alquilar?"]);
+  return l;
+};
+
 function Contacto({ a, c, refBoton }: { a: AvisoPublico; c: EstadoContacto; refBoton: RefObject<HTMLDivElement | null> }) {
   if (a.ejemplo)
     return (
@@ -231,6 +244,11 @@ function Contacto({ a, c, refBoton }: { a: AvisoPublico; c: EstadoContacto; refB
     <div className="contacto" ref={refBoton}>
       <BotonWA c={c} quien={a.quien} />
       {c.error && <p className="err" role="alert">{c.error}</p>}
+      {FICHA_NUEVA && !a.reservado && c.estado !== "listo" && (
+        <div className="preguntas" role="group" aria-label="O preguntale algo puntual">
+          {preguntasDe(a).map(([k, t]) => <button key={k} type="button" onClick={() => void c.pedir(k)} disabled={c.estado === "pidiendo"}>{t}</button>)}
+        </div>
+      )}
       <p className="small">Hablás directo con quien publicó. Vidriera Chabás no cobra comisión ni participa de la operación.</p>
     </div>
   );

@@ -67,8 +67,8 @@ function paginaCompartir(req: IncomingMessage, res: ServerResponse, id: number, 
   const html = `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo)}</title><meta property="og:type" content="website"><meta property="og:site_name" content="Vidriera Chabás">
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(foto)}"><meta property="og:url" content="${esc(`${sitio}/a/${id}`)}"><meta name="twitter:card" content="summary_large_image"><meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0; url=${esc(destino)}"><link rel="stylesheet" href="/assets/style.css"></head>
-<body><main class="wrap prose"><p><a href="${esc(destino)}">Ver el aviso en Vidriera Chabás</a></p></main></body></html>`;
+<meta http-equiv="refresh" content="0; url=${esc(destino)}"></head>
+<body><main><p><a href="${esc(destino)}">Ver el aviso en Vidriera Chabás</a></p></main></body></html>`;
   enviar(res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" }, Buffer.from(html));
 }
 

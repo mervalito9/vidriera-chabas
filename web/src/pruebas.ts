@@ -32,6 +32,12 @@ export const PRIMERA_VISITA = (() => {
 /** ¿Llegó tocando un anuncio pago? (los links de anuncios llevan ?de=an…) */
 export const VINO_DE_ANUNCIO = /[?&]de=an/.test(window.location.search);
 
+/** En revisión (23/12): ficha con los datos y el botón juntos y preguntas de un toque; y, para quien llega de un anuncio,
+ *  la portada con los avisos primero. Se ve con vidrierachabas.ar/?fichanueva=1 (0 la apaga). */
+export const FICHA_NUEVA = enPrueba("fichanueva");
+if (FICHA_NUEVA) document.documentElement.classList.add("ficha-nueva");
+if (FICHA_NUEVA && VINO_DE_ANUNCIO) document.documentElement.classList.add("de-anuncio");
+
 /** Usados: sección nueva en revisión. Se ve entrando una vez con vidrierachabas.ar/?usados-k7q2=1 (y ?usados-k7q2=0 la apaga). */
 export const USADOS_VISIBLE = USADOS_PUBLICO || enPrueba(CLAVE_PRUEBA_USADOS);
 
