@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { LIMITES } from "../../../../shared/config.ts";
 import { achicarFoto } from "../../fotos.ts";
 
@@ -16,27 +16,32 @@ interface Props {
 
 /** Elegir, sacar y ordenar las fotos. La primera es la de tapa. */
 export function ElegirFotos({ fotos, exigir, error, onCambio, onProcesando, titulo }: Props) {
-  const [procesando, setProcesando] = useState(false);
+  /** "3 de 10" mientras se preparan */
+  const [avance, setAvance] = useState("");
+  const procesando = avance !== "";
+  // Mientras se preparan las nuevas, la persona puede sacar u ordenar las que ya estaban.
+  const ultimas = useRef(fotos);
+  ultimas.current = fotos;
   const [errFoto, setErrFoto] = useState("");
-  const ocupado = (si: boolean) => {
-    setProcesando(si);
-    onProcesando(si);
-  };
 
-  const agregar = async (lista: FileList | null) => {
+  const agregar = async (lista: File[] | null) => {
     if (!lista?.length) return;
     setErrFoto("");
-    ocupado(true);
+    onProcesando(true);
     const nuevas: string[] = [];
-    for (const archivo of Array.from(lista).slice(0, LIMITES.fotos - fotos.length)) {
+    const entran = lista.slice(0, LIMITES.fotos - ultimas.current.length);
+    for (const [i, archivo] of entran.entries()) {
+      setAvance(entran.length > 1 ? `${i + 1} de ${entran.length}` : "…");
       try {
         nuevas.push(await achicarFoto(archivo));
       } catch (e) {
         setErrFoto(e instanceof Error ? e.message : "No se pudo agregar una foto.");
       }
     }
-    ocupado(false);
-    onCambio([...fotos, ...nuevas].slice(0, LIMITES.fotos));
+    if (lista.length > entran.length) setErrFoto(`Entran hasta ${LIMITES.fotos} fotos: las últimas ${lista.length - entran.length} no se agregaron.`);
+    setAvance("");
+    onProcesando(false);
+    onCambio([...ultimas.current, ...nuevas].slice(0, LIMITES.fotos));
   };
 
   const mover = (i: number, a: number) => {
@@ -66,11 +71,11 @@ export function ElegirFotos({ fotos, exigir, error, onCambio, onProcesando, titu
         ))}
         {fotos.length < LIMITES.fotos && (
           <label className="foto-add" htmlFor="f-fotos">
-            <span aria-hidden="true">+</span>{procesando ? "Preparando…" : fotos.length ? "Agregar más" : "Agregar fotos"}
+            <span aria-hidden="true">+</span>{procesando ? `Preparando ${avance}` : fotos.length ? "Agregar más" : "Agregar fotos"}
           </label>
         )}
       </div>
-      <input id="f-fotos" className="sr" type="file" accept="image/*" multiple onChange={(e) => { void agregar(e.target.files); e.target.value = ""; }} />
+      <input id="f-fotos" className="sr" type="file" accept="image/*" multiple onChange={(e) => { void agregar(e.target.files ? Array.from(e.target.files) : null); e.target.value = ""; }} />
       <p className="small">Hasta {LIMITES.fotos} fotos, con luz de día. La primera es la de tapa; con las flechas ‹ › cambiás el orden.</p>
       {(error || errFoto) && <p className="err">{error || errFoto}</p>}
     </fieldset>

@@ -14,7 +14,7 @@ import { PanelMejora, conPropuesta, useMejora } from "./Mejora.tsx";
 import { Titulo, mensajeError, type Accion } from "./comunes.tsx";
 
 export const valoresDe = (a: AvisoAdmin): ValoresForm => ({
-  rubro: a.rubro, tipo: a.tipo, operacion: a.operacion, titulo: a.titulo, precio: a.precio === null ? "" : String(a.precio), moneda: a.moneda,
+  rubro: a.rubro, tipo: a.tipo, operacion: a.operacion, titulo: a.titulo, precio: a.precio === null ? "" : String(a.precio), moneda: a.moneda, monedaElegida: true,
   permuta: a.permuta, financia: a.financia, descripcion: a.descripcion, nombre: a.nombre, telefono: a.telefono, fotos: a.fotos, zona: a.zona, datos: a.datos.join(", "), anunciante: a.anunciante, quien: a.quien || (a.anunciante ? "inmobiliaria" : "dueno"),
   condiciones: a.condiciones ?? CONDICIONES_VACIAS, lat: a.lat, lng: a.lng, foco: a.foco, calendario: a.calendario,
   pueblo: PUEBLOS.includes(a.pueblo) ? a.pueblo : OTRO_PUEBLO, puebloOtro: PUEBLOS.includes(a.pueblo) ? "" : a.pueblo,

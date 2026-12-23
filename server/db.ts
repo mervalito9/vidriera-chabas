@@ -138,12 +138,19 @@ function fotosDe(id: number): string[] {
   return db.prepare("SELECT archivo FROM fotos WHERE aviso_id = ? ORDER BY orden, id").all(id).map((f) => `/fotos/${str((f as Fila).archivo)}`);
 }
 
-function precioAnterior(id: number, actual: number | null): number | null {
-  const filas = db.prepare("SELECT precio FROM precios WHERE aviso_id = ? ORDER BY fecha DESC, id DESC LIMIT 2").all(id) as Fila[];
+/** Registra un cambio de precio. Si el aviso todavía no se publicó es una corrección, no una rebaja: reemplaza al anterior. */
+function anotarPrecio(id: number, pendiente: boolean, precio: number | null, moneda: string): void {
+  if (pendiente) db.prepare("DELETE FROM precios WHERE aviso_id = ?").run(id);
+  db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, precio, moneda);
+}
+
+/** El precio de antes, para «Bajó de precio». Solo en la misma moneda, y no si bajó más de la mitad (es un cero de más corregido). */
+function precioAnterior(id: number, actual: number | null, moneda: string): number | null {
+  const filas = db.prepare("SELECT precio, moneda FROM precios WHERE aviso_id = ? ORDER BY fecha DESC, id DESC LIMIT 2").all(id) as Fila[];
   const previo = filas[1];
   if (!previo || previo.precio === null || actual === null) return null;
   const p = num(previo.precio);
-  return p !== actual ? p : null;
+  return p !== actual && str(previo.moneda) === moneda && actual >= p / 2 ? p : null;
 }
 
 const quienDe = (q: string): Quien => (q === "dueno" || q === "inmobiliaria" || q === "agencia" ? q : "");
@@ -213,7 +220,7 @@ function aPublico(f: Fila): AvisoPublico {
     destacado: num(f.destacado) === 1,
     publicadoEn: publicado,
     venceEn: vence,
-    precioAnterior: precioAnterior(id, precio),
+    precioAnterior: precioAnterior(id, precio, str(f.moneda)),
     condiciones: f.operacion === "alquiler" ? leerCondiciones(str(f.condiciones)) : null,
     foco: leerFoco(str(f.foco)),
     calendario: leerCalendario(str(f.calendario)),
@@ -387,6 +394,7 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
   if (c.estado !== undefined) {
     sets.push("estado = ?");
     args.push(c.estado);
+    if (c.estado === "vendido" && c.reservado === undefined) sets.push("reservado = 0");
     if (c.estado === "publicado" && actual.estado !== "publicado") sets.push("publicado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
   }
   if (c.destacado !== undefined) { sets.push("destacado = ?"); args.push(c.destacado ? 1 : 0); }
@@ -396,7 +404,7 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
   const precioNuevo = c.precio !== undefined ? c.precio : actual.precio;
   const monedaNueva = c.moneda ?? actual.moneda;
   if (precioNuevo !== actual.precio || monedaNueva !== actual.moneda) {
-    db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, precioNuevo, monedaNueva);
+    anotarPrecio(id, actual.estado === "pendiente", precioNuevo, monedaNueva);
   }
   return obtenerAdmin(id);
 }
@@ -433,7 +441,7 @@ export function editarAviso(id: number, a: NuevoAviso, archivosFinal: string[]):
       db.prepare("UPDATE confirmaciones_wa SET estado='contacto modificado: revisar', referencia=lower(hex(randomblob(16))), mensaje=NULL WHERE aviso=?").run(id);
     }
     if (a.precio !== actual.precio || a.moneda !== actual.moneda) {
-      db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, a.precio, a.moneda);
+      anotarPrecio(id, actual.estado === "pendiente", a.precio, a.moneda);
     }
     db.prepare("DELETE FROM fotos WHERE aviso_id = ?").run(id);
     archivosFinal.forEach((archivo, i) => db.prepare("INSERT INTO fotos (aviso_id, archivo, orden) VALUES (?,?,?)").run(id, archivo, i));

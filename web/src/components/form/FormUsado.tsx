@@ -1,11 +1,13 @@
 // Formulario corto para la Feria de usados: primero la foto (una cosa usada sin foto no se vende), después qué es,
 // el precio en pesos y el WhatsApp. Categoría y estado son opcionales. Usa la misma validación que el resto.
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { LIMITES, OTRO_PUEBLO, PUEBLOS, RUBROS } from "../../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso } from "../../../../shared/tipos.ts";
 import { validarAviso } from "../../../../shared/validar.ts";
 import { nombreCorto } from "../../pages/Feria.tsx";
 import { ElegirFotos } from "./ElegirFotos.tsx";
+import { CampoPrecio } from "./CampoPrecio.tsx";
+import { sinEnter } from "./FormAviso.tsx";
 import { aNuevoAviso, type ValoresForm } from "./valores.ts";
 
 const ESTADOS = ["Nuevo sin usar", "Como nuevo", "Usado", "Para arreglar"] as const;
@@ -25,8 +27,12 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
   const [procesando, setProcesando] = useState(false);
   const todos = [...errores, ...erroresServidor];
   const err = (c: string) => todos.find((e) => e.campo === c)?.msg ?? "";
+  // Siempre se escribe sobre lo último: las fotos tardan en prepararse y, mientras, la persona sigue escribiendo.
+  const ultimo = useRef(v);
+  ultimo.current = v;
+  const poner = (c: Partial<ValoresForm>) => { ultimo.current = { ...ultimo.current, ...c }; onCambio(ultimo.current); };
   const set = <K extends keyof ValoresForm>(k: K, valor: ValoresForm[K]) => {
-    onCambio({ ...v, [k]: valor });
+    poner({ [k]: valor } as Partial<ValoresForm>);
     setErrores(errores.filter((e) => e.campo !== k));
   };
 
@@ -37,7 +43,9 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
     const r = validarAviso(aNuevoAviso(listo), { exigirFotos });
     setErrores(r.errores);
     if (!r.ok) {
-      const campo = r.errores[0]?.campo;
+      // Va a lo primero que falta según el orden de esta pantalla.
+      const orden = ["fotos", "titulo", "precio", "pueblo", "nombre", "telefono"];
+      const campo = [...r.errores].sort((x, y) => orden.indexOf(x.campo) - orden.indexOf(y.campo))[0]?.campo;
       document.getElementById(campo === "pueblo" ? "f-pueblo" : `f-${campo}`)?.focus();
       return;
     }
@@ -45,7 +53,7 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
   };
 
   return (
-    <form className="form form-usado" noValidate onSubmit={enviar}>
+    <form className="form form-usado" noValidate onSubmit={enviar} onKeyDown={sinEnter}>
       <ElegirFotos titulo={<>1. Sacale una foto <span className="opc">(mejor 2 o 3, con luz de día)</span></>} fotos={v.fotos} exigir={exigirFotos} error={err("fotos")} onCambio={(f) => set("fotos", f)} onProcesando={setProcesando} />
 
       <div>
@@ -56,8 +64,7 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
 
       <div>
         <label className="lbl" htmlFor="f-precio">3. Precio en pesos</label>
-        <input id="f-precio" type="text" inputMode="numeric" maxLength={12} placeholder="Ej: 40000" autoComplete="off" value={v.precio} aria-invalid={!!err("precio") || undefined} onChange={(e) => set("precio", e.target.value.replace(/\D+/g, ""))} />
-        {err("precio") && <p className="err">{err("precio")}</p>}
+        <CampoPrecio valor={v.precio} moneda="ARS" placeholder="Ej: 40.000" error={err("precio")} onCambio={(d) => set("precio", d)} />
       </div>
 
       <fieldset>

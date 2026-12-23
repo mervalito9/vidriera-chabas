@@ -23,12 +23,18 @@ export class SinServidor extends Error {}
 
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   let res: Response;
-  try {
-    res = await fetch(`api/${ruta}`, {
+  const llamar = () => fetch(`api/${ruta}`, {
       method: metodo,
       credentials: "same-origin",
       headers: cuerpo === undefined ? { "x-vidriera": "1" } : { "x-vidriera": "1", "content-type": "application/json" },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    });
+  try {
+    // Con mala señal se pierde un pedido cada tanto: los de lectura se intentan una vez más antes de dar error.
+    res = await llamar().catch(async (e: unknown) => {
+      if (metodo !== "GET") throw e;
+      await new Promise((ok) => setTimeout(ok, 1200));
+      return llamar();
     });
   } catch {
     throw new ErrorApi(0, "No hay conexión. Revisá internet y probá de nuevo.");
@@ -40,18 +46,12 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
   return datos as T;
 }
 
-// ---------- ¿hay servidor? (se pregunta una sola vez) ----------
+// ---------- ¿hay servidor? ----------
 /** true solo en la versión "vista previa" (npm run build -- --vista-previa): no intenta hablar con el backend. */
 declare const __VISTA_PREVIA__: boolean;
-let hayServidor: Promise<boolean> | null = null;
-export function conServidor(): Promise<boolean> {
-  if (__VISTA_PREVIA__ || window.location.protocol === "file:") return Promise.resolve(false);
-  hayServidor ??= pedir<{ ok: boolean }>("GET", "salud").then(
-    (r) => r.ok === true,
-    () => false,
-  );
-  return hayServidor;
-}
+/** El sitio publicado siempre tiene servidor. Antes se le preguntaba al abrir y, si justo se cortaba la señal, quedaba
+ * mostrando los avisos de ejemplo toda la visita. Si no contesta, cada pantalla dice que no hay conexión. */
+export const conServidor = (): Promise<boolean> => Promise.resolve(!(__VISTA_PREVIA__ || window.location.protocol === "file:"));
 
 // ---------- datos de la vista previa ----------
 let demo: AvisoPublico[] | null = null;

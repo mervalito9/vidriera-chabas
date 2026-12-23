@@ -8,18 +8,19 @@ import { soloDigitos } from "./texto.ts";
 export function telefonoArgentino(texto: string): string {
   let d = soloDigitos(texto);
   if (d.startsWith("00")) d = d.slice(2);
-  if (d.startsWith("54") && d.length >= 12) {
-    d = d.slice(2);
-    if (d.startsWith("9")) d = d.slice(1);
-  }
+  // Ningún código de área empieza con 5 ni con 9: son el 54 del país y el 9 de los celulares.
+  if (d.startsWith("54")) d = d.slice(2);
+  if (d.startsWith("9")) d = d.slice(1);
   if (d.startsWith("0")) d = d.slice(1);
+  // "15 3464 401234": el 15 adelante de todo.
+  if (d.length === 12 && d.startsWith("15")) d = d.slice(2);
   // "3464 15 401234": el 15 va después del código de área (2, 3 o 4 dígitos) y no forma parte del número.
   if (d.length === 12) {
     for (const area of [4, 3, 2]) {
       if (d.slice(area, area + 2) === "15") { d = d.slice(0, area) + d.slice(area + 2); break; }
     }
   }
-  return /^[1-9]\d{9}$/.test(d) ? d : "";
+  return /^(11\d{8}|[23]\d{9})$/.test(d) ? d : "";
 }
 
 // Códigos de área de 3 dígitos (el resto, salvo el 11, tiene 4).

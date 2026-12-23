@@ -6,7 +6,7 @@ export async function achicarFoto(archivo: File): Promise<string> {
     throw new Error("Ese archivo no es una foto.");
   }
   const bmp = await createImageBitmap(archivo).catch(() => {
-    throw new Error("No se pudo leer esa foto. Probá con otra.");
+    throw new Error(/hei[cf]/i.test(archivo.type + archivo.name) ? "Este celular no puede leer esa foto (formato HEIC). Mandala por WhatsApp y la cargamos nosotros." : "No se pudo leer una de las fotos. Probá con otra.");
   });
   const escala = Math.min(1, LIMITES.fotoLado / Math.max(bmp.width, bmp.height));
   const lienzo = document.createElement("canvas");

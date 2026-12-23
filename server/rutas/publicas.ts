@@ -1,4 +1,5 @@
 // API pública: listar y ver avisos, pedir el contacto, publicar y dejar una búsqueda.
+import { createHash } from "node:crypto";
 import { readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { validarAviso, validarBusqueda } from "../../shared/validar.ts";
@@ -16,10 +17,12 @@ import { notificar } from "../notificar.ts";
 import { filtrosDe, idDe, type Rutas } from "./comun.ts";
 
 const limiteContacto = crearLimitador(30, 10 * 60_000);
-const limitePublicar = crearLimitador(6, 60 * 60_000);
+const limitePublicar = crearLimitador(20, 60 * 60_000); // una agencia puede cargar varios seguidos
 const limiteBusqueda = crearLimitador(10, 60 * 60_000);
 
 let subidasEnCurso = 0;
+/** Avisos recibidos en la última hora, por contenido (huella): para no duplicar un reintento. */
+const recibidos = new Map<string, { id: number; hora: number }>();
 function hayLugar(): boolean {
   try {
     const s = statfsSync(FOTOS_DIR);
@@ -79,9 +82,15 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       const confirmarWA = waActivo && (cuerpo as { aceptaConfirmacionWA?: boolean } | null)?.aceptaConfirmacionWA === true;
       const r = validarAviso(cuerpo, { exigirFotos: true });
       if (!r.ok) throw new ErrorHttp(422, "Revisá los datos marcados.", r.errores);
+      // Si se cortó la señal justo al enviar, la persona toca otra vez: el mismo aviso no se carga dos veces.
+      const huella = createHash("sha256").update(JSON.stringify(r.valor)).digest("hex");
+      const repetido = recibidos.get(huella);
+      if (repetido && Date.now() - repetido.hora < 60 * 60_000) { json(res, 201, { id: repetido.id, confirmarWA }); return true; }
       const archivos = guardarFotos(r.valor.fotos);
       // "Publicado por" lo pone solo el panel: un vecino no puede decir que es una inmobiliaria.
       const id = datos.crearAviso({ ...r.valor, anunciante: "", quien: "dueno" }, archivos, { estado: "pendiente", confirmarWA });
+      recibidos.set(huella, { id, hora: Date.now() });
+      if (recibidos.size > 200) recibidos.delete(recibidos.keys().next().value ?? "");
       json(res, 201, { id, confirmarWA });
       notificar.avisoNuevo(r.valor, id, sitioDe(req));
       mejorarEnSegundoPlano(id);

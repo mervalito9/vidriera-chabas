@@ -1,5 +1,5 @@
 // Formulario de aviso: lo usan "Publicá gratis" (el vecino) y el panel (Felipe, con más campos: avanzado).
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { USADOS_VISIBLE } from "../../pruebas.ts";
 import { DESTINOS, LIMITES, OTRO_PUEBLO, PUEBLOS, RUBRO_IDS, RUBROS } from "../../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso } from "../../../../shared/tipos.ts";
@@ -13,12 +13,19 @@ import { DatosGuiados } from "./DatosGuiados.tsx";
 import { ElegirFotos } from "./ElegirFotos.tsx";
 import { Encuadre } from "./Encuadre.tsx";
 import { EditorCalendario } from "../Calendario.tsx";
-import { aNuevoAviso, monedaSugerida, type ValoresForm } from "./valores.ts";
-
-/** Tipos de inmueble donde no se pregunta por mascotas ni muebles. */
-const NO_VIVIENDA = ["Galpón o local", "Terreno"];
+import { CampoPrecio } from "./CampoPrecio.tsx";
+import { NO_VIVIENDA, aNuevoAviso, listaDatos, monedaSugerida, type ValoresForm } from "./valores.ts";
+import { leerGuiados } from "../../../../shared/datosGuiados.ts";
 
 export { mensajeWhatsApp, valoresIniciales, type ValoresForm } from "./valores.ts";
+
+/** «Ir» en el teclado del celular no manda el aviso a medio llenar: solo cierra el teclado. */
+export const sinEnter = (e: KeyboardEvent<HTMLFormElement>) => {
+  const t = e.target;
+  if (e.key !== "Enter" || !(t instanceof HTMLInputElement) || ["checkbox", "radio", "file"].includes(t.type)) return;
+  e.preventDefault();
+  t.blur();
+};
 
 interface Props {
   valores: ValoresForm;
@@ -41,8 +48,12 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
   const [procesando, setProcesando] = useState(false);
   const todos = [...errores, ...erroresServidor];
   const err = (c: string) => todos.find((e) => e.campo === c)?.msg ?? "";
+  // Siempre se escribe sobre lo último: las fotos tardan en prepararse y, mientras, la persona sigue escribiendo.
+  const ultimo = useRef(v);
+  ultimo.current = v;
+  const poner = (c: Partial<ValoresForm>) => { ultimo.current = { ...ultimo.current, ...c }; onCambio(ultimo.current); };
   const set = <K extends keyof ValoresForm>(k: K, valor: ValoresForm[K]) => {
-    onCambio({ ...v, [k]: valor });
+    poner({ [k]: valor } as Partial<ValoresForm>);
     if (errores.length) setErrores(errores.filter((e) => e.campo !== k));
   };
   const R = v.rubro ? RUBROS[v.rubro] : null;
@@ -61,7 +72,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
   };
 
   return (
-    <form className="form" noValidate onSubmit={enviar}>
+    <form className="form" noValidate onSubmit={enviar} onKeyDown={sinEnter}>
       <fieldset>
         <legend>{avanzado ? "1. ¿Qué es?" : "1. ¿Qué querés publicar?"}</legend>
         <div className="rubro-pick">
@@ -72,7 +83,9 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
                   const op = r === "vacaciones" ? "alquiler" : r === "inmuebles" ? v.operacion : "venta";
                   // Vacaciones: el lugar es un destino (se escribe); al volver a otro rubro, se elige de nuevo el pueblo.
                   const lugar = r === "vacaciones" ? { pueblo: OTRO_PUEBLO, puebloOtro: v.rubro === "vacaciones" ? v.puebloOtro : "" } : v.rubro === "vacaciones" ? { pueblo: "", puebloOtro: "" } : {};
-                  onCambio({ ...v, ...lugar, rubro: r, tipo: RUBROS[r].tipos.includes(v.tipo) ? v.tipo : "", operacion: op, moneda: monedaSugerida(r, op, v), ...(r === "vacaciones" || r === "usados" ? { permuta: false, financia: false } : {}) });
+                  // Lo que se cargó para el rubro anterior (año, kilómetros, dormitorios…) no pasa al nuevo.
+                  const datos = r === v.rubro ? v.datos : leerGuiados(v.rubro, listaDatos(v.datos)).resto.join(", ");
+                  poner({ ...lugar, datos, ...(r === "inmuebles" ? {} : { lat: null, lng: null }), rubro: r, tipo: RUBROS[r].tipos.includes(v.tipo) ? v.tipo : "", operacion: op, moneda: monedaSugerida(r, op, v), ...(r === "vacaciones" || r === "usados" ? { permuta: false, financia: false } : {}) });
                   setErrores(errores.filter((x) => x.campo !== "rubro"));
                 }} />
               <span><IconoRubro rubro={r} color="#17150F" />{r === "inmuebles" ? "Inmueble" : r === "vehiculos" ? "Vehículo" : r === "vacaciones" ? "Vacaciones" : r === "usados" ? "Usado" : "Maquinaria agro"}</span>
@@ -96,7 +109,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
             <span className="lbl" id="opL">¿Venta o alquiler?</span>
             <div className="seg dos" role="radiogroup" aria-labelledby="opL">
               {(["venta", "alquiler"] as const).map((o) => (
-                <label key={o}><input type="radio" name="operacion" checked={v.operacion === o} onChange={() => onCambio({ ...v, operacion: o, moneda: monedaSugerida(v.rubro, o, v) })} /><span>{o === "venta" ? "Venta" : "Alquiler"}</span></label>
+                <label key={o}><input type="radio" name="operacion" checked={v.operacion === o} onChange={() => poner({ operacion: o, moneda: monedaSugerida(v.rubro, o, v) })} /><span>{o === "venta" ? "Venta" : "Alquiler"}</span></label>
               ))}
             </div>
           </div>
@@ -117,7 +130,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
           <label className="lbl" htmlFor="f-pueblo-otro">¿Dónde queda?</label>
           <p className="small">La ciudad o el lugar de veraneo. Ej: Villa Gesell, Carlos Paz, Federación.</p>
           <input id="f-pueblo-otro" type="text" maxLength={40} autoComplete="off" list="destinos" placeholder="Ej: Villa Gesell" value={v.puebloOtro}
-            aria-invalid={!!err("pueblo") || undefined} onChange={(e) => { onCambio({ ...v, pueblo: OTRO_PUEBLO, puebloOtro: e.target.value }); setErrores(errores.filter((x) => x.campo !== "pueblo")); }} />
+            aria-invalid={!!err("pueblo") || undefined} onChange={(e) => { poner({ pueblo: OTRO_PUEBLO, puebloOtro: e.target.value }); setErrores(errores.filter((x) => x.campo !== "pueblo")); }} />
           <datalist id="destinos">{DESTINOS.map((d) => <option key={d} value={d} />)}</datalist>
           {err("pueblo") && <p className="err">Escribí dónde queda (la ciudad o el lugar).</p>}
         </div>
@@ -137,7 +150,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
           <div className="pueblo-otro">
             <label className="lbl" htmlFor="f-pueblo-otro">Nombre del pueblo</label>
             <input id="f-pueblo-otro" type="text" maxLength={40} autoComplete="off" placeholder="Ej: Arequito" value={v.puebloOtro}
-              aria-invalid={!!err("pueblo") || undefined} onChange={(e) => { onCambio({ ...v, puebloOtro: e.target.value }); setErrores(errores.filter((x) => x.campo !== "pueblo")); }} />
+              aria-invalid={!!err("pueblo") || undefined} onChange={(e) => { poner({ puebloOtro: e.target.value }); setErrores(errores.filter((x) => x.campo !== "pueblo")); }} />
           </div>
         )}
         {err("pueblo") && <p className="err">{err("pueblo")}</p>}
@@ -146,14 +159,13 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
 
       <div className="dos-col">
         <div>
-          <label className="lbl" htmlFor="f-precio">Precio <span className="opc">(solo números)</span></label>
-          <input id="f-precio" type="text" inputMode="numeric" maxLength={12} placeholder="Ej: 15000" autoComplete="off" value={v.precio}
-            aria-invalid={!!err("precio") || undefined} onChange={(e) => set("precio", e.target.value.replace(/\D+/g, ""))} />
-          {err("precio") && <p className="err">{err("precio")}</p>}
+          <label className="lbl" htmlFor="f-precio">Precio <span className="opc">(opcional)</span></label>
+          <CampoPrecio valor={v.precio} moneda={v.moneda} alquiler={v.operacion === "alquiler"} placeholder="Ej: 15.000" error={err("precio")} onCambio={(d) => set("precio", d)} />
+          {v.rubro === "vacaciones" && v.precio && !/precio por /i.test(v.datos) && <p className="small consejo">Elegí más abajo si el precio es por noche, por semana, por quincena o por mes.</p>}
         </div>
         <div>
           <label className="lbl" htmlFor="f-moneda">Moneda</label>
-          <select id="f-moneda" value={v.moneda} onChange={(e) => set("moneda", e.target.value === "ARS" ? "ARS" : "USD")}>
+          <select id="f-moneda" value={v.moneda} onChange={(e) => poner({ moneda: e.target.value === "ARS" ? "ARS" : "USD", monedaElegida: true })}>
             <option value="USD">Dólares (USD)</option>
             <option value="ARS">Pesos ($)</option>
           </select>
@@ -166,7 +178,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
       {v.rubro && <DatosGuiados key={v.rubro} rubro={v.rubro} datos={v.datos} onCambio={(d) => set("datos", d)} />}
       {v.rubro === "vacaciones" && <EditorCalendario valor={v.calendario} onCambio={(c) => set("calendario", c)} />}
       {MAPA_ACTIVO && v.rubro === "inmuebles" && (
-        <MarcarUbicacion lat={v.lat} lng={v.lng} pueblo={v.pueblo} onCambio={(lat, lng) => onCambio({ ...v, lat, lng })} />
+        <MarcarUbicacion lat={v.lat} lng={v.lng} pueblo={v.pueblo} onCambio={(lat, lng) => poner({ lat, lng })} />
       )}
       {v.rubro === "inmuebles" && v.operacion === "alquiler" && (
         <CondicionesAlquiler valor={v.condiciones} esVivienda={!NO_VIVIENDA.includes(v.tipo)} onCambio={(c) => set("condiciones", c)} />
@@ -196,7 +208,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
         <legend>{avanzado ? "4. Cliente: quién publica" : "4. Tus datos"}</legend>
         {avanzado && (
           <>
-            <ElegirCliente clientes={clientes} onElegir={(c) => onCambio({ ...v, nombre: c.nombre, telefono: c.telefono, anunciante: c.anunciante, quien: c.quien || "dueno" })} />
+            <ElegirCliente clientes={clientes} onElegir={(c) => poner({ nombre: c.nombre, telefono: c.telefono, anunciante: c.anunciante, quien: c.quien || "dueno" })} />
             <span className="lbl" id="quienL">¿Quién es?</span>
             <div className="seg" role="radiogroup" aria-labelledby="quienL">
               {QUIENES.map(([q, t]) => (

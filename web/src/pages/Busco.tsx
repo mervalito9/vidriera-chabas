@@ -35,12 +35,13 @@ export function Busco() {
     e.preventDefault();
     const r = validarBusqueda(b);
     setErrores(r.errores);
-    if (!r.ok) return;
+    if (!r.ok) { window.setTimeout(() => document.querySelector<HTMLElement>("main [aria-invalid], .form [aria-invalid]")?.focus(), 0); return; }
     setEstado("enviando");
     setError("");
     try {
       await guardarBusqueda(r.valor);
       setEstado("ok");
+      window.scrollTo(0, 0);
     } catch (x) {
       if (x instanceof SinServidor) setEstado("whatsapp");
       else {

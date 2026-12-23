@@ -156,3 +156,15 @@ test("calendario de vacaciones: marcar, liberar, días libres y filtro por fecha
   assert.equal(estadoDia(q, `${y}-06-05`), "", "fuera de la temporada no dice nada");
   assert.equal(limpiarCalendario({ ocupado: [["mal", "x"], [`${y}-02-01`, `${y}-02-03`]] })?.ocupado.length, 1);
 });
+
+test("leerPrecio: como lo escribe la gente", async () => {
+  const { leerPrecio, precioEnPalabras } = await import("../shared/precio.ts");
+  for (const [t, d] of [["15.000,50", "15000"], ["15.000.000,00", "15000000"], ["1,5 millones", "1500000"], ["1.5 millones", "1500000"], ["8 palos", "8000000"], ["450 mil", "450000"], ["$ 8.500.000", "8500000"], ["0", ""], ["", ""], ["USD 18.000", "18000"], ["1.500 millones", "1500000000"], ["1.00", "100"], ["85 mil km", "85000"]]) assert.equal(leerPrecio(t!), d, t);
+  assert.equal(precioEnPalabras("8500000"), "8 millones 500 mil");
+  assert.equal(precioEnPalabras("1000000"), "1 millón");
+  assert.equal(precioEnPalabras("8500123"), "");
+});
+
+test("telefonoArgentino: incompletos no pasan y el 15 o el 9 adelante sí", () => {
+  for (const [t, d] of [["15 3464 401234", "3464401234"], ["9 3464 401234", "3464401234"], ["+54 9 3464 40-1", ""], ["1540123456", ""], ["0800 555 1234", ""], ["+54 3464 401234", "3464401234"], ["11 4567 8901", "1145678901"]]) assert.equal(telefonoArgentino(t!), d, t);
+});

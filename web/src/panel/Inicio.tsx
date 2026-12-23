@@ -23,6 +23,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
   const hoy = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   const pend = avisos?.filter((a) => a.estado === "pendiente") ?? [];
   const publicados = avisos?.filter((a) => a.estado === "publicado") ?? [];
+  const aLaVista = publicados.filter((a) => Date.parse(a.venceEn) > Date.now());
   const vencen = publicados.filter((a) => diasHasta(a.venceEn) <= 7).sort((a, b) => Date.parse(a.venceEn) - Date.parse(b.venceEn));
   // Pedidos de Se busca que llegaron y todavía no se muestran: se publican desde acá mismo.
   const nuevas = busquedas?.filter((b) => !b.publicaDesde && (esNueva(b.creadoEn) || b.permiso)) ?? [];
@@ -58,7 +59,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
             {nuevas.length > 4 && <a className="pn-tarea" href={ir("admin", "busquedas")}><b>{nuevas.length - 4}</b><span>búsquedas más esperando</span><em>Ver →</em></a>}
             {vencen.slice(0, 3).map((a) => (
               <button key={a.id} type="button" className="pn-tarea" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>
-                <b>!</b><span>{diasHasta(a.venceEn) <= 0 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
+                <b>!</b><span>{Date.parse(a.venceEn) < Date.now() ? "vencido, ya no se ve" : diasHasta(a.venceEn) <= 1 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
             ))}
           </div>
         )}
@@ -86,7 +87,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
       {e && <LoQueVeo r={e} />}
 
       <div className="pn-nums">
-        <Num t="Avisos publicados" v={fmtNum(publicados.length)} pie={`${publicados.filter((a) => a.rubro === "vehiculos").length} vehículos · ${publicados.filter((a) => a.rubro === "inmuebles").length} inmuebles`} />
+        <Num t="Avisos publicados" v={fmtNum(aLaVista.length)} pie={`${aLaVista.filter((a) => a.rubro === "vehiculos").length} vehículos · ${aLaVista.filter((a) => a.rubro === "inmuebles").length} inmuebles`} />
         <Num t="Disco" v={act ? `${Math.round(act.salud.baseMB + act.salud.fotosMB)} MB` : "–"} pie={act ? `de ${act.salud.limiteMB} MB` : ""} barra={act ? (act.salud.baseMB + act.salud.fotosMB) / act.salud.limiteMB : undefined} />
       </div>
     </>

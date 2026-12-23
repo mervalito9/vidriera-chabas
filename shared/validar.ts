@@ -8,6 +8,11 @@ import { recortar, slug, soloDigitos } from "./texto.ts";
 import { telefonoArgentino } from "./whatsapp.ts";
 
 const MSG_TELEFONO = "Escribí tu WhatsApp con código de área, por ejemplo 3464 40-1234.";
+/** En el pueblo se suele dar el número sin el código de área: se lo decimos con su propio número. */
+const msgTelefono = (t: unknown): string => {
+  const d = soloDigitos(t).replace(/^15(?=\d{6}$)/, "");
+  return d.length === 6 ? `Falta el código de área. Si es de Chabás, escribí 3464 ${d}.` : MSG_TELEFONO;
+};
 
 /** Pueblo de un aviso: si coincide con uno de la lista (aunque esté escrito sin tilde), queda con el nombre de la lista. */
 export function normalizarPueblo(texto: unknown): string {
@@ -55,7 +60,7 @@ export function validarAviso(entrada: unknown, opciones: { exigirFotos: boolean 
   const operacion = rubro === "vacaciones" || (rubro === "inmuebles" && e.operacion === "alquiler") ? "alquiler" : "venta";
   const titulo = recortar(e.titulo, LIMITES.titulo);
   const precioTxt = soloDigitos(e.precio).slice(0, 12);
-  const precio = precioTxt ? Number(precioTxt) : null;
+  const precio = Number(precioTxt) || null; // vacío o 0 = "Consultar precio"
   const moneda = e.moneda === "ARS" ? "ARS" : "USD";
   const pueblo = normalizarPueblo(e.pueblo);
   const zona = recortar(e.zona, 60);
@@ -80,7 +85,7 @@ export function validarAviso(entrada: unknown, opciones: { exigirFotos: boolean 
   if (titulo.length < 4) errores.push({ campo: "titulo", msg: "Escribí un título corto (qué es)." });
   if (precio !== null && (precio <= 0 || !Number.isSafeInteger(precio))) errores.push({ campo: "precio", msg: "El precio tiene que ser un número." });
   if (!nombre) errores.push({ campo: "nombre", msg: "Escribí tu nombre." });
-  if (!telefono) errores.push({ campo: "telefono", msg: MSG_TELEFONO });
+  if (!telefono) errores.push({ campo: "telefono", msg: msgTelefono(e.telefono) });
   if (opciones.exigirFotos && fotos.length === 0) errores.push({ campo: "fotos", msg: "Agregá al menos una foto." });
 
   return {

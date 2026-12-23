@@ -1477,3 +1477,8 @@ button.cal-dia { cursor: pointer; }
   .mejoras .pb-rapidos { margin: 2px 0 0; }
 }
 @media (max-width: 699px) and (max-height: 760px) { .pb-lista .pb-ph { aspect-ratio: 2 / 1; } }
+
+/* Publicar: borrador recuperado y resumen al terminar */
+.borrador-aviso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: #FFF6DA; font-size: .92rem; }
+.listo-aviso { display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; background: var(--papel); }
+.listo-aviso span { font-size: .9rem; color: var(--tinta-2); }

@@ -210,7 +210,7 @@ export function FilaAviso({ a, elegido, onElegir, menuAbierto, onMenu, accion }:
       <span role="cell" className="pn-c-estado"><span className={`pn-chip ${estado[1]}`}>{estado[0]}</span></span>
       <span role="cell" className="der pn-c-n"><span className="pn-solo-cel">Vistas </span>{a.vistas}</span>
       <span role="cell" className="der pn-c-n"><span className="pn-solo-cel">Contactos </span><b>{a.contactos}</b></span>
-      <span role="cell" className={`pn-c-vence${a.estado === "publicado" && dias <= 7 ? " pronto" : ""}`}>{a.estado === "publicado" ? (dias <= 0 ? "Vence hoy" : `en ${dias} días`) : fmtFecha(new Date(a.publicadoEn || a.creadoEn))}</span>
+      <span role="cell" className={`pn-c-vence${a.estado === "publicado" && dias <= 7 ? " pronto" : ""}`}>{a.estado === "publicado" ? (Date.parse(a.venceEn) < Date.now() ? "Vencido: no se ve" : dias <= 1 ? "Vence hoy" : `en ${dias} días`) : fmtFecha(new Date(a.publicadoEn || a.creadoEn))}</span>
       <span role="cell" className="pn-c-acc">
         <a className="pn-btn pn-btn-line pn-btn-chico" href={ir("admin", `editar-${a.id}`)}>Editar</a>
         <MenuAviso a={a} abierto={menuAbierto} onAbrir={onMenu} accion={accion} />

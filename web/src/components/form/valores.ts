@@ -12,6 +12,8 @@ export interface ValoresForm {
   titulo: string;
   precio: string;
   moneda: "USD" | "ARS";
+  /** true si la moneda la eligió la persona (o ya venía guardada): entonces no se la cambiamos sola */
+  monedaElegida?: boolean;
   permuta: boolean;
   financia: boolean;
   descripcion: string;
@@ -46,14 +48,14 @@ export const valoresIniciales = (rubro: RubroId | ""): ValoresForm => {
   const v = base(rubro);
   // Vacaciones: siempre alquiler, en pesos, y el lugar se escribe (es un destino, no un pueblo de la zona).
   if (rubro === "vacaciones") return { ...v, operacion: "alquiler", moneda: "ARS", pueblo: OTRO_PUEBLO };
-  return rubro === "usados" ? { ...v, moneda: "ARS" } : v;
+  return { ...v, moneda: monedaSugerida(rubro, "venta", v) };
 };
 
 
 /** Moneda que se usa en la zona para cada cosa (casas en venta y maquinaria en dólares; autos y alquileres en pesos).
- * Si ya escribió un precio, no se la cambiamos. */
-export function monedaSugerida(rubro: RubroId | "", operacion: "venta" | "alquiler", v: Pick<ValoresForm, "precio" | "moneda">): "USD" | "ARS" {
-  if (v.precio) return v.moneda;
+ * Si la eligió la persona, no se la cambiamos. */
+export function monedaSugerida(rubro: RubroId | "", operacion: "venta" | "alquiler", v: Pick<ValoresForm, "moneda" | "monedaElegida">): "USD" | "ARS" {
+  if (v.monedaElegida) return v.moneda;
   return (rubro === "inmuebles" && operacion === "venta") || rubro === "agro" ? "USD" : "ARS"; // vacaciones: pesos
 }
 
@@ -62,7 +64,14 @@ export const listaDatos = (texto: string) => texto.split(",").map((d) => d.trim(
 /** El pueblo que quedó elegido (el de la lista o el que escribió en "Otro"). */
 export const puebloElegido = (v: ValoresForm): string => (v.pueblo === OTRO_PUEBLO ? v.puebloOtro.trim() : v.pueblo);
 
-export const aNuevoAviso = (v: ValoresForm): unknown => ({ ...v, pueblo: puebloElegido(v), precio: v.precio, datos: listaDatos(v.datos), zona: v.zona });
+/** Tipos de inmueble donde no se pregunta por mascotas ni muebles. */
+export const NO_VIVIENDA = ["Galpón o local", "Terreno"];
+
+export const aNuevoAviso = (v: ValoresForm): unknown => ({
+  ...v, pueblo: puebloElegido(v), precio: v.precio, datos: listaDatos(v.datos), zona: v.zona,
+  // Si pasó de casa a terreno, lo de mascotas y muebles ya no va (en pantalla tampoco se ve).
+  condiciones: NO_VIVIENDA.includes(v.tipo) ? { ...v.condiciones, mascotas: null, amoblado: null } : v.condiciones,
+});
 
 /** Mensaje de WhatsApp con todos los datos (se usa cuando no hay servidor o si la persona prefiere mandarlo así). */
 export function mensajeWhatsApp(v: ValoresForm): string {

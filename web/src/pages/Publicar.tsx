@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { borrarBorrador, guardarFotosBorrador, guardarTexto, leerFotosBorrador, leerTexto, tieneAlgo } from "../borrador.ts";
 import { RUBROS, WA_NUMERO, diasDeVigencia } from "../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
@@ -14,11 +15,46 @@ export function Publicar({ rubro }: { rubro: string }) {
   useTitulo("Publicar gratis");
   const servidor = useCarga(() => conServidor(), []);
   const hayServidor = servidor.estado === "listo" && servidor.datos;
-  const [v, setV] = useState<ValoresForm>(() => valoresIniciales(rubro in RUBROS ? (rubro as RubroId) : ""));
+  const rubroInicial = Object.hasOwn(RUBROS, rubro) ? (rubro as RubroId) : "";
+  // Si había dejado un aviso a medias (recargó, volvió atrás), sigue donde estaba. Si ahora entró a publicar otra cosa, no.
+  const [previo, setPrevio] = useState<ValoresForm | null>(() => {
+    const b = leerTexto();
+    return b && (!rubroInicial || !b.rubro || b.rubro === rubroInicial) ? b : null;
+  });
+  const [v, setV] = useState<ValoresForm>(() => (previo ? { ...valoresIniciales(rubroInicial), ...previo } : valoresIniciales(rubroInicial)));
+  const fotosGuardadas = useRef(v.fotos);
+  useEffect(() => {
+    if (previo) void leerFotosBorrador().then((f) => { if (f.length) setV((x) => (x.fotos.length ? x : { ...x, fotos: (fotosGuardadas.current = f) })); });
+  }, []);
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<ErrorCampo[]>([]);
   const [error, setError] = useState("");
   const [resultado, setResultado] = useState<{ tipo: "ok"; id: number; confirmarWA?: boolean } | { tipo: "whatsapp" } | null>(null);
+  useEffect(() => { if (resultado?.tipo !== "ok" && tieneAlgo(v)) guardarTexto(v); }, [v, resultado]);
+  useEffect(() => {
+    if (v.fotos === fotosGuardadas.current) return;
+    fotosGuardadas.current = v.fotos;
+    guardarFotosBorrador(v.fotos);
+  }, [v.fotos]);
+  const cambiar = (n: ValoresForm) => { setV(n); if (errores.length) setErrores([]); };
+  /** Formulario vacío. «Otro aviso» conserva nombre, WhatsApp y pueblo, que son los mismos. */
+  const vaciar = (otro: boolean) => {
+    borrarBorrador();
+    setPrevio(null);
+    const n = valoresIniciales(otro ? "" : rubroInicial);
+    setV(otro ? { ...n, nombre: v.nombre, telefono: v.telefono, ...(v.rubro === "vacaciones" ? {} : { pueblo: v.pueblo, puebloOtro: v.puebloOtro }) } : n);
+    setErrores([]);
+    setError("");
+    setResultado(null);
+    window.scrollTo(0, 0);
+  };
+  // Con «¡Listo!» en pantalla, tocar «Publicar gratis» en el menú no cambia la dirección: hay que empezar de nuevo acá.
+  useEffect(() => {
+    if (resultado?.tipo !== "ok") return;
+    const al = (e: MouseEvent) => { if (e.target instanceof Element && e.target.closest('a[href^="#publicar"]')) vaciar(true); };
+    document.addEventListener("click", al);
+    return () => document.removeEventListener("click", al);
+  }, [resultado]);
   const linkMensaje = linkWA(WA_NUMERO, mensajeWhatsApp(v));
 
   const enviar = async (a: NuevoAviso) => {
@@ -32,6 +68,7 @@ export function Publicar({ rubro }: { rubro: string }) {
     try {
       const r = await publicar(a, true);
       setResultado({ tipo: "ok", id: r.id, confirmarWA: r.confirmarWA });
+      borrarBorrador();
       window.scrollTo(0, 0);
     } catch (e) {
       if (e instanceof SinServidor) setResultado({ tipo: "whatsapp" });
@@ -49,10 +86,12 @@ export function Publicar({ rubro }: { rubro: string }) {
       <div className="wrap prose listo">
         <img src="assets/img/isotipo-claro.svg" alt="" width={80} height={91} />
         <h1>¡Listo! Recibimos <em>tu aviso.</em></h1>
-        <p>{resultado.confirmarWA ? "Recibimos tu aviso. Revisá tu WhatsApp para responder la confirmación. La publicación queda pendiente de revisión." : "Lo revisamos y, cuando esté publicado, te avisamos por WhatsApp."}</p>
+        <p>{resultado.confirmarWA ? "Recibimos tu aviso. Revisá tu WhatsApp para responder la confirmación. La publicación queda pendiente de revisión." : "Lo reviso y, cuando esté publicado, te aviso por WhatsApp."}</p>
+        <p className="listo-aviso"><b>{v.titulo.trim()}</b><span>Aviso n.º {resultado.id} · pendiente de revisión</span></p>
         {!resultado.confirmarWA && numeroWA(WA_NUMERO) && (
           <p><a className="btn btn-wa" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola! Acabo de mandar mi aviso (n.º ${resultado.id}) en Vidriera Chabás.`)}>Avisarle a Vidriera por WhatsApp</a></p>
         )}
+        <p><button type="button" className="btn btn-main" onClick={() => vaciar(true)}>Publicar otro aviso</button></p>
         <p><a className="btn btn-line" href={ir("inicio")}>Volver al inicio</a></p>
       </div>
     );
@@ -63,7 +102,10 @@ export function Publicar({ rubro }: { rubro: string }) {
         <h1>{v.rubro === "usados" ? <>Vendé lo que <em>no usás.</em></> : <>Publicá tu aviso <em>gratis.</em></>}</h1>
         <p>{hayServidor ? "Completá estos datos, agregá las fotos y listo: lo revisamos y queda publicado. Sin comisión." : "Completá estos datos y tocá el botón: se abre WhatsApp con el mensaje listo. Después mandás las fotos por ahí mismo. Sin comisión."}</p>
       </div>
-      {PORTADA_NUEVA && hayServidor && !resultado && (
+      {previo && !resultado && (
+        <p className="borrador-aviso" role="status"><span>Seguís con el aviso que habías empezado.</span><button type="button" className="linkbtn" onClick={() => vaciar(false)}>Empezar de cero</button></p>
+      )}
+      {PORTADA_NUEVA && hayServidor && !resultado && !previo && (
         <div className="como-publicar">
           <ol>
             <li><b>Completás esto</b> desde el celular: qué es, fotos, precio y tu WhatsApp. Son 2 minutos.</li>
@@ -84,16 +126,16 @@ export function Publicar({ rubro }: { rubro: string }) {
           <button type="button" className="linkbtn" onClick={() => setResultado(null)}>← Corregir datos</button>
         </div>
       ) : v.rubro === "usados" ? (
-        <FormUsado valores={v} onCambio={setV} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
+        <FormUsado valores={v} onCambio={cambiar} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
           pie={<>
             {error && <p className="form-err" role="alert">{error}</p>}
-            <p className="small">Lo revisamos antes de publicarlo. Dura {diasDeVigencia("usados")} días y es gratis. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
-            <button type="button" className="linkbtn" onClick={() => setV(valoresIniciales(""))}>¿Es un auto, una casa o maquinaria? Publicalo acá</button>
+            <p className="small">Lo revisamos antes de publicarlo. Dura {diasDeVigencia("usados")} días y es gratis. <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> · <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a></p>
+            <button type="button" className="linkbtn" onClick={() => setV((x) => ({ ...valoresIniciales(""), titulo: x.titulo, precio: x.precio, descripcion: x.descripcion, fotos: x.fotos, nombre: x.nombre, telefono: x.telefono, pueblo: x.pueblo, puebloOtro: x.puebloOtro }))}>¿Es un auto, una casa o maquinaria? Publicalo acá</button>
           </>} />
       ) : (
         <FormAviso
           valores={v}
-          onCambio={setV}
+          onCambio={cambiar}
           onEnviar={(a) => void enviar(a)}
           exigirFotos={!!hayServidor}
           enviando={enviando}
@@ -105,7 +147,7 @@ export function Publicar({ rubro }: { rubro: string }) {
               {hayServidor && numeroWA(WA_NUMERO) && (
                 <p className="ayuda">¿Te cuesta cargarlo? <a href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandanos los datos por WhatsApp</a> y lo armamos nosotros.</p>
               )}
-              <p className="small">Al enviar autorizás a Vidriera Chabás a escribirte por WhatsApp para confirmar este aviso. Tu aviso dura {diasDeVigencia(v.rubro)} días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")}>Términos</a> · <a href={ir("privacidad")}>Privacidad</a></p>
+              <p className="small">Al enviar autorizás a Vidriera Chabás a escribirte por WhatsApp para confirmar este aviso. Tu aviso dura {diasDeVigencia(v.rubro)} días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> · <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a></p>
             </>
           }
         />
