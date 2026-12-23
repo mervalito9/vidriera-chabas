@@ -1523,7 +1523,12 @@ button.cal-dia { cursor: pointer; }
 
 /* La página ya vino dibujada del servidor: React la toma sin volver a animar la entrada. */
 html:not([data-nav]) .pantalla { animation: none; }
-.indice-pie { padding-block: 8px 40px; font-size: .95rem; } .indice-pie ul { columns: 2; padding-left: 18px; }
+.pie-cats { margin-top: 6px; } .pie-cats summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--crema); cursor: pointer; } .pie-cats summary::after { content: "▾"; margin-left: 8px; }
 .thumb-vacia { display: block; aspect-ratio: 3 / 2; background: var(--crema-2); }
 .pagina-cat { padding-block: 14px 48px; } .pagina-cat h1 { margin: 8px 0; } .pagina-cat h2 { margin-top: 32px; } .pagina-cat li { margin: 10px 0; }
 .pagina-cat .botones { margin-top: 24px; }
+/* Encabezado entre 900 y 1160: no entra todo; "Cómo funciona" y la firma quedan para pantallas más anchas */
+.nav a, .top .btn-main { white-space: nowrap; }
+@media (min-width: 900px) and (max-width: 1160px) { .top .firma, .nav a[href$="#como-funciona"] { display: none; } .top .logo { justify-content: center; } .nav { margin-left: 0; gap: 0; } .nav a { padding-inline: 11px; } }
+@media (min-width: 900px) and (max-width: 959px) { .nav a { padding-inline: 8px; } .top .menu-etq { display: none; } }
+.pagina-cat .pb-card { animation: none; }

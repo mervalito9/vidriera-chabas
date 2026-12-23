@@ -7,9 +7,6 @@
 footer img { margin-left: -7px; }
 @media (max-width: 420px) { .top .logo img { margin-left: -6px; } .top .logo .firma { margin-left: 24px; } }
 @media (max-width: 359px) { .top .wrap { gap: 6px; } }
-/* Encabezado entre 900 y 1160: no entra todo; "Cómo funciona" y la firma quedan para pantallas más anchas */
-.nav a, .top .btn-main { white-space: nowrap; }
-@media (min-width: 900px) and (max-width: 1160px) { .top .firma, .nav a[href="#como-funciona"] { display: none; } .top .logo { justify-content: center; } .nav { margin-left: 0; gap: 0; } .nav a { padding-inline: 11px; } }
 /* El pie nunca queda a mitad de la pantalla ni salta mientras carga */
 #contenido { min-height: calc(100vh - 69px); }
 /* Tiras: precio y título arriba, sin renglones cortados */
@@ -84,7 +81,6 @@ footer img { margin-left: -7px; }
 .pb-pie { min-height: 26px; } .pb-pie .pb-lugar { white-space: nowrap; overflow: hidden; }
 @media (max-width: 359px) { .ba-txt { font-size: .66rem; } }
 .pb-cat-n { font-size: .69rem; }
-@media (min-width: 900px) and (max-width: 959px) { .nav a { padding-inline: 8px; } .top .menu-etq { display: none; } }
 /* Mientras cargan los avisos: lo que va debajo de la lista espera, y se guarda el lugar de la fila de filtros */
 .portada-b:has(.cargando) .pb-pedido, .vac-pagina:has(.cargando) .sb-como { display: none; }
 .portada-b:has(.cargando) .pb-cats { padding-bottom: 54px; }

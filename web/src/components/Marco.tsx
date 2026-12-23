@@ -1,3 +1,4 @@
+import { CATEGORIAS } from "../../../shared/categorias.ts";
 import { enTemporada } from "../../../shared/vacaciones.ts";
 import { MEJORAS } from "../pruebas.ts";
 import { BarraAbajo, conBarraAbajo } from "./BarraAbajo.tsx";
@@ -13,6 +14,8 @@ const NAV = [
   ["se-buscan", "Se busca"],
   ["como-funciona", "Cómo funciona"],
 ] as const;
+
+declare const __VISTA_PREVIA__: boolean;
 
 /** Encabezado, botón Volver y pie: lo que comparten todas las páginas. */
 export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjemplos: boolean; children: ReactNode }) {
@@ -79,6 +82,12 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
               <a href={ir("terminos")}>Términos</a>
               <a href={ir("privacidad")}>Privacidad</a>
             </nav>
+            {!__VISTA_PREVIA__ && (
+              <details className="pie-cats">
+                <summary>Avisos por tipo</summary>
+                <nav aria-label="Avisos por tipo">{CATEGORIAS.map((c) => <a key={c.ruta} href={`/${c.ruta}`}>{c.nombre}</a>)}</nav>
+              </details>
+            )}
           </div>
           {soloEjemplos && <p className="legal">Sitio recién lanzado: los avisos marcados "Ejemplo" son de muestra.</p>}
         </div>

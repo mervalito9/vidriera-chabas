@@ -97,10 +97,22 @@ export function useRuta(): Ruta {
       }
     };
     // La animación de entrada de cada pantalla la hace App (ver .pantalla en style.css).
-    const cambio = () => mostrar();
+    let camino = window.location.pathname; // la última dirección mostrada, sin el "#"
+    let hecha = "";
+    const cambio = () => {
+      if (window.location.href === hecha) return void (hecha = "");
+      hecha = "";
+      mostrar();
+      camino = window.location.pathname;
+    };
     window.addEventListener("hashchange", cambio);
-    // Volver a /a/12 desde /#inicio cambia la dirección entera: el navegador no avisa con "hashchange", solo con "popstate".
-    const alVolver = () => { if (window.location.hash.length <= 1 && DE_SERVIDOR.test(window.location.pathname)) mostrar(); };
+    // Entre /a/12 y /#inicio cambia la dirección entera: al ir atrás o adelante el navegador avisa con "popstate" y no siempre con "hashchange".
+    const alVolver = () => {
+      if (window.location.pathname === camino) return;
+      mostrar();
+      camino = window.location.pathname;
+      hecha = window.location.href;
+    };
     window.addEventListener("popstate", alVolver);
     return () => { window.removeEventListener("hashchange", cambio); window.removeEventListener("popstate", alVolver); };
   }, []);

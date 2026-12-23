@@ -201,7 +201,7 @@ export function paginaInicio(req: IncomingMessage, res: ServerResponse): void {
   const links = CATEGORIAS.flatMap((c) => { const z = todos.filter(c.ok); return z.length ? [`<li><a href="/${c.ruta}">${esc(c.nombre)}</a></li>`, ...[...new Set(z.map((a) => a.pueblo))].map((p) => `<li><a href="/${c.ruta}/${slug(p)}">${esc(c.nombre)} en ${esc(p)}</a></li>`)] : []; });
   h = h.replace(/<link rel="stylesheet"/, () => `${bloque("application/json", "datos-web", { lista: l })}${bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "WebSite", name: "Vidriera Chabás", url: `${sitio}/` })}<link rel="stylesheet"`)
     .replace('<html lang="es-AR">', '<html lang="es-AR" class="mejoras portada-nueva portada-feed con-portada-b">')
-    .replace('<div id="root"></div>', () => `<div id="root"><div>${CABEZAL}${MENU}</header><main id="contenido"></main></div></div>\n<nav class="indice-pie wrap" aria-label="Avisos por categoría y pueblo"><details><summary>Avisos por categoría y pueblo</summary><ul>${links.join("")}<li><a href="/avisos">Todos los avisos</a></li></ul></details></nav>`);
+    .replace('<div id="root"></div>', () => `<div id="root"><div>${CABEZAL}${MENU}</header><main id="contenido"></main><footer><div class="wrap"><nav aria-label="Avisos por categoría y pueblo"><ul>${links.join("")}<li><a href="/avisos">Todos los avisos</a></li></ul></nav></div></footer></div></div>`);
   enviar(res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }, Buffer.from(h));
 }
 
