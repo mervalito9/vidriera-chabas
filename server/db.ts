@@ -341,6 +341,14 @@ export function queEra(id: number): { rubro: string; tipo: string; operacion: st
   const f = db.prepare("SELECT rubro, tipo, operacion, estado FROM avisos WHERE id = ? AND publicado_en IS NOT NULL AND ejemplo = 0").get(id) as Fila | undefined;
   return f ? { rubro: str(f.rubro), tipo: str(f.tipo), operacion: str(f.operacion), vendido: f.estado === "vendido" } : null;
 }
+/** ¿Estuvo a la vista alguna vez y ya no? (vendido o vencido). Los pendientes y rechazados no se cuentan. */
+export function estuvoPublicado(id: number): boolean {
+  return !!db.prepare("SELECT 1 FROM avisos WHERE id = ? AND ejemplo = 0 AND publicado_en IS NOT NULL AND estado IN ('vendido','publicado')").get(id);
+}
+/** Última modificación de cada aviso publicado (para el sitemap). */
+export function fechasDeCambio(): Map<number, string> {
+  return new Map((db.prepare("SELECT id, MAX(actualizado_en, COALESCE(publicado_en,'')) AS f FROM avisos WHERE estado = 'publicado'").all() as Fila[]).map((f) => [num(f.id), str(f.f)]));
+}
 
 /** Devuelve el teléfono solo de un aviso real vigente (el contacto lo cuenta estad.ts). */
 export function telefonoParaContacto(id: number): { telefono: string; titulo: string } | null {

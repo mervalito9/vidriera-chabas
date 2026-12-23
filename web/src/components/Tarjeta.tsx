@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { etiquetasCondiciones } from "../../../shared/alquiler.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
-import { ir } from "../router.ts";
+import { ir, irAviso } from "../router.ts";
 import { posicionFoco } from "./form/Encuadre.tsx";
 import { datosVisibles, duenosDe, fechaCorta, periodosLibres } from "../../../shared/vacaciones.ts";
-import { fotoTarjeta, fotoSegura, hace, precioTexto, sufijo } from "../formato.ts";
+import { fotoSegura, fotoTarjeta, hace, precioTexto, sufijo } from "../formato.ts";
 
 /** Si la foto ya estaba bajada (por ejemplo al volver atrás), se muestra sin esperar. */
 const fotoLista = (img: HTMLImageElement | null): void => {
@@ -22,7 +22,7 @@ export function Tarjeta({ aviso: a, previa, nuevo }: { aviso: AvisoPublico; prev
   const duenos = duenosDe(a);
   const suf = sufijo(a);
   return (
-    <Caja className="card" {...(previa ? {} : { href: ir("aviso", a.id) })}>
+    <Caja className="card" {...(previa ? {} : { href: irAviso(a.id) })}>
       <div className="card-ph">
         {foto ? <img {...fotoTarjeta(foto)} alt="" width={640} height={420} loading="lazy" decoding="async" className="foto-entra" style={{ objectPosition: posicionFoco(a.foco) }} ref={fotoLista} onLoad={(e) => e.currentTarget.classList.add("lista")} /> : <div className="sin-foto">Sin foto</div>}
         {a.fotos.length > 1 && <span className="n-fotos">{a.fotos.length} fotos</span>}

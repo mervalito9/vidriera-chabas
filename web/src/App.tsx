@@ -81,7 +81,7 @@ export function App() {
   const [soloEjemplos, setSoloEjemplos] = useState(false);
   useEffect(() => medirPagina(ruta.nombre, ruta.param), [ruta.nombre, ruta.param]);
   useEffect(() => {
-    listarAvisos({}, 1).then((l) => setSoloEjemplos(l.soloEjemplos && l.total > 0), () => setSoloEjemplos(false));
+    listarAvisos({}, 60).then((l) => setSoloEjemplos(l.soloEjemplos && l.total > 0), () => setSoloEjemplos(false));
   }, []);
   // Al tocar un link a otra pantalla: la actual se va hacia la izquierda y recién ahí se cambia (como en una app).
   const clave = useRef("");
@@ -89,11 +89,13 @@ export function App() {
   useEffect(() => {
     const alTocar = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const link = (e.target as Element | null)?.closest?.("a[href^='#']");
-      const destino = link?.getAttribute("href");
+      const link = (e.target as Element | null)?.closest?.("a[href^='#'], a[href^='/a/']");
+      const destino = link?.getAttribute("href")?.replace(/^\/a\/(\d+)$/, "#aviso--$1");
+      const deAviso = !!destino && link?.getAttribute("href") !== destino;
       if (!link || !destino || link.getAttribute("target")) return;
-      if (claveDePantalla(leerRuta(destino)) === clave.current) return;
+      if (claveDePantalla(leerRuta(destino)) === clave.current) return void (deAviso && e.preventDefault());
       if (salirDePantalla("adelante", () => { window.location.hash = destino; })) e.preventDefault();
+      else if (deAviso) { e.preventDefault(); window.location.hash = destino; }
     };
     document.addEventListener("click", alTocar);
     return () => document.removeEventListener("click", alTocar);

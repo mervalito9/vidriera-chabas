@@ -10,7 +10,7 @@ import { listarTodos } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
 import { mini, fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { ir } from "../router.ts";
+import { ir, irAviso } from "../router.ts";
 import { Reintentar } from "../components/Reintentar.tsx";
 import { TarjetaB } from "./InicioB.tsx";
 
@@ -67,7 +67,7 @@ export function FeriaFranja({ avisos }: { avisos: AvisoPublico[] }) {
           {avisos.slice(0, 8).map((a) => {
             const foto = fotoSegura(a.fotos[0] ?? "");
             return (
-              <a key={a.id} className="pb-feria-item" href={ir("aviso", a.id)}>
+              <a key={a.id} className="pb-feria-item" href={irAviso(a.id)}>
                 {foto ? <img src={mini(foto, 400)} alt="" width={120} height={120} loading="lazy" decoding="async" /> : <span className="sin-foto" />}
                 <b>{precioTexto(a)}</b>
                 <span>{a.titulo}</span>

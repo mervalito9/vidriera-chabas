@@ -24,6 +24,7 @@ import { linkWA } from "../../../shared/whatsapp.ts";
 import { Corazon, categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
 import { FICHA_NUEVA, MEJORAS, PORTADA_B } from "../pruebas.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
+import { tituloAviso } from "../../../shared/categorias.ts";
 import { slug } from "../../../shared/texto.ts";
 
 /** La única página de aviso: se llena con los datos que devuelve el backend para ese id. */
@@ -33,7 +34,7 @@ export function Aviso({ id }: { id: number }) {
   // Y si justo se cortó la señal, sigue a la vista con lo que ya había.
   const conocido = carga.estado !== "listo" ? avisoConocido(id) : null;
   const aviso = carga.estado === "listo" ? carga.datos : conocido;
-  useTitulo(aviso ? aviso.titulo : carga.estado === "cargando" ? "Aviso" : "Aviso no encontrado");
+  useTitulo(aviso ? tituloAviso(aviso, precioTexto(aviso)) : carga.estado === "cargando" ? "Aviso" : "Aviso no encontrado");
 
   if (conocido) return <FichaAviso a={conocido} />;
   if (carga.estado === "cargando") return <div className="wrap"><Cargando /></div>;
@@ -131,7 +132,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
-                  <img src={mini(fotos[foto]!, 800)} srcSet={/^\/fotos\//.test(fotos[foto]!) ? `${mini(fotos[foto]!, 800)} 800w, ${mini(fotos[foto]!, 1200)} 1200w` : undefined} sizes="(max-width: 899px) 100vw, 640px" fetchPriority="high" alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined}
+                  <img src={mini(fotos[foto]!, 800)} srcSet={/^\/fotos\//.test(fotos[foto]!) ? `${mini(fotos[foto]!, 800)} 800w, ${mini(fotos[foto]!, 1200)} 1200w` : undefined} sizes="(max-width: 640px) 260px, 640px" fetchPriority="high" alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined}
                     onError={(e) => { e.currentTarget.closest(".foto-main")?.classList.add("foto-rota"); }} onLoad={(e) => { e.currentTarget.closest(".foto-main")?.classList.remove("foto-rota"); }} />
                 </button>
                 <span className="foto-lupa" aria-hidden="true">Tocá para verla entera</span>

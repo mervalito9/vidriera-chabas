@@ -45,12 +45,16 @@ if (mirar) {
 } else {
   const armado = await build({ ...opciones, metafile: true });
   const version = (archivo) => huella(`${dist}/assets/${archivo}`);
-  // Los pedazos que app.js necesita sí o sí se avisan de entrada: si no, el celular los descubre recién después de leerlo.
+  if (!vistaPrevia) {
+    // La página puede estar en /a/12: las imágenes van desde la raíz.
+    for (const f of Object.keys(armado.metafile.outputs)) { const r = `${raiz}${f}`.replace(/^.*?web\//, `${raiz}web/`); writeFileSync(r, readFileSync(r, "utf8").replace(/(["'`])assets\/(img|panel|diseno)/g, "$1/assets/$2")); }
+  }
+  // Los pedazos que app.js necesita sí o sí se avisan de entrada: si no, el celular recién los descubre después de leer app.js.
   const principal = Object.entries(armado.metafile.outputs).find(([n]) => n.endsWith("assets/app.js"))[1];
   const partes = principal.imports.filter((i) => i.kind === "import-statement").map((i) => i.path.split("/").pop());
-  const antes = partes.map((p) => `<link rel="modulepreload" href="assets/partes/${p}">`).join("");
+  const antes = [...partes.map((p) => `<link rel="modulepreload" href="assets/partes/${p}">`), ...["regular", "extrabold"].map((f) => `<link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-${f}.woff2" crossorigin>`)].join("\n");
   const html = readFileSync(`${dist}/index.html`, "utf8")
-    .replace('<link rel="stylesheet"', `${antes}<link rel="stylesheet"`)
+    .replace('<link rel="stylesheet"', `${antes}\n<link rel="stylesheet"`)
     .replace('href="assets/style.css"', `href="assets/style.css?v=${version("style.css")}"`)
     .replace('src="assets/app.js"', `src="assets/app.js?v=${version("app.js")}"`);
   writeFileSync(`${dist}/index.html`, html);

@@ -24,7 +24,7 @@ export class SinServidor extends Error { constructor() { super("El sitio no resp
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   let res: Response;
   const rapido = metodo === "GET" || ruta.includes("/contacto");
-  const llamar = () => fetch(`api/${ruta}`, {
+  const llamar = () => fetch(`/api/${ruta}`, {
       method: metodo,
       // Con señal muy mala no queda esperando para siempre (publicar no: sube fotos y puede tardar).
       ...(rapido && "timeout" in AbortSignal ? { signal: AbortSignal.timeout(20_000) } : {}),
@@ -108,9 +108,23 @@ const FILTROS_VACIOS: Filtros = { rubro: "", pueblo: "", q: "", tipo: "", op: ""
 const conocidos = new Map<number, AvisoPublico>();
 export const avisoConocido = (id: number): AvisoPublico | null => conocidos.get(id) ?? null;
 
+/** Lo que el servidor ya mandó adentro de la página (server/paginas.ts): el primer listado o el aviso, sin pedirlos de nuevo. */
+const datosWeb = (() => {
+  try { return JSON.parse(document.getElementById("datos-web")?.textContent || "{}") as { lista?: ListaAvisos; aviso?: AvisoPublico }; } catch { return {}; }
+})();
+let avisoDeEntrada: AvisoPublico | null = datosWeb.aviso ?? null;
+if (datosWeb.aviso) conocidos.set(datosWeb.aviso.id, datosWeb.aviso);
+for (const a of datosWeb.lista?.avisos ?? []) conocidos.set(a.id, a);
+
 /** Listados pedidos hace menos de 1 minuto: al volver atrás aparecen al instante, sin "cargando". */
 const listadosRecientes = new Map<string, { hora: number; pedido: Promise<ListaAvisos> }>();
 const VIGENCIA_LISTADO = 60_000;
+if (datosWeb.lista) listadosRecientes.set(`avisos?${aQuery({}, 60, 0)}`, { hora: Date.now(), pedido: Promise.resolve(datosWeb.lista) });
+/** Para dibujar la portada en el primer intento, sin pasar por «cargando». */
+export const listaDeEntrada = (): ListaAvisos | null => {
+  const g = listadosRecientes.get(`avisos?${aQuery({}, 60, 0)}`);
+  return datosWeb.lista && g && Date.now() - g.hora < VIGENCIA_LISTADO ? datosWeb.lista : null;
+};
 
 export async function listarAvisos(f: Partial<Filtros>, limite: number, desde = 0): Promise<ListaAvisos> {
   if (await conServidor()) {
@@ -141,6 +155,7 @@ export async function listarTodos(f: Partial<Filtros>, max = 300): Promise<Lista
 }
 
 export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {
+  if (avisoDeEntrada?.id === id) { const a = avisoDeEntrada; avisoDeEntrada = null; return a; }
   if (await conServidor()) {
     try {
       return await pedir<AvisoPublico>("GET", `avisos/${id}`);

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+declare const __VISTA_PREVIA__: boolean;
+
 /**
  * Rutas por "#": funcionan en cualquier hosting y en la vista previa, sin configurar nada.
  * Formato: #nombre o #nombre--parametro   (ej: #aviso--12, #vehiculos--moto, #publicar--agro)
@@ -19,6 +21,15 @@ export function leerRuta(hash: string): Ruta {
   const [nombre = "", param = ""] = s.split("--");
   return { nombre: nombre || "inicio", param };
 }
+
+/** La ruta de la dirección actual: el "#" manda; sin "#", /a/12 es el aviso 12 (así lo comparte la gente y lo lee Google). */
+const DE_SERVIDOR = /^\/a\/(\d{1,9})\/?$/;
+export function rutaActual(): Ruta {
+  const m = window.location.hash.length > 1 ? null : DE_SERVIDOR.exec(window.location.pathname);
+  return m ? { nombre: "aviso", param: m[1] ?? "" } : leerRuta(window.location.hash);
+}
+/** Link a un aviso: dirección de verdad (Google la sigue, y al copiarla se comparte con foto). App la abre sin recargar. */
+export const irAviso = (id: number): string => (__VISTA_PREVIA__ ? ir("aviso", id) : `/a/${id}`);
 
 export const ir = (nombre: string, param?: string | number): string =>
   `#${nombre}${param !== undefined && param !== "" ? `--${param}` : ""}`;
@@ -65,17 +76,19 @@ function irAAltura(y: number): void {
 }
 
 export function useRuta(): Ruta {
-  const [ruta, setRuta] = useState<Ruta>(() => leerRuta(window.location.hash));
+  const [ruta, setRuta] = useState<Ruta>(rutaActual);
   useEffect(() => {
     if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
     pantallaActual = marcarPantalla().numero;
     const mostrar = () => {
+      // De /a/12 a otra pantalla: la dirección vuelve a la raíz (/#inicio, no /a/12#inicio).
+      if (window.location.hash.length > 1 && DE_SERVIDOR.test(window.location.pathname)) window.history.replaceState(window.history.state, "", `/${window.location.hash}`);
       alturas.set(pantallaActual, window.scrollY);
       const { numero, vuelta } = marcarPantalla();
       pantallaActual = numero;
       // Hacia dónde se movió la persona: la pantalla nueva entra desde la derecha, o desde la izquierda si volvió.
       document.documentElement.dataset.nav = vuelta ? "atras" : "adelante";
-      setRuta(leerRuta(window.location.hash));
+      setRuta(rutaActual());
       const y = vuelta ? alturas.get(numero) : undefined;
       if (y) irAAltura(y);
       else {
@@ -86,7 +99,10 @@ export function useRuta(): Ruta {
     // La animación de entrada de cada pantalla la hace App (ver .pantalla en style.css).
     const cambio = () => mostrar();
     window.addEventListener("hashchange", cambio);
-    return () => window.removeEventListener("hashchange", cambio);
+    // Volver a /a/12 desde /#inicio cambia la dirección entera: el navegador no avisa con "hashchange", solo con "popstate".
+    const alVolver = () => { if (window.location.hash.length <= 1 && DE_SERVIDOR.test(window.location.pathname)) mostrar(); };
+    window.addEventListener("popstate", alVolver);
+    return () => { window.removeEventListener("hashchange", cambio); window.removeEventListener("popstate", alVolver); };
   }, []);
   return ruta;
 }

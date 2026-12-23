@@ -12,7 +12,7 @@ import type { AvisoPublico, SeBusca } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
 import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
-import { listarAvisos, listarTodos, seBuscan } from "../api.ts";
+import { listaDeEntrada, listarAvisos, listarTodos, seBuscan } from "../api.ts";
 import { Reintentar } from "../components/Reintentar.tsx";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import type { ReactNode } from "react";
@@ -22,7 +22,7 @@ import { partirDetalle } from "../components/SeBuscan.tsx";
 import { Cargando, Vacio } from "../components/Tarjeta.tsx";
 import { fotoTarjeta, diasDeCalendario, fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { ir } from "../router.ts";
+import { ir, irAviso } from "../router.ts";
 import { buscarDesdePortada } from "./Listado.tsx";
 import { medirEvento, medirPrimero } from "../medir.ts";
 
@@ -147,11 +147,11 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
       </div>
     </>
   );
-  if (!MEJORAS) return <a className="pb-card" href={ir("aviso", a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>{contenido}</a>;
+  if (!MEJORAS) return <a className="pb-card" href={irAviso(a.id)} style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>{contenido}</a>;
   // En prueba (como Argenprop/Zonaprop): favorito y WhatsApp en la misma tarjeta, sin tener que abrir el aviso.
   return (
     <div className="pb-card pb-card-mas" style={{ animationDelay: `${Math.min(i, 9) * 70}ms` }}>
-      <a className="pb-card-link" href={ir("aviso", a.id)}>{contenido}</a>
+      <a className="pb-card-link" href={irAviso(a.id)}>{contenido}</a>
       <Corazon id={a.id} />
       {!a.ejemplo && <ConsultarTarjeta a={a} />}
     </div>
@@ -305,7 +305,7 @@ const DE_A = 40;
 
 export function InicioB() {
   useTitulo("");
-  const lista = useCarga(() => (MEJORAS ? listarTodos({}, 300) : listarAvisos({}, 60)), []);
+  const lista = useCarga(() => (MEJORAS ? listarTodos({}, 300) : listarAvisos({}, 60)), [], () => { const l = listaDeEntrada(); return l && l.avisos.length >= l.total ? l : null; });
   const pedidos = useCarga(() => seBuscan(), []);
   const [cat, setCat] = useState<Cat>(leerCat);
   const [texto, setTexto] = useState("");

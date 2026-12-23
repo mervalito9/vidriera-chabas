@@ -1518,3 +1518,12 @@ button.cal-dia { cursor: pointer; }
 
 /* El pie no se ve mientras carga: así la página no salta cuando llegan los avisos. */
 #contenido { min-height: 100vh; min-height: 100svh; }
+/* El pie no se ve mientras carga: así no salta cuando llegan los avisos (CLS). */
+#contenido { min-height: 100vh; min-height: 100svh; }
+
+/* La página ya vino dibujada del servidor: React la toma sin volver a animar la entrada. */
+html:not([data-nav]) .pantalla { animation: none; }
+.indice-pie { padding-block: 8px 40px; font-size: .95rem; } .indice-pie ul { columns: 2; padding-left: 18px; }
+.thumb-vacia { display: block; aspect-ratio: 3 / 2; background: var(--crema-2); }
+.pagina-cat { padding-block: 14px 48px; } .pagina-cat h1 { margin: 8px 0; } .pagina-cat h2 { margin-top: 32px; } .pagina-cat li { margin: 10px 0; }
+.pagina-cat .botones { margin-top: 24px; }
