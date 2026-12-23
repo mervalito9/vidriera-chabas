@@ -1,6 +1,7 @@
 // Fotos a medida: /fotos/x.jpg?w=400 devuelve una versión WebP chica, hecha una sola vez y guardada en DATA_DIR/mini.
 // Si no se puede (falta sharp, foto rota), se sirve la original: nunca deja a nadie sin foto.
 import { createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
@@ -38,7 +39,8 @@ async function hacer(origen: string, destino: string, ancho: number): Promise<bo
   return turno(async () => {
     try {
       const tmp = `${destino}.${process.pid}.tmp`;
-      await s(origen, { limitInputPixels: 40_000_000 }).rotate().resize({ width: ancho, withoutEnlargement: true }).webp({ quality: 74 }).toFile(tmp);
+      // Se lee entera antes: si el archivo cambiara mientras sharp lo mira directo del disco, el sistema apaga el servidor.
+      await s(await readFile(origen), { limitInputPixels: 40_000_000 }).rotate().resize({ width: ancho, withoutEnlargement: true }).webp({ quality: 74 }).toFile(tmp);
       renameSync(tmp, destino);
       return true;
     } catch { return false; }
