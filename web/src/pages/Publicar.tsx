@@ -129,7 +129,7 @@ export function Publicar({ rubro }: { rubro: string }) {
         <FormUsado valores={v} onCambio={cambiar} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
           pie={<>
             {error && <p className="form-err" role="alert">{error}</p>}
-            <p className="small">Lo revisamos antes de publicarlo. Dura {diasDeVigencia("usados")} días y es gratis. <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> · <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a></p>
+            <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia("usados")} días y lo reviso antes de publicarlo.</p>
             <button type="button" className="linkbtn" onClick={() => setV((x) => ({ ...valoresIniciales(""), titulo: x.titulo, precio: x.precio, descripcion: x.descripcion, fotos: x.fotos, nombre: x.nombre, telefono: x.telefono, pueblo: x.pueblo, puebloOtro: x.puebloOtro }))}>¿Es un auto, una casa o maquinaria? Publicalo acá</button>
           </>} />
       ) : (
@@ -147,7 +147,7 @@ export function Publicar({ rubro }: { rubro: string }) {
               {hayServidor && numeroWA(WA_NUMERO) && (
                 <p className="ayuda">¿Te cuesta cargarlo? <a href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandanos los datos por WhatsApp</a> y lo armamos nosotros.</p>
               )}
-              <p className="small">Al enviar autorizás a Vidriera Chabás a escribirte por WhatsApp para confirmar este aviso. Tu aviso dura {diasDeVigencia(v.rubro)} días y es gratis. Antes de publicarse lo revisamos. <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> · <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a></p>
+              <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia(v.rubro)} días y lo reviso antes de publicarlo.</p>
             </>
           }
         />

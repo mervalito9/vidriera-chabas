@@ -1,7 +1,7 @@
 // Base de datos: SQLite incorporado en Node 24 (node:sqlite). Un solo archivo, sin servidor aparte.
 import { prepararConfirmaciones, encolarConfirmacion } from "./confirmacionWA.ts";
 import { coincide, gruposDeBusqueda, textoBuscable } from "../shared/buscar.ts";
-import { slug } from "../shared/texto.ts";
+import { slug, sinTelefono } from "../shared/texto.ts";
 import { numeroWA } from "../shared/whatsapp.ts";
 import { ErrorHttp } from "./http.ts";
 import { liberarRubro } from "./migraciones.ts";
@@ -219,7 +219,8 @@ function aPublico(f: Fila): AvisoPublico {
     ejemplo: num(f.ejemplo) === 1,
     reservado: num(f.reservado) === 1,
     destacado: num(f.destacado) === 1,
-    publicadoEn: publicado,
+    // La primera vez que salió: renovarlo no lo vuelve «Nuevo».
+    publicadoEn: str(f.primera_publicacion) || publicado,
     venceEn: vence,
     precioAnterior: precioAnterior(id, precio, str(f.moneda)),
     condiciones: f.operacion === "alquiler" ? leerCondiciones(str(f.condiciones)) : null,
@@ -529,7 +530,7 @@ export function listarSeBuscan(): SeBusca[] {
      WHERE publica_desde IS NOT NULL AND titulo <> '' AND publica_desde >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-${DIAS_SE_BUSCAN} days')
      GROUP BY rubro, titulo, detalle, directo ORDER BY MAX(publica_desde) DESC, MAX(id) DESC`,
   ).all() as Fila[];
-  return filas.map((f) => ({ rubro: str(f.rubro), titulo: str(f.titulo), detalle: str(f.detalle), directo: num(f.directo) === 1, cuantas: num(f.cuantas), desde: str(f.desde) }));
+  return filas.map((f) => ({ rubro: str(f.rubro), titulo: sinTelefono(str(f.titulo)), detalle: sinTelefono(str(f.detalle)), directo: num(f.directo) === 1, cuantas: num(f.cuantas), desde: str(f.desde) }));
 }
 
 export function borrarBusqueda(id: number): void {

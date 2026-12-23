@@ -65,7 +65,7 @@ export function Vacaciones() {
         <div className="wrap">
           <p className="vac-temp">Temporada {new Date().getMonth() >= 6 ? `${new Date().getFullYear()}–${new Date().getFullYear() + 1}` : new Date().getFullYear()}</p>
           <h1>Vacaciones <em>de confianza.</em></h1>
-          <p className="vac-baja">Casas, departamentos y cabañas de dueños de Chabás y la zona, en la costa, las sierras o donde estén. Le alquilás a gente que conocés y hablás directo con ellos.</p>
+          <p className="vac-baja">Casas, departamentos y cabañas de dueños de Chabás y la zona, en la costa, las sierras o donde estén. Hablás directo con quien alquila. Aunque sea de la zona, mirá los consejos antes de señar.</p>
           {avisos.length > 0 && (
             <p className="vac-cuenta">
               <b>{avisos.length === 1 ? "1 alquiler" : `${avisos.length} alquileres`}</b> para esta temporada

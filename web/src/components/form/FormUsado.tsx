@@ -115,7 +115,7 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
             {err("telefono") && <p className="err">{err("telefono")}</p>}
           </div>
         </div>
-        <p className="small">En el aviso se ve solo tu primer nombre. Tu número no se muestra: te escriben al tocar el botón.</p>
+        <p className="small">En el aviso se ve solo tu primer nombre. Tu número no aparece escrito, pero lo ve quien toca «Consultar por WhatsApp».</p>
       </fieldset>
 
       <details className="form-mas">

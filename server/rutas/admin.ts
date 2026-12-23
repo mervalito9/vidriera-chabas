@@ -170,6 +170,7 @@ async function avisos(p: Pedido): Promise<boolean> {
   if (metodo === "PUT") return editarCompleto(p, id);
   if (metodo === "DELETE") {
     borrarFotos(datos.borrarAviso(id));
+    limpiarMaterial(); // también las imágenes armadas para redes
     json(res, 200, { ok: true });
     return true;
   }

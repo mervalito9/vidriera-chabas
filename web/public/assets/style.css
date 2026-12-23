@@ -832,7 +832,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .sb-tengo { flex: none; background: var(--terra); color: #fff; font-weight: 700; font-size: .95rem; text-decoration: none; padding: 10px 14px; border-radius: 999px; min-height: 44px; display: inline-flex; align-items: center; }
 .sb-pie { margin: 14px 0 0; color: var(--tinta-2); }
 .check-busco { display: flex; gap: 10px; align-items: flex-start; font-size: .95rem; color: var(--tinta-2); }
-.check-busco input { margin-top: 4px; flex: none; }
+.check-busco input { margin-top: 0; flex: none; width: 24px; height: 24px; }
 
 /* ---------- Portada nueva (en prueba, ?portada=1) ---------- */
 .cat > span:first-child { color: var(--tinta); display: flex; flex-direction: column; transform: none; }
@@ -1499,3 +1499,10 @@ button.cal-dia { cursor: pointer; }
   .ficha-nueva .aviso-info .price.big { font-size: 1.7rem; margin: 0 0 8px; }
   .de-anuncio .pb-publicar, .de-anuncio .pb-rapidos { display: none; }
 }
+
+/* Ficha: consejos según lo que se compra, y avisar de un problema */
+.antes-pagar { margin: 0 0 18px; border: 1.5px solid rgba(23,21,15,.12); border-radius: 14px; background: var(--papel); }
+.antes-pagar summary { min-height: 48px; padding: 12px 16px; font-weight: 700; cursor: pointer; }
+.antes-pagar ul { margin: 0; padding: 0 18px 8px 34px; display: grid; gap: 6px; }
+.antes-pagar .small { margin: 0; padding: 0 16px 14px; }
+.raro { display: inline-block; padding: 8px 0; color: inherit; }

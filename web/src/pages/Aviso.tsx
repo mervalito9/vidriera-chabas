@@ -4,7 +4,7 @@ import { marcarVisto } from "../actividad.ts";
 import { Mapa } from "../mapa/Mapa.tsx";
 import { renglonesCondiciones } from "../../../shared/alquiler.ts";
 import { useEffect, useRef, useState, type PointerEvent as PE, type RefObject } from "react";
-import { ATAJOS, RUBROS } from "../../../shared/config.ts";
+import { ATAJOS, RUBROS, WA_NUMERO } from "../../../shared/config.ts";
 import { prepararBusqueda } from "./Busco.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { fmtFecha, fmtNum } from "../../../shared/texto.ts";
@@ -17,6 +17,7 @@ import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { hayPantallaAnterior, ir } from "../router.ts";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
+import { linkWA } from "../../../shared/whatsapp.ts";
 import { categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
 import { FICHA_NUEVA, MEJORAS, PORTADA_B } from "../pruebas.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
@@ -151,7 +152,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
         <div className="aviso-info">
           <p className="meta"><span className="lugar">{a.pueblo}</span> · {meta}</p>
           <h1>{a.titulo}</h1>
-          {a.reservado && <p className="reservado"><b>Reservado.</b> El dueño ya lo tiene señado. Si querés quedar por si se cae, escribile igual.</p>}
+          {a.reservado && <p className="reservado"><b>Reservado.</b> Ya hay alguien que lo señó. Si querés quedar anotado por si se cae, escribile igual.</p>}
           <p className="price big">
             {precioTexto(a)}
             {sufijo(a) && <span> {sufijo(a)}</span>}
@@ -159,7 +160,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
           {duenosDe(a) && (
             <p className="confianza">
               <span className="confianza-ico" aria-hidden="true">🤝</span>
-              <span><b>Los dueños son de {duenosDe(a)}</b><small>Le alquilás a gente de la zona. Hablás directo con ellos por WhatsApp, sin intermediarios.</small></span>
+              <span><b>Los dueños son de {duenosDe(a)}</b><small>Según quien publica. Hablás directo por WhatsApp; antes de señar, mirá los consejos.</small></span>
             </p>
           )}
           {!!a.condiciones?.expensas && <p className="small expensas">+ $ {fmtNum(a.condiciones.expensas)} de expensas por mes</p>}
@@ -181,7 +182,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
           {a.operacion === "alquiler" && a.rubro !== "vacaciones" && <Condiciones a={a} />}
           {a.descripcion && <p className="desc">{a.descripcion}</p>}
           {FICHA_NUEVA && !a.ejemplo && <Compartir a={a} arriba />}
-          {a.rubro === "vacaciones" && <AntesDeSenar />}
+          {a.rubro === "vacaciones" ? <AntesDeSenar /> : !a.ejemplo && <AntesDePagar a={a} />}
           {MAPA_ACTIVO && a.lat !== null && a.lng !== null && (
             <section className="ubicacion" aria-labelledby="ubi-t">
               <h2 id="ubi-t">Ubicación</h2>
@@ -192,6 +193,7 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
           {parecidos.length > 0 && <Parecidos avisos={parecidos} />}
           {MEJORAS && !a.ejemplo && <YAhora a={a} />}
           <p className="small">Publicado el {fmtFecha(new Date(a.publicadoEn))}. Se muestra hasta el {fmtFecha(new Date(a.venceEn))}.</p>
+          {!a.ejemplo && <p className="small"><a className="raro" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola Felipe! Quiero avisarte de un problema con el aviso n.º ${a.id} («${a.titulo}»): `)}>¿Ves algo raro en este aviso? Avisame</a></p>}
           {!MEJORAS && !a.ejemplo && <Compartir a={a} />}
         </div>
       </div>
@@ -397,6 +399,33 @@ function Visor({ fotos, inicial, onCerrar }: { fotos: string[]; inicial: number;
 }
 
 /** Consejos cortos antes de señar un alquiler de vacaciones (las estafas con señas son comunes en temporada). */
+/** Consejos cortos según lo que se compra. Cerrado de entrada: está para quien lo busca, sin asustar. */
+const CONSEJOS: Record<"vehiculo" | "casa" | "alquiler" | "cosa", string[]> = {
+  vehiculo: [
+    "Miralo en persona y de día.",
+    "Pedí ver el título y el DNI: tiene que estar a nombre de quien vende.",
+    "Antes de señar, pedí el informe de dominio en el Registro Automotor: dice si tiene deudas, prendas o denuncia de robo.",
+    "La transferencia se hace en el Registro Automotor.",
+  ],
+  casa: ["Visitá el lugar: nunca señes solo por fotos.", "Antes de señar, pedile a una escribanía que mire quién es el dueño y si hay deudas.", "La escritura la hace una escribanía."],
+  alquiler: ["Entrá a verlo antes de pagar.", "Pedí algo que muestre que la persona puede alquilarlo.", "Todo pago con recibo, a nombre de quien firma el contrato."],
+  cosa: ["Mirala y probala antes de pagar.", "Si te la mandan, no pagues todo por adelantado."],
+};
+function AntesDePagar({ a }: { a: AvisoPublico }) {
+  const cual = a.rubro === "vehiculos" ? "vehiculo" : a.rubro === "inmuebles" ? (a.operacion === "alquiler" ? "alquiler" : "casa") : "cosa";
+  return (
+    <details className="antes-pagar">
+      <summary>Antes de pagar, mirá esto</summary>
+      <ul>
+        {CONSEJOS[cual].map((c) => <li key={c}>{c}</li>)}
+        <li>Desconfiá del apuro y del precio demasiado bajo.</li>
+        <li>Nadie de Vidriera te va a pedir plata ni códigos.</li>
+      </ul>
+      <p className="small">Si te estafaron, avisá a tu banco y denunciá: denunciasufeci@mpf.gov.ar.</p>
+    </details>
+  );
+}
+
 function AntesDeSenar() {
   return (
     <aside className="antes-senar" aria-labelledby="senar-t">

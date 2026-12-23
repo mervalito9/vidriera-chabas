@@ -30,7 +30,7 @@ function ficha(a: AvisoPublico, sitio: string): string {
 <p><span class="precio">${esc(precio(a))}</span> · ${esc(op)} · ${esc(a.tipo)} · ${esc(a.pueblo)}${a.zona ? ` (${esc(a.zona)})` : ""}${extras ? ` · ${esc(extras)}` : ""}</p>
 ${datosVisibles(a).length ? `<p>Datos: ${datosVisibles(a).map(esc).join(" · ")}</p>` : ""}
 ${desc ? `<p>${esc(desc)}</p>` : ""}
-<p class="chico">Publicado el ${esc(fecha(a.publicadoEn))} · Aviso n.º ${a.id} · Link para compartir: <a href="${sitio}/a/${a.id}">${sitio}/a/${a.id}</a></p>
+<p class="chico">${a.publica ? `Publica: ${esc(a.publica)} · ` : ""}Publicado el ${esc(fecha(a.publicadoEn))} · Aviso n.º ${a.id} · Link para compartir: <a href="${sitio}/a/${a.id}">${sitio}/a/${a.id}</a></p>
 ${a.fotos.length ? `<p class="chico fotos">Fotos (${a.fotos.length}): ${a.fotos.map((f, i) => `<a href="${esc(sitio + f)}">foto ${i + 1}</a>`).join(" ")}</p>` : `<p class="chico">Sin fotos.</p>`}
 </div></article>`;
 }
@@ -64,7 +64,7 @@ function armar(sitio: string): Buffer {
 </head><body><main>
 <header class="cab"><a href="${sitio}/"><img src="/assets/img/logo-horizontal-claro.svg" alt="Vidriera Chabás" width="160" height="34"></a><a class="btn" href="${sitio}/">Ir a la web</a></header>
 <h1>Todos los avisos de Vidriera Chabás</h1>
-<p>Casas, alquileres, autos, motos, maquinaria y alquileres de vacaciones de Chabás y la zona. Publicar es gratis y sin comisión; el contacto es directo con el dueño desde cada aviso.</p>
+<p>Casas, alquileres, autos, motos, maquinaria y alquileres de vacaciones de Chabás y la zona. Publicar es gratis y sin comisión; el contacto es directo con quien publica, desde cada aviso.</p>
 <p class="chico">Actualizado: ${esc(fecha(new Date().toISOString()))} · ${reales.length} avisos publicados · <a href="${sitio}/#publicar">Publicar gratis</a></p>
 ${reales.length ? bloques : "<p>Todavía no hay avisos publicados.</p>"}
 ${busquedas}

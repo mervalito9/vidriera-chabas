@@ -113,7 +113,7 @@ export function Busco() {
           )}
           {error && <p className="form-err" role="alert">{error}</p>}
           <button type="submit" className="btn btn-main btn-xl" disabled={estado === "enviando"}>{estado === "enviando" ? "Enviando…" : "Avisame cuando aparezca"}</button>
-          <p className="small">Usamos tu número solo para avisarte. Si ya no buscás, escribinos y te sacamos de la lista.</p>
+          <p className="small">Uso tu nombre y tu número solo para avisarte. Si ya no buscás, <a href={linkWA(WA_NUMERO, "Hola Felipe! Ya no busco lo que te había pedido, sacame de la lista.")} target="_blank" rel="noopener noreferrer">escribime</a> y te borro. <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a></p>
         </form>
       )}
     </div>

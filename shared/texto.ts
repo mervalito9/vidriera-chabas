@@ -20,6 +20,13 @@ export const slug = (s: string): string =>
 /** La marca de origen de un link (?de=…) tal como se cuenta: "anVolkswagen-Vento" -> "anvolkswagenvento". */
 export const limpiarMarca = (s: string): string => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 26);
 
+const TEL = /(?<![\d.])(?:\+?54[\s-]?)?(?:9[\s-]?)?0?(?:11|2[2-9]\d{1,2}|3[3-8]\d{1,2})[\s-]?(?:15[\s-]?)?\d{2,4}[\s-]?\d{4}(?![\d.])/g;
+const digitosTel = (t: string) => { const n = t.replace(/\D/g, "").length; return n >= 10 && n <= 13; };
+/** ¿Hay un teléfono escrito en el texto? (no confunde precios ni kilómetros) */
+export const tieneTelefono = (s: string): boolean => (s.match(TEL) ?? []).some(digitosTel);
+/** Saca los teléfonos de un texto que se va a mostrar en público. */
+export const sinTelefono = (s: string): string => s.replace(TEL, (t) => (digitosTel(t) ? "" : t)).replace(/\s{2,}/g, " ").trim();
+
 /** 68000 -> "68.000" */
 export const fmtNum = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 

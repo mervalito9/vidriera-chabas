@@ -168,3 +168,10 @@ test("leerPrecio: como lo escribe la gente", async () => {
 test("telefonoArgentino: incompletos no pasan y el 15 o el 9 adelante sí", () => {
   for (const [t, d] of [["15 3464 401234", "3464401234"], ["9 3464 401234", "3464401234"], ["+54 9 3464 40-1", ""], ["1540123456", ""], ["0800 555 1234", ""], ["+54 3464 401234", "3464401234"], ["11 4567 8901", "1145678901"]]) assert.equal(telefonoArgentino(t!), d, t);
 });
+
+test("teléfonos en textos públicos: los detecta y no los confunde con precios ni kilómetros", async () => {
+  const { tieneTelefono, sinTelefono } = await import("../shared/texto.ts");
+  for (const si of ["Llamar al 3464 40-1234", "soy Marta 3464 112233", "+54 9 3464 401234", "0341 15 456-7890", "1145678901"]) assert.ok(tieneTelefono(si), si);
+  for (const no of ["Peugeot de 4000000", "$ 28.500.000 o 98.000 km", "Año 2018 con 120000 km", "Lote 10x30, 300 m2", "Gol 2012 2500000 pesos"]) assert.ok(!tieneTelefono(no), no);
+  assert.equal(sinTelefono("Terreno, soy Marta 3464 112233"), "Terreno, soy Marta");
+});

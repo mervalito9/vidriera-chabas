@@ -108,7 +108,7 @@ export function CondicionesAlquiler({ valor: c, esVivienda, onCambio }: Props) {
 
       <div className="cond-fila">
         <label className="lbl" htmlFor="f-requisitos">Otros requisitos <span className="opc">(si pide algo más)</span></label>
-        <input id="f-requisitos" type="text" maxLength={200} autoComplete="off" placeholder="Ej: ingresos comprobables, solo familia" value={c.requisitos}
+        <input id="f-requisitos" type="text" maxLength={200} autoComplete="off" placeholder="Ej: ingresos comprobables, garante de la zona" value={c.requisitos}
           onChange={(e) => set("requisitos", e.target.value)} />
       </div>
     </fieldset>

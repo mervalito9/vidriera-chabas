@@ -144,7 +144,7 @@ export function SeBuscanPagina() {
         <div className="wrap">
           <p className="sb-vivo"><span className="sb-punto" aria-hidden="true" />{c.estado === "listo" ? (datos.length === 1 ? "1 búsqueda activa" : `${datos.length} búsquedas activas`) : "Búsquedas activas"}</p>
           <h1>Se <em>busca.</em></h1>
-          <p className="sb-baja">Lo que anda buscando la gente de Chabás y la zona. Si tenés alguno, tocá «Tengo uno» y escribime: lo publicamos gratis y te pongo en contacto.</p>
+          <p className="sb-baja">Lo que anda buscando la gente de Chabás y la zona. Si tenés alguno, tocá «Tengo uno» y escribime: lo publicamos gratis y le aviso a quien lo busca.</p>
         </div>
       </section>
       <div className="wrap sb-pagina">
@@ -168,7 +168,7 @@ export function SeBuscanPagina() {
           <ol>
             <li><b>Alguien deja su pedido</b><span>Qué busca, dónde y cuánto puede pagar. Su nombre y teléfono no se muestran.</span></li>
             <li><b>Vos tenés lo que busca</b><span>Tocás «Tengo uno» y me escribís por WhatsApp.</span></li>
-            <li><b>Los pongo en contacto</b><span>Y si querés, publicamos tu aviso gratis para que lo vea todo el pueblo.</span></li>
+            <li><b>Publicamos tu aviso, gratis</b><span>Le aviso a quien lo busca y, si le interesa, te escribe directo a vos.</span></li>
           </ol>
         </section>
 

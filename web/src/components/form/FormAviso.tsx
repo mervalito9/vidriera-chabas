@@ -15,6 +15,7 @@ import { Encuadre } from "./Encuadre.tsx";
 import { EditorCalendario } from "../Calendario.tsx";
 import { CampoPrecio } from "./CampoPrecio.tsx";
 import { NO_VIVIENDA, aNuevoAviso, listaDatos, monedaSugerida, type ValoresForm } from "./valores.ts";
+import { tieneTelefono } from "../../../../shared/texto.ts";
 import { leerGuiados } from "../../../../shared/datosGuiados.ts";
 
 export { mensajeWhatsApp, valoresIniciales, type ValoresForm } from "./valores.ts";
@@ -186,6 +187,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
       <div>
         <label className="lbl" htmlFor="f-descripcion">Descripción <span className="opc">(opcional)</span></label>
         <textarea id="f-descripcion" maxLength={LIMITES.descripcion} placeholder={v.rubro === "vacaciones" ? "Fechas libres, estadía mínima, horario de entrada y salida, qué hay cerca, seña…" : v.rubro === "usados" ? "Marca, medidas, cuánto uso tiene, si hay que retirarlo…" : "Estado, medidas, año, kilómetros, qué incluye…"} value={v.descripcion} onChange={(e) => set("descripcion", e.target.value)} />
+        {!avanzado && tieneTelefono(v.descripcion) && <p className="small consejo">Parece que pusiste un teléfono: lo va a ver todo el mundo. No hace falta, los interesados te escriben con el botón de WhatsApp.</p>}
       </div>
 
       <ElegirFotos fotos={v.fotos} exigir={exigirFotos} error={err("fotos")} onCambio={(f) => set("fotos", f)} onProcesando={setProcesando} />
@@ -217,6 +219,16 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
             </div>
           </>
         )}
+        {!avanzado && v.rubro !== "usados" && (
+          <div>
+            <span className="lbl" id="quienL">¿Quién publica?</span>
+            <div className="seg" role="radiogroup" aria-labelledby="quienL">
+              {QUIENES.map(([q, t]) => (
+                <label key={q}><input type="radio" name="quien" checked={v.quien === q} onChange={() => set("quien", q)} /><span>{q === "dueno" ? "Soy el dueño" : t}</span></label>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="dos-col">
           <div>
             <label className="lbl" htmlFor="f-nombre">{avanzado ? (v.quien === "dueno" ? "Nombre del dueño" : "Nombre de quien atiende") : "Tu nombre"}</label>
@@ -230,17 +242,17 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
             {err("telefono") && <p className="err">{err("telefono")}</p>}
           </div>
         </div>
-        {avanzado && v.quien && v.quien !== "dueno" && (
+        {v.quien && v.quien !== "dueno" && (
           <div>
             <label className="lbl" htmlFor="f-anunciante">Nombre {v.quien === "agencia" ? "de la agencia" : "de la inmobiliaria"}</label>
             <input id="f-anunciante" type="text" maxLength={60} placeholder={v.quien === "agencia" ? "Ej: Agencia Di Giovanni" : "Ej: Inmobiliaria Pérez"} autoComplete="off" value={v.anunciante} onChange={(e) => set("anunciante", e.target.value)} />
           </div>
         )}
         {avanzado && textoPublica(v) && <p className="small">En el aviso se va a ver: <b>Publica: {textoPublica(v)}</b>{v.quien === "dueno" ? " (dueño)" : ""}</p>}
-        {!avanzado && <p className="small">En el aviso se ve tu nombre (solo el primero). Tu número no se muestra: lo usamos para que los interesados te escriban cuando tocan el botón.</p>}
+        {!avanzado && <p className="small">{v.quien === "dueno" ? "En el aviso se ve tu nombre (solo el primero)." : "En el aviso se ve el nombre del negocio."} Tu número no aparece escrito, pero lo ve quien toca «Consultar por WhatsApp».</p>}
       </fieldset>
 
-      {todos.length > 0 && <p className="form-err" role="alert">{todos.length === 1 ? "Falta completar un dato (está marcado en rojo)." : `Faltan completar ${todos.length} datos (están marcados en rojo).`}</p>}
+      {todos.length > 0 && <p className="form-err" role="alert">{todos.length === 1 ? "Hay un dato para revisar (está marcado en rojo)." : `Hay ${todos.length} datos para revisar (están marcados en rojo).`}</p>}
       <button type="submit" className="btn btn-main btn-xl" disabled={enviando || procesando}>{enviando ? "Enviando…" : textoBoton}</button>
       {pie}
     </form>

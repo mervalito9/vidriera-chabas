@@ -109,8 +109,8 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       const repetido = recibidos.get(huella);
       if (repetido && Date.now() - repetido.hora < 60 * 60_000) { json(res, 201, { id: repetido.id, confirmarWA }); return true; }
       const archivos = guardarFotos(r.valor.fotos);
-      // "Publicado por" lo pone solo el panel: un vecino no puede decir que es una inmobiliaria.
-      const id = datos.crearAviso({ ...r.valor, anunciante: "", quien: "dueno" }, archivos, { estado: "pendiente", confirmarWA });
+      // Quién publica lo dice la persona (dueño, inmobiliaria o agencia); Felipe lo ve y lo corrige al revisar.
+      const id = datos.crearAviso({ ...r.valor, anunciante: r.valor.quien === "inmobiliaria" || r.valor.quien === "agencia" ? r.valor.anunciante : "", quien: r.valor.quien || "dueno" }, archivos, { estado: "pendiente", confirmarWA });
       recibidos.set(huella, { id, hora: Date.now() });
       if (recibidos.size > 200) recibidos.delete(recibidos.keys().next().value ?? "");
       json(res, 201, { id, confirmarWA });
