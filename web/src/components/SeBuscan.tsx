@@ -6,6 +6,7 @@ import type { RubroId, SeBusca } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
 import { seBuscan } from "../api.ts";
 import { hace } from "../formato.ts";
+import { Reintentar } from "./Reintentar.tsx";
 import { useAparecer, useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { IconoRubro } from "./Iconos.tsx";
@@ -159,7 +160,7 @@ export function SeBuscanPagina() {
           </div>
         )}
         {c.estado === "cargando" && <p className="sb-baja">Cargando…</p>}
-        {c.estado === "error" && <p className="sb-baja">No se pudieron cargar las búsquedas. Probá de nuevo en un rato.</p>}
+        {c.estado === "error" && <Reintentar mensaje="No se pudieron cargar las búsquedas. Revisá la conexión." reintentar={c.reintentar} />}
         {c.estado === "listo" && !datos.length && <p className="sb-baja">Ahora no hay búsquedas activas. ¡Dejá la tuya y sé el primero!</p>}
         {lista.length > 0 && <SeBuscan lista={lista} />}
 

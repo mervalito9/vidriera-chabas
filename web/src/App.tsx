@@ -53,7 +53,7 @@ function Pagina({ ruta }: { ruta: Ruta }) {
   if (nombre === "buscar") return <Listado key="todo" rubro="" atajo={param} />;
   if (nombre === "vacaciones") return <Vacaciones />;
   if (nombre === "usados") return USADOS_VISIBLE ? <Feria /> : <NoEncontrado />;
-  if (nombre in RUBROS) return <Listado key={nombre} rubro={nombre as RubroId} atajo={param} />;
+  if (Object.hasOwn(RUBROS, nombre)) return <Listado key={nombre} rubro={nombre as RubroId} atajo={param} />;
   if (nombre === "aviso" && /^\d+$/.test(param)) return <Aviso key={param} id={Number(param)} />;
   if (nombre === "publicar") return <Publicar key={param} rubro={param === "usados" && !USADOS_VISIBLE ? "" : param} />;
   if (nombre === "actividad") return MEJORAS ? <Actividad /> : <NoEncontrado />;
@@ -74,7 +74,7 @@ function Pagina({ ruta }: { ruta: Ruta }) {
 }
 
 const claveDePantalla = ({ nombre, param }: Ruta): string =>
-  nombre === "admin" ? "admin" : nombre in RUBROS || nombre === "buscar" ? nombre : `${nombre}--${param}`;
+  nombre === "admin" ? "admin" : Object.hasOwn(RUBROS, nombre) || nombre === "buscar" ? nombre : `${nombre}--${param}`;
 
 export function App() {
   const ruta = useRuta();

@@ -6,11 +6,12 @@ import { useMemo, useState } from "react";
 import { RUBROS } from "../../../shared/config.ts";
 import { NOVEDAD_MS } from "../../../shared/rotacion.ts";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
-import { listarAvisos } from "../api.ts";
+import { listarTodos } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
 import { fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
+import { Reintentar } from "../components/Reintentar.tsx";
 import { TarjetaB } from "./InicioB.tsx";
 
 const CORTO: Record<string, string> = { "Hogar y muebles": "Casa", "Electrodomésticos": "Electro", "Repuestos y cubiertas": "Repuestos", "Bicis y deportes": "Bicis", "Bebés y chicos": "Chicos", "Ropa y calzado": "Ropa" };
@@ -18,7 +19,7 @@ export const nombreCorto = (tipo: string): string => CORTO[tipo] ?? tipo;
 
 export function Feria() {
   useTitulo("Feria de usados");
-  const lista = useCarga(() => listarAvisos({ rubro: "usados" }, 60), []);
+  const lista = useCarga(() => listarTodos({ rubro: "usados" }, 300), []);
   const [cat, setCat] = useState("");
   const todos = lista.estado === "listo" && !lista.datos.soloEjemplos ? lista.datos.avisos : [];
   // Solo las categorías que tienen algo (así no hay chips que llevan a una lista vacía).
@@ -40,7 +41,7 @@ export function Feria() {
           ))}
         </nav>
       )}
-      {lista.estado === "cargando" ? <Cargando /> : lista.estado === "error" ? <p className="err">No se pudo cargar la feria. Probá de nuevo.</p> : ver.length === 0 ? (
+      {lista.estado === "cargando" ? <Cargando /> : lista.estado === "error" ? <Reintentar mensaje="No se pudo cargar la feria. Revisá la conexión." reintentar={lista.reintentar} /> : ver.length === 0 ? (
         <div className="feria-vacia">
           <b>Todavía no hay nada en la feria.</b>
           <p>¿Tenés algo que no usás? Sacale una foto y publicalo gratis en un minuto.</p>

@@ -4,7 +4,8 @@
 import { useMemo, useState } from "react";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { ALMANAQUE, duenosDe, libreEntre, periodosLibres, regionDe, tieneCalendario } from "../../../shared/vacaciones.ts";
-import { listarAvisos } from "../api.ts";
+import { listarTodos } from "../api.ts";
+import { Reintentar } from "../components/Reintentar.tsx";
 import { Cargando, Tarjeta } from "../components/Tarjeta.tsx";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
@@ -35,7 +36,7 @@ function Sol() {
 
 export function Vacaciones() {
   useTitulo("Vacaciones");
-  const c = useCarga(() => listarAvisos({ rubro: "vacaciones" }, 120), []);
+  const c = useCarga(() => listarTodos({ rubro: "vacaciones" }, 300), []);
   const [region, setRegion] = useState("");
   const [destino, setDestino] = useState("");
   const [minimo, setMinimo] = useState(0);
@@ -81,7 +82,7 @@ export function Vacaciones() {
 
       <div className="wrap vac-pagina">
         {c.estado === "cargando" && <Cargando />}
-        {c.estado === "error" && <p className="sb-baja">No se pudieron cargar los alquileres. Probá de nuevo en un rato.</p>}
+        {c.estado === "error" && <Reintentar mensaje="No se pudieron cargar los alquileres. Revisá la conexión." reintentar={c.reintentar} />}
 
         {avisos.length > 0 && (
           <>

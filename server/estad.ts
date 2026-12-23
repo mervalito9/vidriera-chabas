@@ -74,7 +74,7 @@ function primeraVez(fecha: string, marca: string): boolean {
 const sumarSt = db.prepare("INSERT INTO estad (fecha, clave, valor) VALUES (?, ?, 1) ON CONFLICT (fecha, clave) DO UPDATE SET valor = valor + 1");
 const sumar = (fecha: string, ...claves: string[]) => { for (const c of claves) sumarSt.run(fecha, c.slice(0, 80)); };
 
-const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio" };
+const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio", pedido: "Pedido avisado" };
 /** De dónde vino: primero la marca del link (?de=wa), si no, la página anterior. */
 export function origenDe(de: string, ref: string, propio: string): string {
   if (Object.hasOwn(ORIGENES, de)) return ORIGENES[de]!;

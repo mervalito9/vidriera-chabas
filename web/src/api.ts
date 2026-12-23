@@ -6,7 +6,7 @@ import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -19,12 +19,15 @@ export class ErrorApi extends Error {
 }
 
 /** Se lanza cuando no hay backend: la página ofrece mandar los datos por WhatsApp. */
-export class SinServidor extends Error {}
+export class SinServidor extends Error { constructor() { super("El sitio no respondió. Probá de nuevo en un momento."); } }
 
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   let res: Response;
+  const rapido = metodo === "GET" || ruta.includes("/contacto");
   const llamar = () => fetch(`api/${ruta}`, {
       method: metodo,
+      // Con señal muy mala no queda esperando para siempre (publicar no: sube fotos y puede tardar).
+      ...(rapido && "timeout" in AbortSignal ? { signal: AbortSignal.timeout(20_000) } : {}),
       credentials: "same-origin",
       headers: cuerpo === undefined ? { "x-vidriera": "1" } : { "x-vidriera": "1", "content-type": "application/json" },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
@@ -201,5 +204,7 @@ export const admin = {
   estadisticas: (dias: number) => pedir<ResumenEstadisticas>("GET", `admin/estadisticas?dias=${dias}`),
   crearBusquedaPublica: (b: BusquedaPublica) => pedir<{ id: number }>("POST", "admin/busquedas", b),
   cambiarBusqueda: (id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean; conPermiso?: boolean }) => pedir<{ ok: boolean }>("PATCH", `admin/busquedas/${id}`, c),
+  porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
+  marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
 };

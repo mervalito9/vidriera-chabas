@@ -1,6 +1,6 @@
 // Base de datos: SQLite incorporado en Node 24 (node:sqlite). Un solo archivo, sin servidor aparte.
 import { prepararConfirmaciones, encolarConfirmacion } from "./confirmacionWA.ts";
-import { coincide, gruposDeBusqueda, textoBuscable } from "../shared/buscar.ts";
+import { buscarEn, textoBuscable } from "../shared/buscar.ts";
 import { slug, sinTelefono } from "../shared/texto.ts";
 import { numeroWA } from "../shared/whatsapp.ts";
 import { ErrorHttp } from "./http.ts";
@@ -10,8 +10,10 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { limpiarCondiciones, type CondicionesAlquiler } from "../shared/alquiler.ts";
 import { DIAS_SE_BUSCAN, DIAS_VIGENCIA, DIAS_VIGENCIA_USADOS, OTRO_PUEBLO, PUEBLOS, RUBROS, diasDeVigencia } from "../shared/config.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, Estado, Filtros, Foco, ListaAvisos, NuevaBusqueda, NuevoAviso, Quien, RubroId, SeBusca, Mejora } from "../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, Estado, Filtros, Foco, ListaAvisos, NuevaBusqueda, NuevoAviso, Quien, RubroId, SeBusca, Mejora, PedidoPorAvisar } from "../shared/tipos.ts";
 import { limpiarCalendario, type Calendario } from "../shared/vacaciones.ts";
+import { DIAS_PEDIDO, avisosPara } from "../shared/coincidencias.ts";
+import { enPesos as aPesos } from "../shared/filtrar.ts";
 import { dolar } from "./dolar.ts";
 
 export const DATA_DIR = process.env.DATA_DIR ?? join(process.cwd(), "datos");
@@ -293,16 +295,16 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
     args.push(filtros.moneda === "USD" ? max * usd : max);
   }
   const orden =
-    filtros.orden === "barato" ? `precio IS NULL, ${enPesos} ASC`
-    : filtros.orden === "caro" ? `precio IS NULL, ${enPesos} DESC`
+    // Primero lo que se compra; los alquileres (por mes o por noche) después: no se comparan con una venta.
+    filtros.orden === "barato" ? `precio IS NULL, rubro = 'vacaciones', operacion = 'alquiler', ${enPesos} ASC`
+    : filtros.orden === "caro" ? `precio IS NULL, rubro = 'vacaciones', operacion = 'alquiler', ${enPesos} DESC`
     : "destacado DESC, publicado_en DESC, id DESC";
 
   let filas = db.prepare(`SELECT * FROM avisos WHERE ${where.join(" AND ")} ORDER BY ${orden}`).all(...args) as Fila[];
   // Búsqueda por palabras sin tildes (se hace acá para no depender de extensiones de SQLite)
   if (filtros.buscar2) {
     // Buscador nuevo (en prueba): sinónimos, plurales, palabras vacías, venta/alquiler y categoría.
-    const grupos = gruposDeBusqueda(filtros.q);
-    if (grupos.length) filas = filas.filter((f) => coincide(textoBuscable({ titulo: str(f.titulo), tipo: str(f.tipo), descripcion: str(f.descripcion), pueblo: str(f.pueblo), zona: str(f.zona), datos: str(f.datos), operacion: str(f.operacion), rubro: str(f.rubro), moneda: str(f.moneda), permuta: num(f.permuta) === 1, financia: num(f.financia) === 1 }), grupos));
+    filas = buscarEn(filas, filtros.q, (f) => textoBuscable({ titulo: str(f.titulo), tipo: str(f.tipo), descripcion: str(f.descripcion), pueblo: str(f.pueblo), zona: str(f.zona), datos: str(f.datos), operacion: str(f.operacion), rubro: str(f.rubro), moneda: str(f.moneda), permuta: num(f.permuta) === 1, financia: num(f.financia) === 1 }));
   } else {
     // Búsqueda por palabras sin tildes (se hace acá para no depender de extensiones de SQLite)
     const palabras = slug(filtros.q).split("-").filter(Boolean);
@@ -543,4 +545,57 @@ export function contarAvisos(): number {
 
 export function sumarContacto(id: number): void {
   db.prepare("UPDATE avisos SET contactos = contactos + 1 WHERE id = ?").run(id);
+}
+
+// ---------- «Avisarles a los que buscan» ----------
+// Qué avisos ya se le mandaron (o se descartaron) a cada pedido, para no repetirlos. Guarda el precio de ese momento:
+// si después baja, el aviso vuelve a proponerse.
+db.exec(`CREATE TABLE IF NOT EXISTS pedidos_avisos (
+  busqueda_id INTEGER NOT NULL REFERENCES busquedas(id) ON DELETE CASCADE,
+  aviso_id    INTEGER NOT NULL REFERENCES avisos(id) ON DELETE CASCADE,
+  accion      TEXT NOT NULL CHECK (accion IN ('avisado','descartado')),
+  precio      INTEGER,
+  moneda      TEXT NOT NULL DEFAULT 'ARS',
+  fecha       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (busqueda_id, aviso_id)
+)`);
+
+export function pedidosPorAvisar(): PedidoPorAvisar[] {
+  const lista = listarPublicos({ rubro: "", pueblo: "", q: "", tipo: "", op: "", max: "", moneda: "ARS", permuta: false, financia: false, orden: "" }, 1000, 0);
+  if (lista.soloEjemplos) return [];
+  const usd = dolar();
+  const desde = Date.now() - DIAS_PEDIDO * 864e5;
+  const hechos = new Map((db.prepare("SELECT * FROM pedidos_avisos").all() as Fila[]).map((f) => [`${num(f.busqueda_id)}:${num(f.aviso_id)}`, f]));
+  const telefonos = new Map((db.prepare("SELECT id, telefono FROM avisos").all() as Fila[]).map((f) => [num(f.id), numeroWA(str(f.telefono))]));
+  const res: PedidoPorAvisar[] = [];
+  for (const b of listarBusquedas()) {
+    if (Date.parse(b.publicaDesde ?? b.creadoEn) < desde) continue;
+    const suyo = numeroWA(b.telefono);
+    const avisos = avisosPara(b, lista.avisos, usd, 12).flatMap((c) => {
+      if (suyo && telefonos.get(c.aviso.id) === suyo) return []; // es su propio aviso
+      const h = hechos.get(`${b.id}:${c.aviso.id}`);
+      let bajo = false;
+      if (h) {
+        const ahora = aPesos(c.aviso, usd), antes = h.precio === null ? null : num(h.precio) * (h.moneda === "USD" ? usd : 1);
+        // Solo si bajó de verdad (2 % o más), no por el movimiento del dólar.
+        if (ahora === null || antes === null || h.moneda !== c.aviso.moneda || ahora > antes * 0.98) return [];
+        bajo = true;
+      }
+      const a = c.aviso;
+      return [{ id: a.id, titulo: a.titulo, precio: a.precio, moneda: a.moneda, pueblo: a.pueblo, rubro: a.rubro, operacion: a.operacion, foto: a.fotos[0] ?? "", nivel: c.nivel, motivos: bajo ? ["Bajó de precio desde la última vez", ...c.motivos] : c.motivos, dudas: c.dudas, despues: Date.parse(a.publicadoEn) > Date.parse(b.creadoEn) }];
+    }).slice(0, 4);
+    if (avisos.length) res.push({ id: b.id, nombre: b.nombre, telefono: b.telefono, busca: b.que || b.titulo, presupuesto: b.presupuesto, detalle: b.detalle, creadoEn: b.creadoEn, avisos });
+  }
+  // Primero los que tienen algo que cumple todo; después, los más recientes.
+  const alto = (p: PedidoPorAvisar) => (p.avisos.some((a) => a.nivel === "alto") ? 0 : 1);
+  return res.sort((x, y) => alto(x) - alto(y) || Date.parse(y.creadoEn) - Date.parse(x.creadoEn));
+}
+
+export function marcarPedidoAviso(busqueda: number, avisos: number[], accion: "avisado" | "descartado"): number {
+  let n = 0;
+  const st = db.prepare(`INSERT INTO pedidos_avisos (busqueda_id, aviso_id, accion, precio, moneda)
+    SELECT b.id, a.id, ?, a.precio, a.moneda FROM busquedas b, avisos a WHERE b.id = ? AND a.id = ?
+    ON CONFLICT (busqueda_id, aviso_id) DO UPDATE SET accion = excluded.accion, precio = excluded.precio, moneda = excluded.moneda, fecha = strftime('%Y-%m-%dT%H:%M:%fZ','now')`);
+  for (const a of avisos) n += Number(st.run(accion, busqueda, a).changes);
+  return n;
 }

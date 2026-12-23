@@ -9,6 +9,8 @@ import { Cargando } from "../components/Tarjeta.tsx";
 import { fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
+import { DIAS_SE_BUSCAN } from "../../../shared/config.ts";
+import { PorAvisar } from "./PorAvisar.tsx";
 import { Confirmar, I, Ico, LoQueVeo, diasHasta, esNueva, type Accion } from "./comunes.tsx";
 
 export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | null; busquedas: Busqueda[] | null; accion: Accion }) {
@@ -27,8 +29,11 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
   const vencen = publicados.filter((a) => diasHasta(a.venceEn) <= 7).sort((a, b) => Date.parse(a.venceEn) - Date.parse(b.venceEn));
   // Pedidos de Se busca que llegaron y todavía no se muestran: se publican desde acá mismo.
   const nuevas = busquedas?.filter((b) => !b.publicaDesde && (esNueva(b.creadoEn) || b.permiso)) ?? [];
+  // Pedidos que se muestran en Se busca y están por salir (duran DIAS_SE_BUSCAN días).
+  const quedan = (b: Busqueda) => diasHasta(new Date(Date.parse(b.publicaDesde!) + DIAS_SE_BUSCAN * 864e5).toISOString());
+  const porSalir = busquedas?.filter((b) => b.publicaDesde && quedan(b) <= 5 && quedan(b) > -15).sort((x, y) => quedan(x) - quedan(y)) ?? [];
   const e = est.estado === "listo" ? est.datos : null;
-  const sinHacer = pend.length === 0 && nuevas.length === 0 && vencen.length === 0;
+  const sinHacer = pend.length === 0 && nuevas.length === 0 && vencen.length === 0 && porSalir.length === 0;
 
   return (
     <>
@@ -57,6 +62,15 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
               </div>
             ))}
             {nuevas.length > 4 && <a className="pn-tarea" href={ir("admin", "busquedas")}><b>{nuevas.length - 4}</b><span>búsquedas más esperando</span><em>Ver →</em></a>}
+            {porSalir.map((b) => (
+              <div key={`s${b.id}`} className="pn-tarea">
+                <b>!</b><span>Se busca: <strong>{b.titulo || b.que}</strong> {quedan(b) <= 0 ? "ya no se ve" : quedan(b) === 1 ? "sale mañana" : `sale en ${quedan(b)} días`}</span>
+                <span className="pn-tarea-acc">
+                  <button type="button" className="pn-btn pn-btn-main pn-btn-chico" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true }))}>Sigue buscando</button>
+                  <Confirmar texto="Ya consiguió" clase="pn-btn pn-btn-chico" pregunta="¿Borrar el pedido?" onSi={() => void accion(() => admin.borrarBusqueda(b.id))} />
+                </span>
+              </div>
+            ))}
             {vencen.slice(0, 3).map((a) => (
               <button key={a.id} type="button" className="pn-tarea" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>
                 <b>!</b><span>{Date.parse(a.venceEn) < Date.now() ? "vencido, ya no se ve" : diasHasta(a.venceEn) <= 1 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
@@ -64,6 +78,8 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
           </div>
         )}
       </section>
+
+      <PorAvisar />
 
       <section className="pn-caja">
         <div className="pn-caja-h"><h2>Los que más rinden</h2><span>7 días</span></div>

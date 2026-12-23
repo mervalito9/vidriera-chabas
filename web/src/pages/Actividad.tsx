@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { useActividad } from "../actividad.ts";
 import { listarTodos } from "../api.ts";
+import { Reintentar } from "../components/Reintentar.tsx";
 import { Cargando } from "../components/Tarjeta.tsx";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
@@ -44,7 +45,7 @@ export function Actividad() {
         })}
       </div>
       {lista.estado === "cargando" ? <Cargando /> : lista.estado === "error" ? (
-        <p className="form-err" role="alert">No se pudieron cargar los avisos. Revisá la conexión y probá de nuevo.</p>
+        <Reintentar mensaje="No se pudieron cargar los avisos. Revisá la conexión." reintentar={lista.reintentar} />
       ) : ver.length === 0 ? (
         <div className="feria-vacia"><b>{pest[2]}</b><a className="btn btn-main" href={ir("inicio")}>Ver avisos</a></div>
       ) : (

@@ -13,13 +13,14 @@ import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
 import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
 import { listarAvisos, listarTodos, seBuscan } from "../api.ts";
+import { Reintentar } from "../components/Reintentar.tsx";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import type { ReactNode } from "react";
 import { IconoBuscar, IconoMas } from "../components/Iconos.tsx";
 import { posicionFoco } from "../components/form/Encuadre.tsx";
 import { partirDetalle } from "../components/SeBuscan.tsx";
 import { Cargando, Vacio } from "../components/Tarjeta.tsx";
-import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
+import { diasDeCalendario, fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { buscarDesdePortada } from "./Listado.tsx";
@@ -60,7 +61,7 @@ const LAS_CATS = MEJORAS ? CATS_MEJORAS : CATS;
 
 /** "hoy", "ayer", "hace 5 días" (hasta 2 meses; después no se muestra). */
 export const haceCuanto = (iso: string, ahora = Date.now()): string => {
-  const d = Math.floor((ahora - Date.parse(iso)) / 864e5);
+  const d = diasDeCalendario(iso, ahora);
   return d <= 0 ? "hoy" : d === 1 ? "ayer" : d <= 60 ? `hace ${d} días` : "";
 };
 
@@ -148,7 +149,7 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
   );
 }
 
-function Corazon({ id }: { id: number }) {
+export function Corazon({ id }: { id: number }) {
   const favs = useActividad("favoritos");
   const es = favs.includes(id);
   return (
@@ -419,7 +420,7 @@ export function InicioB() {
             </>
           ) : <><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</>}
         </div>
-        {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <p className="form-err" role="alert">No se pudieron cargar los avisos. Revisá la conexión y probá de nuevo.</p> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
+        {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <Reintentar mensaje="No se pudieron cargar los avisos. Revisá la conexión." reintentar={lista.reintentar} /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
         {faltan > 0 && <p className="pb-mas"><button type="button" className="btn btn-line" onClick={verMas}>Ver {Math.min(faltan, DE_A)} avisos más</button></p>}
         {datos && datos.total > reales.length && faltan === 0 && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
         <a className="pb-pedido" href={ir("busco")} data-ev="pedido"><b>¿No encontrás lo que buscás?</b><span>Dejá tu pedido y te aviso cuando aparezca <span className="pb-flecha" aria-hidden="true">→</span></span></a>

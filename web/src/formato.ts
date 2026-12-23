@@ -18,10 +18,16 @@ export function fotoSegura(ruta: string): string {
 }
 
 /** "Hoy", "Ayer", "Hace 5 días", "Hace 3 semanas", "Hace 2 meses". */
+/** Días de calendario entre una fecha y ahora: lo de ayer a la noche es «ayer», aunque hayan pasado 10 horas. */
+export function diasDeCalendario(iso: string, ahora = Date.now()): number {
+  const dia = (t: number) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.round((dia(ahora) - dia(Date.parse(iso))) / 864e5);
+}
+
 export function hace(iso: string): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";
-  const dias = Math.floor((Date.now() - t) / 864e5);
+  const dias = diasDeCalendario(iso);
   if (dias <= 0) return "Hoy";
   if (dias === 1) return "Ayer";
   if (dias < 14) return `Hace ${dias} días`;

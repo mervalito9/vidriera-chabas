@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { esLinkAca, useAtrasCierra } from "../atras.ts";
 import { MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
 import { WA_NUMERO } from "../../../shared/config.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
@@ -21,8 +22,10 @@ const ACCESOS: [string, string, RubroId | "todo"][] = [
 /** Botón ☰ y menú lateral con todas las secciones (el clásico de cualquier sitio en el celular). */
 export function Menu({ ruta }: { ruta: string }) {
   const dialogo = useRef<HTMLDialogElement>(null);
-  const abrir = () => dialogo.current?.showModal();
+  const [abierto, setAbierto] = useState(false);
+  const abrir = () => { dialogo.current?.showModal(); setAbierto(true); };
   const cerrar = () => dialogo.current?.close();
+  useAtrasCierra(abierto, cerrar);
   // Al ir a otra pantalla (tocando una opción, o con "atrás"), el menú se cierra.
   useEffect(() => {
     const cambio = () => cerrar();
@@ -38,7 +41,7 @@ export function Menu({ ruta }: { ruta: string }) {
         <span className="menu-etq">Menú</span>
       </button>
       {/* Tocar afuera del panel (el fondo oscuro) también cierra */}
-      <dialog ref={dialogo} className="menu" aria-label="Menú" onClick={(e) => { if (e.target === dialogo.current) cerrar(); }}>
+      <dialog ref={dialogo} className="menu" aria-label="Menú" onClose={() => setAbierto(false)} onClick={(e) => { if (e.target === dialogo.current || esLinkAca(e)) cerrar(); }}>
         <div className="menu-in" tabIndex={-1} autoFocus>
           <div className="menu-cab">
             <a href={ir("inicio")} className="menu-inicio" aria-current={actual("inicio")}><img src="assets/img/icono-app.svg" alt="" width="28" height="28" />Inicio</a>

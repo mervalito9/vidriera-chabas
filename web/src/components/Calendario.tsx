@@ -98,7 +98,7 @@ export function CalendarioAviso({ a }: { a: Pick<AvisoPublico, "rubro" | "datos"
       <h2 id="cal-t">Disponibilidad</h2>
       <Mes estado={estado} mesInicial={inicial} />
       <p className="small">
-        {a.calendario ? `Lo actualizó el dueño ${hace(a.calendario.actualizado)}.` : "Según las quincenas que marcó el dueño."} Confirmá las fechas por WhatsApp antes de señar.
+        {a.calendario ? `Lo actualizó el dueño ${hace(a.calendario.actualizado).toLowerCase()}.` : "Según las quincenas que marcó el dueño."} Confirmá las fechas por WhatsApp antes de señar.
       </p>
     </section>
   );

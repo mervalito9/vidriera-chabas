@@ -1,7 +1,7 @@
 // Filtro en memoria. Lo usa la vista previa sin servidor; el backend hace lo mismo con SQL.
 import { OTRO_PUEBLO, PUEBLOS } from "./config.ts";
 import type { AvisoPublico, Filtros } from "./tipos.ts";
-import { coincide, gruposDeBusqueda, textoBuscable } from "./buscar.ts";
+import { buscarEn, textoBuscable } from "./buscar.ts";
 import { slug } from "./texto.ts";
 
 /** Pesos por dólar que usa la vista previa (el servidor usa el oficial del día, ver server/dolar.ts). */
@@ -13,10 +13,9 @@ export const enPesos = (a: Pick<AvisoPublico, "precio" | "moneda">, dolar: numbe
 
 export function filtrarAvisos(avisos: AvisoPublico[], f: Filtros, dolar = DOLAR_VISTA_PREVIA): AvisoPublico[] {
   // El buscador nuevo solo con buscar2 (en prueba); si no, el de siempre: cada palabra en cualquier parte.
-  const grupos = f.buscar2 ? gruposDeBusqueda(f.q) : [];
   const palabras = f.buscar2 ? [] : slug(f.q).split("-").filter(Boolean);
   const max = Number(f.max) * (f.moneda === "USD" ? dolar : 1);
-  const res = avisos.filter((a) => {
+  let res = avisos.filter((a) => {
     if (f.rubro && a.rubro !== f.rubro) return false;
     if (f.pueblo === OTRO_PUEBLO ? PUEBLOS.includes(a.pueblo) : f.pueblo && a.pueblo !== f.pueblo) return false;
     if (f.tipo && a.tipo !== f.tipo) return false;
@@ -25,13 +24,13 @@ export function filtrarAvisos(avisos: AvisoPublico[], f: Filtros, dolar = DOLAR_
     if (f.financia && !a.financia) return false;
     const precio = enPesos(a, dolar);
     if (f.max && max > 0 && (precio === null || precio > max)) return false;
-    if (grupos.length && !coincide(textoBuscable(a), grupos)) return false;
     if (palabras.length) {
       const texto = slug([a.titulo, a.tipo, a.descripcion, a.zona, a.datos.join(" ")].join(" ")).replace(/-/g, " ");
       if (!palabras.every((p) => texto.includes(p))) return false;
     }
     return true;
   });
+  if (f.buscar2) res = buscarEn(res, f.q, textoBuscable);
   if (f.orden) {
     // Los "a consultar" van al final, igual que en el servidor.
     res.sort((x, y) => {

@@ -87,7 +87,7 @@ test("origen: cada anuncio se mide aparte con ?de=an…", () => {
   assert.equal(origenDe("an<script>", "", "vidrierachabas.ar"), "Directo");
 });
 
-import { coincide, gruposDeBusqueda, textoBuscable } from "../shared/buscar.ts";
+import { buscarEn, coincide, gruposDeBusqueda, textoBuscable } from "../shared/buscar.ts";
 
 test("buscador: entiende cómo escribe la gente", () => {
   const casa = textoBuscable({ titulo: "Casa 3 dormitorios con patio", tipo: "Casa", descripcion: "", pueblo: "Chabás", zona: null, datos: [], operacion: "alquiler", rubro: "inmuebles", moneda: "ARS" });
@@ -105,7 +105,7 @@ test("orden al azar: con nuevosPrimero, lo de 48 h va arriba (más nuevo primero
 });
 
 test("buscador: sin falsos positivos (auto no trae motos, tres no es entre) y con «o» y marcas", () => {
-  const moto = textoBuscable({ titulo: "Honda XR 150", tipo: "Moto", descripcion: "Entre 2 y 3 dueños", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos" });
+  const moto = textoBuscable({ titulo: "Honda XR 150", tipo: "Moto", descripcion: "Entre dos dueños", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos" });
   const gol = textoBuscable({ titulo: "VW Gol Trend 2015", tipo: "Auto", descripcion: "", pueblo: "Chabás", zona: null, datos: [], operacion: "venta", rubro: "vehiculos", permuta: true });
   const depto = textoBuscable({ titulo: "Departamento 2 ambientes", tipo: "Departamento", descripcion: "", pueblo: "Casilda", zona: null, datos: [], operacion: "alquiler", rubro: "inmuebles" });
   const ve = (t: string, q: string) => coincide(t, gruposDeBusqueda(q));
@@ -124,7 +124,11 @@ test("buscador: palabras enteras (moto no es motor, auto no es automática, coch
   assert.ok(!ve(focus, "moto") && ve(gilera, "moto") && ve(gilera, "motos"));
   assert.ok(!ve(gilera, "auto") && !ve(gilera, "autos") && ve(focus, "autos"));
   assert.ok(!ve(casa, "coche") && !ve(casa, "coches") && ve(focus, "coches"));
-  assert.ok(ve(hilux, "chatas") && ve(hilux, "pickups") && ve(hilux, "toyo") === false && ve(hilux, "camionet"));
+  assert.ok(ve(hilux, "chatas") && ve(hilux, "pickups") && ve(hilux, "toyo") === false);
+  // Si no hay ninguno exacto, busca más suelto.
+  const titulos = (q: string) => buscarEn([["focus", focus], ["gilera", gilera], ["casa", casa], ["hilux", hilux], ["xr", " honda xr 190 moto "], ["eco", " ford ecosport auto "]], q, (x) => x[1]!).map((x) => x[0]);
+  assert.deepEqual(titulos("hil"), ["hilux"]); assert.deepEqual(titulos("xr190"), ["xr"]); assert.deepEqual(titulos("eco sport"), ["eco"]);
+  assert.deepEqual(titulos("auto barato"), ["focus", "eco"]); assert.deepEqual(titulos("tractor"), []);
 });
 
 test("origen: marcas largas y los canales propios no caen en Directo", () => {

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ATAJOS, OTRO_PUEBLO, POR_PAGINA, PUEBLOS, RUBROS, lugarDe } from "../../../shared/config.ts";
 import { fmtNum, plural, slug } from "../../../shared/texto.ts";
 import type { Filtros, ListaAvisos, RubroId } from "../../../shared/tipos.ts";
-import { listarAvisos } from "../api.ts";
+import { listarAvisos, listarTodos } from "../api.ts";
+import { esLinkAca, useAtrasCierra } from "../atras.ts";
+import { Reintentar } from "../components/Reintentar.tsx";
 import { medirBusqueda } from "../medir.ts";
 import { OPCIONES, prepararBusqueda } from "./Busco.tsx";
 import { Cargando, Tarjeta, Vacio } from "../components/Tarjeta.tsx";
@@ -26,6 +28,26 @@ export function buscarDesdePortada(q: string): void {
 }
 const OPCIONES_PUEBLO: readonly (readonly [string, string])[] = [["", "Todos"], ...PUEBLOS.map((p) => [p, p] as const), [OTRO_PUEBLO, "Otro"]];
 
+/** Para links que prometen «todos los de la zona». */
+export const olvidarPueblo = (): void => { puebloRecordado = ""; };
+
+// Lo que se estaba viendo en cada pantalla del historial (ver el número en router.ts).
+interface EnPantalla { f: Filtros; limite: number }
+const clavePantalla = (): string => {
+  const n = (window.history.state as { pantalla?: number } | null)?.pantalla;
+  return n ? `vidriera-listado-${n}` : "";
+};
+function leerPantalla(): EnPantalla | null {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(clavePantalla()) ?? "null") as (EnPantalla & { h: string }) | null;
+    return x && x.h === window.location.hash ? { f: x.f, limite: x.limite } : null;
+  } catch { return null; }
+}
+function guardarPantalla(x: EnPantalla): void {
+  const k = clavePantalla();
+  if (k) try { sessionStorage.setItem(k, JSON.stringify({ ...x, h: window.location.hash })); } catch { /* sin almacenamiento */ }
+}
+
 /** Convierte un atajo ("alquiler", "moto", "galpon-o-local") en filtros. */
 function aplicarAtajo(rubro: RubroId | "", atajo: string): Filtros {
   const f: Filtros = { ...VACIOS, rubro };
@@ -38,29 +60,37 @@ function aplicarAtajo(rubro: RubroId | "", atajo: string): Filtros {
 export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: string; pueblo?: string }) {
   const R = rubro ? RUBROS[rubro] : null;
   if (pueblo !== undefined) puebloRecordado = pueblo;
+  // Al volver de un aviso (o recargar), quedan la búsqueda, los filtros y cuántos se veían.
+  const [guardado] = useState(() => (textoInicial ? null : leerPantalla()));
   const [f, setF] = useState<Filtros>(() => {
     const q = textoInicial;
     textoInicial = "";
+    if (guardado) return guardado.f;
     return { ...aplicarAtajo(rubro, atajo), pueblo: puebloRecordado, q };
   });
   const lugar = lugarDe(f.pueblo);
 
   const [qEscrito, setQEscrito] = useState(f.q);
-  const [limite, setLimite] = useState(POR_PAGINA);
+  const [limite, setLimite] = useState(guardado?.limite ?? POR_PAGINA);
+  useEffect(() => guardarPantalla({ f, limite }), [f, limite]);
   // Lista o mapa (el mapa está en prueba: ver mapa/activo.ts). Solo tiene sentido para inmuebles.
   const conMapa = MAPA_ACTIVO && (rubro === "" || rubro === "inmuebles");
   const [enMapa, setEnMapa] = useState(() => conMapa && vistaRecordada === "mapa");
   const verEnMapa = (si: boolean) => { vistaRecordada = si ? "mapa" : "lista"; setEnMapa(si); };
   const hoja = useRef<HTMLDialogElement>(null);
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const abrirHoja = () => { hoja.current?.showModal(); setHojaAbierta(true); };
+  useAtrasCierra(hojaAbierta, () => hoja.current?.close());
 
   // Si cambia la ruta (otro rubro u otro atajo), se reinician los filtros.
   const primera = useRef(true);
   useEffect(() => {
     if (primera.current) { primera.current = false; return; }
+    const antes = leerPantalla();
     const nuevo = aplicarAtajo(rubro, atajo);
-    setF((v) => ({ ...nuevo, pueblo: v.pueblo }));
-    setQEscrito("");
-    setLimite(POR_PAGINA);
+    setF((v) => antes?.f ?? { ...nuevo, pueblo: v.pueblo });
+    setQEscrito(antes?.f.q ?? "");
+    setLimite(antes?.limite ?? POR_PAGINA);
   }, [rubro, atajo]);
   // La búsqueda por palabra espera a que termines de escribir.
   useEffect(() => {
@@ -69,7 +99,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
   }, [qEscrito]);
 
   // En el mapa van todos los que coinciden (hasta 200), no de a una página.
-  const lista = useCarga(() => listarAvisos(f, enMapa ? 200 : limite), [JSON.stringify(f), limite, enMapa]);
+  const lista = useCarga(() => (enMapa ? listarTodos(f, 200) : limite > 60 ? listarTodos(f, limite) : listarAvisos(f, limite)), [JSON.stringify(f), limite, enMapa]);
   // Mientras carga, se sigue mostrando el último resultado (sin parpadeos al tocar "Ver más").
   const ultimo = useRef<ListaAvisos | null>(null);
   if (lista.estado === "listo") ultimo.current = lista.datos;
@@ -125,14 +155,14 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.6-4.6" /></svg>
           <input type="search" id="q" maxLength={60} placeholder="Buscar: patio, 4x4, pala…" autoComplete="off" value={qEscrito} onChange={(e) => setQEscrito(e.target.value)} />
         </label>
-        <button type="button" className="btn-filtros" aria-haspopup="dialog" onClick={() => hoja.current?.showModal()}>
+        <button type="button" className="btn-filtros" aria-haspopup="dialog" onClick={abrirHoja}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
           Filtros{activos.length + (f.pueblo ? 1 : 0) > 0 && <span className="btn-filtros-n">{activos.length + (f.pueblo ? 1 : 0)}</span>}
         </button>
       </form>
 
       <div className="atajos fila" role="group" aria-label="Atajos">
-        <button type="button" className="atajo atajo-pueblo" aria-pressed={!!f.pueblo} aria-haspopup="dialog" onClick={() => hoja.current?.showModal()}>
+        <button type="button" className="atajo atajo-pueblo" aria-pressed={!!f.pueblo} aria-haspopup="dialog" onClick={abrirHoja}>
           📍 {f.pueblo ? (f.pueblo === OTRO_PUEBLO ? "Otros pueblos" : f.pueblo) : "Todos los pueblos"} <span aria-hidden="true">▾</span>
         </button>
         {atajos.map(([k, t]) => (
@@ -152,7 +182,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
         </div>
       )}
 
-      <dialog ref={hoja} className="hoja-filtros" aria-labelledby="hf-t" onClick={(e) => { if (e.target === hoja.current) hoja.current?.close(); }}>
+      <dialog ref={hoja} className="hoja-filtros" aria-labelledby="hf-t" onClose={() => setHojaAbierta(false)} onClick={(e) => { if (e.target === hoja.current || esLinkAca(e)) hoja.current?.close(); }}>
         <div className="hf-in" tabIndex={-1} autoFocus>
           <div className="hf-cab">
             <h2 id="hf-t">Filtros</h2>
@@ -240,7 +270,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
             </div>
           )}
           {!d && lista.estado === "cargando" && <Cargando />}
-          {lista.estado === "error" && <p className="form-err" role="alert">{lista.mensaje}</p>}
+          {lista.estado === "error" && <Reintentar mensaje={lista.mensaje} reintentar={lista.reintentar} />}
           {d && (
             d.total === 0 && !enMapa ? (
               <Vacio buscando

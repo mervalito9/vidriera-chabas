@@ -7,23 +7,31 @@ export function useTitulo(titulo: string): void {
   }, [titulo]);
 }
 
-export type Carga<T> = { estado: "cargando" } | { estado: "listo"; datos: T } | { estado: "error"; mensaje: string };
+export type Carga<T> = { estado: "cargando" } | { estado: "listo"; datos: T } | { estado: "error"; mensaje: string; reintentar: () => void };
 
 /** Ejecuta una carga asíncrona y descarta resultados viejos si cambian las dependencias. */
 export function useCarga<T>(fn: () => Promise<T>, deps: DependencyList): Carga<T> {
   const [c, setC] = useState<Carga<T>>({ estado: "cargando" });
+  const [vez, setVez] = useState(0);
+  // Si no cargó y vuelve la señal, prueba de nuevo sola.
+  useEffect(() => {
+    if (c.estado !== "error") return;
+    const al = () => setVez((v) => v + 1);
+    window.addEventListener("online", al);
+    return () => window.removeEventListener("online", al);
+  }, [c.estado]);
   useEffect(() => {
     let vigente = true;
     setC({ estado: "cargando" });
     fn().then(
       (datos) => vigente && setC({ estado: "listo", datos }),
-      (e: unknown) => vigente && setC({ estado: "error", mensaje: e instanceof Error ? e.message : "Algo salió mal." }),
+      (e: unknown) => vigente && setC({ estado: "error", mensaje: (e instanceof Error && e.message) || "Algo salió mal.", reintentar: () => setVez((v) => v + 1) }),
     );
     return () => {
       vigente = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, vez]);
   return c;
 }
 

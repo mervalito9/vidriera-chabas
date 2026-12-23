@@ -15,10 +15,13 @@ import { datosVisibles, duenosDe, tieneCalendario } from "../../../shared/vacaci
 import { CalendarioAviso } from "../components/Calendario.tsx";
 import { fotoSegura, precioTexto, sufijo } from "../formato.ts";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { hayPantallaAnterior, ir } from "../router.ts";
+import { hayPantallaAnterior, ir, salirDePantalla } from "../router.ts";
+import { olvidarPueblo } from "./Listado.tsx";
+import { useAtrasCierra } from "../atras.ts";
+import { Reintentar } from "../components/Reintentar.tsx";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import { linkWA } from "../../../shared/whatsapp.ts";
-import { categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
+import { Corazon, categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
 import { FICHA_NUEVA, MEJORAS, PORTADA_B } from "../pruebas.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
 import { slug } from "../../../shared/texto.ts";
@@ -27,13 +30,14 @@ import { slug } from "../../../shared/texto.ts";
 export function Aviso({ id }: { id: number }) {
   const carga = useCarga(() => obtenerAviso(id), [id]);
   // Si venía de una tarjeta, ya tenemos el aviso: se muestra enseguida y se actualiza cuando llegan los datos.
-  const conocido = carga.estado === "cargando" ? avisoConocido(id) : null;
+  // Y si justo se cortó la señal, sigue a la vista con lo que ya había.
+  const conocido = carga.estado !== "listo" ? avisoConocido(id) : null;
   const aviso = carga.estado === "listo" ? carga.datos : conocido;
   useTitulo(aviso ? aviso.titulo : carga.estado === "cargando" ? "Aviso" : "Aviso no encontrado");
 
   if (conocido) return <FichaAviso a={conocido} />;
   if (carga.estado === "cargando") return <div className="wrap"><Cargando /></div>;
-  if (carga.estado === "error") return <div className="wrap prose"><p className="form-err" role="alert">{carga.mensaje}</p></div>;
+  if (carga.estado === "error") return <div className="wrap prose"><Reintentar mensaje={carga.mensaje} reintentar={carga.reintentar} /></div>;
   if (!aviso) return <AvisoQueNoEsta id={id} />;
   return <FichaAviso a={aviso} />;
 }
@@ -122,11 +126,13 @@ function FichaAviso({ a }: { a: AvisoPublico }) {
       <div className="aviso-grid">
         <div className="galeria">
           <div className="foto-main" {...desliza}>
-            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { if (MEJORAS ? hayPantallaAnterior() : window.history.length > 1) window.history.back(); else window.location.hash = ir("inicio"); }}>‹</button>}
+            {PORTADA_B && <button type="button" className="pb-volver" aria-label="Volver" onClick={() => { const irse = () => { if (hayPantallaAnterior()) window.history.back(); else window.location.hash = ir("inicio"); }; if (!salirDePantalla("atras", irse)) irse(); }}>←</button>}
+            {MEJORAS && !a.ejemplo && <Corazon id={a.id} />}
             {fotos[foto] ? (
               <>
                 <button type="button" className="foto-abrir" aria-label="Ver la foto en grande" onClick={() => { if (deslizo.current) { deslizo.current = false; return; } setGrande(true); }}>
-                  <img src={fotos[foto]} alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined} />
+                  <img src={fotos[foto]} alt={`Foto ${foto + 1} de ${fotos.length}: ${a.titulo}`} style={foto === 0 ? { objectPosition: posicionFoco(a.foco) } : undefined}
+                    onError={(e) => { e.currentTarget.closest(".foto-main")?.classList.add("foto-rota"); }} onLoad={(e) => { e.currentTarget.closest(".foto-main")?.classList.remove("foto-rota"); }} />
                 </button>
                 <span className="foto-lupa" aria-hidden="true">Tocá para verla entera</span>
                 {fotos.length > 1 && <>
@@ -293,7 +299,7 @@ function BarraContacto({ a, c, refBoton }: { a: AvisoPublico; c: EstadoContacto;
 /** Link para compartir el aviso por WhatsApp (con foto y título en la vista previa). */
 function Compartir({ a, arriba = false }: { a: AvisoPublico; arriba?: boolean }) {
   const link = `${window.location.origin}/a/${a.id}?de=wa`;
-  const texto = `${a.titulo} · ${precioTexto(a)} — ${link}`;
+  const texto = `${a.titulo} · ${precioTexto(a)}${sufijo(a) ? ` ${sufijo(a)}` : ""} — ${link}`;
   const href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
   // En prueba: al lado del precio, chico, pensado para mandárselo a alguien que anda buscando.
   if (arriba) return <p className="compartir-arriba"><a href={href} target="_blank" rel="noopener noreferrer">↗ Mandáselo a alguien que busca</a></p>;
@@ -335,7 +341,7 @@ function YAhora({ a }: { a: AvisoPublico }) {
   const tenes = a.rubro === "vacaciones" ? "¿Tenés una casa para alquilar en vacaciones?" : alquiler ? "¿Tenés uno para alquilar?" : "¿Tenés uno para vender?";
   return (
     <nav className="y-ahora" aria-label="Seguir">
-      <a href={atajo ? ir(R.ruta, atajo[0]) : ir(R.ruta)}><span aria-hidden="true">🔎</span><b>Ver {(atajo ? atajo[1] : R.nombre).toLowerCase()}</b><small>Todos los de la zona</small></a>
+      <a href={atajo ? ir(R.ruta, atajo[0]) : ir(R.ruta)} onClick={olvidarPueblo}><span aria-hidden="true">🔎</span><b>Ver {(atajo ? atajo[1] : R.nombre).toLowerCase()}</b><small>Todos los de la zona</small></a>
       <a href={ir("busco")} onClick={() => prepararBusqueda({ rubro: opcion, que, presupuesto })}><span aria-hidden="true">🔔</span><b>Avisame si entra uno así</b><small>Te escribo por WhatsApp</small></a>
       <a href={ir("publicar", a.rubro)}><span aria-hidden="true">+</span><b>{tenes}</b><small>Publicalo gratis</small></a>
     </nav>
@@ -357,6 +363,7 @@ function Visor({ fotos, inicial, onCerrar }: { fotos: string[]; inicial: number;
   const [zoom, setZoom] = useState(1);
   const [origen, setOrigen] = useState("50% 50%");
   const toque = useRef<{ x: number; y: number } | null>(null);
+  useAtrasCierra(true, () => onCerrar(i));
   const ir = (d: number) => { setZoom(1); setI((x) => (x + d + fotos.length) % fotos.length); };
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -379,7 +386,8 @@ function Visor({ fotos, inicial, onCerrar }: { fotos: string[]; inicial: number;
       onPointerDown={(e) => { toque.current = { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => {
         const t = toque.current; toque.current = null;
-        if (!t || zoom > 1 || e.pointerType === "mouse") return;
+        // Con la página agrandada con dos dedos, deslizar mueve la foto: no pasa a la siguiente.
+        if (!t || zoom > 1 || e.pointerType === "mouse" || (window.visualViewport?.scale ?? 1) > 1.05) return;
         const dx = e.clientX - t.x;
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - t.y)) ir(dx < 0 ? 1 : -1);
       }}

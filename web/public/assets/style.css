@@ -1506,3 +1506,12 @@ button.cal-dia { cursor: pointer; }
 .antes-pagar ul { margin: 0; padding: 0 18px 8px 34px; display: grid; gap: 6px; }
 .antes-pagar .small { margin: 0; padding: 0 16px 14px; }
 .raro { display: inline-block; padding: 8px 0; color: inherit; }
+
+.reintentar { display: grid; gap: 12px; justify-items: start; padding: 18px; border-radius: 16px; background: var(--papel); }
+.reintentar p { margin: 0; }
+/* Un link o una palabra larguísima no se corta por la derecha */
+.aviso-info h1, .aviso-info .desc, .datos li { overflow-wrap: anywhere; }
+/* ♡ en la ficha */
+.foto-main .pb-fav { z-index: 3; top: 12px; right: 12px; }
+.foto-rota .foto-abrir img { visibility: hidden; }
+.foto-rota .foto-abrir::after { content: "La foto no cargó"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 700; }

@@ -285,3 +285,21 @@ export interface ResumenActividad {
   errores: { fecha: string; metodo: string; ruta: string; estado: number; mensaje: string; robot: boolean }[];
   salud: { arranque: string; memoriaMB: number; baseMB: number; fotosMB: number; cantFotos: number; limiteMB: number; libreMB: number | null };
 }
+
+/** Un pedido con los avisos que le pueden servir, para que Felipe decida si le escribe (panel). */
+export interface PedidoPorAvisar {
+  id: number;
+  nombre: string;
+  /** Vacío si lo cargó Felipe a mano. */
+  telefono: string;
+  busca: string;
+  presupuesto: string;
+  detalle: string;
+  creadoEn: string;
+  avisos: {
+    id: number; titulo: string; precio: number | null; moneda: Moneda; pueblo: string; rubro: RubroId; operacion: Operacion; foto: string;
+    nivel: "alto" | "medio"; motivos: string[]; dudas: string[];
+    /** Se publicó después de que la persona dejó el pedido. */
+    despues: boolean;
+  }[];
+}

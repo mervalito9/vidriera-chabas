@@ -6,6 +6,7 @@ import type { Busqueda, RubroId } from "../../../shared/tipos.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
+import { PorAvisar } from "./PorAvisar.tsx";
 import { Confirmar, Titulo, diasHasta, esNueva, mensajeError, type Accion } from "./comunes.tsx";
 
 /** Cuántos días le quedan a una búsqueda que se muestra en el sitio (0 o menos = ya venció y no se ve). */
@@ -59,6 +60,7 @@ export function Busquedas({ busquedas, accion }: { busquedas: Busqueda[] | null;
     <>
       <Titulo t="Búsquedas" />
       <p className="pn-gris">Gente que busca algo. Con «Mostrar en el sitio» aparece en «Se buscan», sin nombre ni teléfono, y los dueños te escriben a vos.</p>
+      <PorAvisar />
       <Agregar accion={accion} />
       {busquedas === null ? <Cargando /> : busquedas.length === 0 ? <p className="pn-caja pn-gris">Todavía nadie dejó una búsqueda.</p> : (
         <div className="pn-busq">

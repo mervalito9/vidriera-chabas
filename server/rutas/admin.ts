@@ -76,6 +76,19 @@ export const rutasAdmin: Rutas = async (p) => {
   }
   if (a1 === "copia" && !p.a2 && metodo === "GET") return copiaDeSeguridad(p);
   if (a1 === "avisos") return avisos(p);
+  // «Avisarles a los que buscan»: propone; el mensaje lo manda Felipe desde su WhatsApp.
+  if (a1 === "por-avisar" && !p.a2 && metodo === "GET") {
+    json(res, 200, datos.pedidosPorAvisar());
+    return true;
+  }
+  if (a1 === "por-avisar" && p.a2 && metodo === "POST") {
+    const c = (await leerJson(req, MAX_JSON)) as { avisos?: unknown; accion?: unknown };
+    const ids = Array.isArray(c.avisos) ? c.avisos.filter((x): x is number => Number.isSafeInteger(x) && (x as number) > 0).slice(0, 20) : [];
+    if (!ids.length || (c.accion !== "avisado" && c.accion !== "descartado")) throw new ErrorHttp(400, "Pedido inválido.");
+    if (!datos.marcarPedidoAviso(idDe(p.a2), ids, c.accion)) throw new ErrorHttp(404, "Ese pedido o ese aviso ya no está.");
+    json(res, 200, { ok: true });
+    return true;
+  }
   if (a1 === "busquedas") {
     if (!p.a2 && metodo === "GET") {
       json(res, 200, datos.listarBusquedas());

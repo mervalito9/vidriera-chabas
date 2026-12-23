@@ -3,9 +3,11 @@ import { WA_NUMERO } from "../../../shared/config.ts";
 import type { ErrorCampo, NuevaBusqueda } from "../../../shared/tipos.ts";
 import { validarBusqueda } from "../../../shared/validar.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
-import { ErrorApi, SinServidor, guardarBusqueda } from "../api.ts";
+import { avisosPara } from "../../../shared/coincidencias.ts";
+import { ErrorApi, SinServidor, guardarBusqueda, listarTodos } from "../api.ts";
+import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import { FaltaWhatsApp } from "../components/Pueblos.tsx";
-import { useTitulo } from "../hooks.ts";
+import { useCarga, useTitulo } from "../hooks.ts";
 import { SE_BUSCAN_ACTIVO } from "../seBuscan.ts";
 import { ir } from "../router.ts";
 
@@ -17,6 +19,18 @@ export const OPCIONES = ["Casa o departamento para comprar", "Casa o departament
 
 const mensaje = (b: NuevaBusqueda): string =>
   ["Hola! Estoy buscando esto en Chabás y la zona:", "", `Rubro: ${b.rubro || "-"}`, `Busco: ${b.que || "-"}`, `Presupuesto: ${b.presupuesto || "-"}`, `Nombre: ${b.nombre || "-"}`, "", "Si aparece algo así, avisame por acá."].join("\n");
+
+/** Lo que ya está publicado y le puede servir, para que no se vaya con las manos vacías. */
+function YaHay({ b }: { b: NuevaBusqueda }) {
+  const lista = useCarga(() => listarTodos({}, 300).then((l) => (l.soloEjemplos ? [] : avisosPara(b, l.avisos, l.dolar, 8))), []);
+  if (lista.estado !== "listo" || !lista.datos.length) return null;
+  return (
+    <section className="parecidos" aria-labelledby="ya-hay">
+      <h2 id="ya-hay">Mientras tanto, mirá {lista.datos.length === 1 ? "este" : "estos"}: se {lista.datos.length === 1 ? "parece" : "parecen"} a lo que buscás</h2>
+      <TiraAvisos avisos={lista.datos.map((c) => c.aviso)} />
+    </section>
+  );
+}
 
 export function Busco() {
   useTitulo("Avisame cuando aparezca");
@@ -58,7 +72,8 @@ export function Busco() {
         <img src="assets/img/isotipo-claro.svg" alt="" width={80} height={91} />
         <h1>¡Anotado!</h1>
         <p>Cuando alguien publique algo parecido, te avisamos por WhatsApp. Si ya no buscás, escribinos y te sacamos de la lista.</p>
-        <p><a className="btn btn-main" href={ir("buscar")}>Ver los avisos de ahora</a></p>
+        <YaHay b={b} />
+        <p><a className="btn btn-main" href={ir("buscar")}>Ver todos los avisos</a></p>
       </div>
     );
 
