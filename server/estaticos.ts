@@ -1,9 +1,10 @@
 // La web armada (web/dist), las fotos, robots.txt, la 404 y la página para compartir avisos (/a/:id).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MATERIAL_DIR, feedMaterial } from "./material.ts";
+import { pipeline } from "node:stream";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
-import { fmtNum } from "../shared/texto.ts";
+import { fmtNum, limpiarMarca } from "../shared/texto.ts";
 import { anotarError } from "./actividad.ts";
 import { INDEXAR, WEB_DIR, sitioDe } from "./config.ts";
 import * as datos from "./db.ts";
@@ -47,7 +48,9 @@ function servirArchivo(res: ServerResponse, raiz: string, ruta: string, cache: s
     return true;
   }
   res.writeHead(200, { ...cabeceras, "Content-Length": String(info.size) });
-  createReadStream(destino).on("error", () => res.destroy()).pipe(res);
+  // pipeline cierra el archivo aunque el visitante corte la bajada, y si la lectura falla no apaga el servidor.
+  if (res.req?.method === "HEAD") res.end();
+  else pipeline(createReadStream(destino), res, () => {});
   return true;
 }
 
@@ -56,7 +59,7 @@ function paginaCompartir(req: IncomingMessage, res: ServerResponse, id: number, 
   const sitio = sitioDe(req);
   const a = datos.obtenerPublico(id);
   // La marca de origen (?de=wa) pasa al sitio para saber de dónde vino la gente.
-  const destino = `/${/^[a-z0-9]{2,12}$/.test(de) ? `?de=${de}` : ""}#aviso--${id}`;
+  const destino = `/${limpiarMarca(de) ? `?de=${limpiarMarca(de)}` : ""}#aviso--${id}`;
   const titulo = a ? `${a.titulo} · Vidriera Chabás` : "Vidriera Chabás";
   const precio = a?.precio ? `${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)}${a.operacion === "alquiler" ? " por mes" : ""}` : "";
   const desc = a ? [precio, a.tipo, a.pueblo].filter(Boolean).join(" · ") : "Casas, autos y más de Chabás y la zona.";

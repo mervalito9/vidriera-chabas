@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RUBROS } from "../../../shared/config.ts";
 import { fmtFecha, soloDigitos } from "../../../shared/texto.ts";
-import type { AvisoAdmin, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
+import type { AvisoAdmin, RubroId } from "../../../shared/tipos.ts";
 import { formatearTelefono, linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
 import { fotoSegura, precioTexto } from "../formato.ts";
@@ -41,7 +41,12 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
   const todos = lista.length > 0 && elegidos.length === lista.length;
   // Los negocios que ya figuran como «Publicado por», para elegirlos sin tener que escribirlos igual.
   const negocios = useMemo(() => [...new Set(avisos.map((a) => a.anunciante.trim()).filter(Boolean))].sort(), [avisos]);
-  const enLote = (fn: (a: AvisoAdmin) => Promise<unknown>) => void accion(async () => { for (const a of elegidos) await fn(a); setSel(new Set()); });
+  const enLote = (fn: (a: AvisoAdmin) => Promise<unknown>) => void accion(async () => {
+    const fallaron: AvisoAdmin[] = [];
+    for (const a of elegidos) try { await fn(a); } catch { fallaron.push(a); }
+    setSel(new Set(fallaron.map((a) => a.id))); // los que fallaron quedan elegidos, para probar de nuevo
+    if (fallaron.length) throw new Error(`No se pudo con ${fallaron.length} de ${elegidos.length}: ${fallaron.map((a) => a.titulo).join(", ")}. Quedaron elegidos para probar de nuevo.`);
+  });
 
   return (
     <>
@@ -155,12 +160,13 @@ function BarraSeleccion({ elegidos, vista, enLote, limpiar, negocios }: { elegid
           e.preventDefault();
           const nombre = anunciante.trim();
           // Con un negocio, el aviso pasa a decir «Publica: <negocio>»; vacío, vuelve a ser del dueño («Publica: <su nombre>»).
-          enLote((a) => admin.editar(a.id, { ...aNuevo(a), anunciante: nombre, quien: !nombre ? "dueno" : a.quien === "dueno" ? (a.rubro === "inmuebles" ? "inmobiliaria" : "agencia") : a.quien }));
+          // Manda solo esto: el resto del aviso queda como esté ahora en el servidor.
+          enLote((a) => admin.cambiar(a.id, { anunciante: nombre, quien: !nombre ? "dueno" : a.quien === "dueno" ? (a.rubro === "inmuebles" ? "inmobiliaria" : "agencia") : a.quien }));
           setAnunciante(null);
         }}>
           <label><span className="sr">Publicado por</span><input type="text" list="pn-negocios" maxLength={60} placeholder="Negocio (vacío = vuelve a ser del dueño)" value={anunciante} onChange={(e) => setAnunciante(e.target.value)} autoFocus /></label>
           <datalist id="pn-negocios">{negocios.map((n) => <option key={n} value={n} />)}</datalist>
-          <button type="submit">Aplicar</button>
+          <button type="submit">{anunciante.trim() ? "Aplicar" : "Pasar al dueño"}</button>
           <button type="button" onClick={() => setAnunciante(null)}>Cancelar</button>
         </form>
       ) : borrar ? (
@@ -172,8 +178,8 @@ function BarraSeleccion({ elegidos, vista, enLote, limpiar, negocios }: { elegid
       ) : (
         <>
           {(vista === "publicado" || vista === "reservado") && <>
-            <button type="button" onClick={() => enLote((a) => admin.cambiar(a.id, { renovar: true }))}>Renovar 90 días</button>
-            <button type="button" onClick={() => enLote((a) => admin.cambiar(a.id, { estado: "vendido" }))}>Marcar vendidos</button>
+            <button type="button" onClick={() => enLote((a) => admin.cambiar(a.id, { renovar: true }))}>Renovar</button>
+            <Confirmar texto="Marcar vendidos" clase="" pregunta={`¿Sacar ${elegidos.length} del sitio?`} onSi={() => enLote((a) => admin.cambiar(a.id, { estado: "vendido" }))} />
           </>}
           {(vista === "vendido" || vista === "rechazado") && <button type="button" onClick={() => enLote((a) => admin.cambiar(a.id, { estado: "publicado" }))}>Volver a publicar</button>}
           <button type="button" onClick={() => setAnunciante("")}>Cambiar «Publicado por»</button>
@@ -184,13 +190,6 @@ function BarraSeleccion({ elegidos, vista, enLote, limpiar, negocios }: { elegid
     </div>
   );
 }
-
-/** Un aviso del panel, como lo pide el servidor para guardarlo (para cambios en grupo). */
-const aNuevo = (a: AvisoAdmin): NuevoAviso => ({
-  rubro: a.rubro, tipo: a.tipo, operacion: a.operacion, titulo: a.titulo, precio: a.precio, moneda: a.moneda,
-  pueblo: a.pueblo, anunciante: a.anunciante, quien: a.quien, zona: a.zona, descripcion: a.descripcion, datos: a.datos,
-  permuta: a.permuta, financia: a.financia, nombre: a.nombre, telefono: a.telefono, fotos: a.fotos, condiciones: a.condiciones, lat: a.lat, lng: a.lng, foco: a.foco, calendario: a.calendario,
-});
 
 export function FilaAviso({ a, elegido, onElegir, menuAbierto, onMenu, accion }: {
   a: AvisoAdmin; elegido: boolean; onElegir: () => void; menuAbierto: boolean; onMenu: (abrir: boolean) => void; accion: Accion;

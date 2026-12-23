@@ -104,6 +104,7 @@ for (const [col, def] of [
   ["lng", "REAL"],
   ["usuario_id", "INTEGER REFERENCES usuarios(id) ON DELETE SET NULL"],
   ["mejora", "TEXT NOT NULL DEFAULT ''"],
+  ["primera_publicacion", "TEXT"], // no cambia al renovar: para medir los primeros 7 días de cada aviso
 ] as const) {
   const hay = (db.prepare("PRAGMA table_info(avisos)").all() as { name: string }[]).some((c) => c.name === col);
   if (!hay) db.exec(`ALTER TABLE avisos ADD COLUMN ${col} ${def}`);
@@ -379,6 +380,8 @@ export interface CambiosAdmin {
   descripcion?: string;
   reservado?: boolean;
   destacado?: boolean;
+  anunciante?: string;
+  quien?: Quien;
 }
 
 export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null {
@@ -397,6 +400,9 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
     if (c.estado === "vendido" && c.reservado === undefined) sets.push("reservado = 0");
     if (c.estado === "publicado" && actual.estado !== "publicado") sets.push("publicado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
   }
+  if (c.renovar || c.estado === "publicado") sets.push("primera_publicacion = COALESCE(primera_publicacion, publicado_en, strftime('%Y-%m-%dT%H:%M:%fZ','now'))");
+  if (c.anunciante !== undefined) { sets.push("anunciante = ?"); args.push(c.anunciante); }
+  if (c.quien !== undefined) { sets.push("quien = ?"); args.push(c.quien); }
   if (c.destacado !== undefined) { sets.push("destacado = ?"); args.push(c.destacado ? 1 : 0); }
   if (c.reservado !== undefined) { sets.push("reservado = ?"); args.push(c.reservado ? 1 : 0); }
   if (c.renovar) sets.push("publicado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now')");

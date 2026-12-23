@@ -66,7 +66,8 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       limiteContacto(ip);
       const c = datos.telefonoParaContacto(id);
       if (!c) throw new ErrorHttp(404, "Este aviso no se puede contactar.");
-      if (!esAdmin(req) && !estad.esRobot(req) && estad.registrarContacto(req, id)) datos.sumarContacto(id);
+      // Contar no puede frenar la consulta: si la base falla, el visitante igual recibe el WhatsApp.
+      try { if (!esAdmin(req) && !estad.esRobot(req) && estad.registrarContacto(req, id)) datos.sumarContacto(id); } catch (e) { console.error("contar contacto:", e instanceof Error ? e.message : e); }
       json(res, 200, { url: linkWA(c.telefono, `Hola! Vi tu aviso «${c.titulo}» en Vidriera Chabás. ¿Sigue disponible?`) });
       return true;
     }
@@ -92,6 +93,7 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       recibidos.set(huella, { id, hora: Date.now() });
       if (recibidos.size > 200) recibidos.delete(recibidos.keys().next().value ?? "");
       json(res, 201, { id, confirmarWA });
+      try { if (!esAdmin(req)) estad.registrarEnvio(); } catch { /* contar nunca frena un aviso */ }
       notificar.avisoNuevo(r.valor, id, sitioDe(req));
       mejorarEnSegundoPlano(id);
       return true;

@@ -3,6 +3,7 @@ import * as actividad from "../actividad.ts";
 import { esAdmin } from "../auth.ts";
 import { SITE_URL } from "../config.ts";
 import * as estad from "../estad.ts";
+import { limpiarMarca } from "../../shared/texto.ts";
 import { crearLimitador, leerJson } from "../http.ts";
 import { sinContenido, type Rutas } from "./comun.ts";
 
@@ -35,7 +36,7 @@ export const rutasMedicion: Rutas = async (p) => {
           const avisoId = Number(b.aviso);
           let propio = "";
           try { propio = new URL(SITE_URL || `http://${req.headers.host ?? ""}`).hostname.replace(/^www\./, ""); } catch { /* sin host */ }
-          estad.registrarPagina(req, { pagina: texto(b.p, 20), entrada: b.ent === true, avisoId: Number.isInteger(avisoId) && avisoId > 0 ? avisoId : null, de: texto(b.de, 10), ref: texto(b.ref, 300), propio });
+          estad.registrarPagina(req, { pagina: texto(b.p, 20), entrada: b.ent === true, avisoId: Number.isInteger(avisoId) && avisoId > 0 ? avisoId : null, de: limpiarMarca(texto(b.de, 60)), ref: texto(b.ref, 300), propio });
         } else if (b.t === "ev") {
           estad.registrarEvento(req, texto(b.e, 40));
         } else if (b.t === "notif") {

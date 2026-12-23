@@ -160,6 +160,8 @@ async function avisos(p: Pedido): Promise<boolean> {
       descripcion: typeof c.descripcion === "string" ? recortar(c.descripcion, LIMITES.descripcion) : undefined,
       precio: "precio" in c ? (soloDigitos(c.precio) ? Number(soloDigitos(c.precio).slice(0, 12)) : null) : undefined,
       moneda: c.moneda === "ARS" || c.moneda === "USD" ? c.moneda : undefined,
+      anunciante: typeof c.anunciante === "string" ? recortar(c.anunciante, LIMITES.anunciante) : undefined,
+      quien: c.quien === "dueno" || c.quien === "inmobiliaria" || c.quien === "agencia" ? c.quien : undefined,
     });
     if (!aviso) throw new ErrorHttp(404, "No encontrado.");
     json(res, 200, aviso);

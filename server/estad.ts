@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS estad_sal (
   fecha  TEXT PRIMARY KEY,
   sal    TEXT NOT NULL
 );
+-- Para sumar lo de un aviso sin recorrer todo (con 2.000 avisos, Estadísticas frenaba el sitio 2 segundos).
+CREATE INDEX IF NOT EXISTS estad_clave ON estad (clave, fecha);
 `);
 
 const ZONA = "America/Argentina/Buenos_Aires";
@@ -33,7 +35,7 @@ const fmtFecha = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numer
 /** Fecha de Argentina, "2026-11-18". */
 export const hoy = (d = new Date()): string => fmtFecha.format(d);
 
-const ROBOT = /bot|crawl|spider|slurp|facebookexternalhit|headless|lighthouse|curl|wget|python|node-fetch|axios|monitor|uptime/i;
+const ROBOT = /bot|crawl|spider|slurp|facebookexternalhit|headless|lighthouse|curl|wget|python|node-fetch|axios|monitor|uptime|claude|gpt|anthropic|externalads|externalagent|landingcheck|[a-z]-agent|compatible;/i;
 export const esRobot = (req: IncomingMessage): boolean => {
   const ua = req.headers["user-agent"] ?? "";
   return !ua || ROBOT.test(ua);
@@ -77,7 +79,7 @@ const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: 
 export function origenDe(de: string, ref: string, propio: string): string {
   if (ORIGENES[de]) return ORIGENES[de];
   // Cada anuncio pago lleva su marca: ?de=an + una palabra (ej. ?de=anamarok → «Anuncio amarok»).
-  if (/^an[a-z0-9]{1,10}$/.test(de)) return `Anuncio ${de.slice(2)}`;
+  if (/^an[a-z0-9]{1,24}$/.test(de)) return `Anuncio ${de.slice(2)}`;
   if (!ref) return "Directo";
   let host = "";
   try { host = new URL(ref).hostname.replace(/^www\./, ""); } catch { return "Directo"; }
@@ -134,8 +136,16 @@ export const esEventoValido = (e: string): boolean => EVENTO.test(e);
 export function registrarEvento(req: IncomingMessage, e: string): void {
   if (!EVENTO.test(e)) return;
   const fecha = hoy();
-  if (primeraVez(fecha, `${visitante(req, fecha)}:e${e}`)) sumar(fecha, `ev:${e}`);
+  const v = visitante(req, fecha);
+  if (primeraVez(fecha, `${v}:e${e}`)) sumar(fecha, `ev:${e}`);
+  // Además, una sola vez por persona aunque toque tres avisos o tres botones: «cuántas personas tocaron algún aviso».
+  const grupo = GRUPOS_EV[e.slice(2).split(":")[0]!];
+  if (grupo && primeraVez(fecha, `${v}:g${grupo}`)) sumar(fecha, `per:${grupo}`);
 }
+const GRUPOS_EV: Record<string, string> = { ve: "ve", aviso: "aviso", publicar: "publicar", cat: "cat", buscar: "buscar", sebusca: "sebusca", pedido: "sebusca", scroll: "final", "form-publicar": "form" };
+
+/** Un vecino mandó su aviso desde el formulario (no cuenta los que cargan Felipe o el bot). */
+export const registrarEnvio = (): void => sumar(hoy(), "per:envio");
 
 /** Un clic en "Consultar por WhatsApp". Una vez por persona, aviso y día. Devuelve si contó. */
 export function registrarContacto(req: IncomingMessage, avisoId: number): boolean {
@@ -173,7 +183,7 @@ const mediana = (xs: number[]): number | null => {
 export function salud(): ResumenEstadisticas["salud"] {
   const hoyF = hoy();
   const lim = hoy(new Date(Date.now() - 60 * 864e5));
-  const avisos = db.prepare("SELECT id, titulo, estado, publicado_en FROM avisos WHERE ejemplo = 0 AND publicado_en IS NOT NULL AND publicado_en >= ?")
+  const avisos = db.prepare("SELECT id, titulo, estado, COALESCE(primera_publicacion, publicado_en) AS publicado_en FROM avisos WHERE ejemplo = 0 AND publicado_en IS NOT NULL AND COALESCE(primera_publicacion, publicado_en) >= ?")
     .all(`${lim}T00:00:00Z`) as { id: number; titulo: string; estado: string; publicado_en: string }[];
   const contar = (id: number, desde: string, hasta: string, suf: string) =>
     (db.prepare("SELECT COALESCE(SUM(valor),0) AS n FROM estad WHERE clave = ? AND fecha >= ? AND fecha <= ?").get(`a:${id}:${suf}`, desde, hasta) as { n: number }).n;
@@ -192,7 +202,7 @@ export function salud(): ResumenEstadisticas["salud"] {
     .map((a) => ({ id: a.id, titulo: a.titulo, aperturas7: a.aperturas7, problema: a.aperturas7 >= 30 ? "mejorar el aviso" as const : "se ve poco" as const }));
 
   const desde30 = hoy(new Date(Date.now() - 29 * 864e5));
-  const filas = db.prepare("SELECT clave, SUM(valor) AS n FROM estad WHERE fecha >= ? AND (clave IN ('vistas','contactos') OR clave LIKE 'de:%' OR clave LIKE 'cde:%' OR clave LIKE 'ev:_:form-publicar') GROUP BY clave")
+  const filas = db.prepare("SELECT clave, SUM(valor) AS n FROM estad WHERE fecha >= ? AND (clave IN ('vistas','contactos') OR clave LIKE 'de:%' OR clave LIKE 'cde:%' OR clave IN ('per:form','per:envio')) GROUP BY clave")
     .all(desde30) as { clave: string; n: number }[];
   const v = (c: string) => filas.filter((f) => f.clave === c).reduce((s, f) => s + f.n, 0);
   const fuentes = filas.filter((f) => f.clave.startsWith("de:")).map((f) => ({ fuente: f.clave.slice(3), visitas: f.n, contactos: v(`cde:${f.clave.slice(3)}`) }))
@@ -209,7 +219,7 @@ export function salud(): ResumenEstadisticas["salud"] {
     sinContacto,
     contactosCada100Aperturas: v("vistas") ? Math.round((v("contactos") / v("vistas")) * 1000) / 10 : null,
     fuentes,
-    publicar: { abrieronElFormulario: v("ev:a:form-publicar") + v("ev:b:form-publicar"), enviados: enviados.length, aprobados: horas.length, horasHastaAprobar: mediana(horas) },
+    publicar: { abrieronElFormulario: v("per:form"), enviados: v("per:envio"), aprobados: horas.length, horasHastaAprobar: mediana(horas) },
     seBusca: { pedidosNuevos: pedidos.n, publicadosHaceMasDe7Dias: esperando.n },
   };
 }
@@ -259,8 +269,9 @@ export function resumen(dias: number): ResumenEstadisticas {
     return [...new Set([...v.keys(), ...c.keys()])].map((nombre) => ({ nombre, vistas: v.get(nombre) ?? 0, contactos: c.get(nombre) ?? 0 })).sort((a, b) => b.vistas - a.vistas);
   };
 
-  const hayPrevio = previo.some((f) => f.clave === "personas");
   const primera = db.prepare("SELECT MIN(fecha) AS f FROM estad WHERE clave = 'personas'").get() as { f: string | null };
+  // Solo se compara si el período anterior se midió completo (con 35 días de datos, «30 días» daba +400% sin que cambiara nada).
+  const hayPrevio = !!primera.f && primera.f <= antDesde && previo.some((f) => f.clave === "personas");
   const estados = Object.fromEntries((db.prepare("SELECT estado, COUNT(*) AS n FROM avisos WHERE ejemplo = 0 GROUP BY estado").all() as { estado: string; n: number }[]).map((f) => [f.estado, f.n]));
 
   return {
@@ -278,6 +289,7 @@ export function resumen(dias: number): ResumenEstadisticas {
     portada: { entran: por(actual, "portada:entran"), siguen: por(actual, "portada:siguen") },
     novedades: { ven: por(actual, "notif:ve"), abren: por(actual, "notif:abre"), toques: [...ACCIONES_NOTIF].filter((a) => a !== "ve" && a !== "abre").map((a) => ({ que: a, n: por(actual, `notif:${a}`) })).filter((x) => x.n > 0) },
     salud: salud(),
+    porPersona: Object.fromEntries(agrupar("per:")),
     eventos: [...agrupar("ev:")].map(([clave, n]) => ({ clave, n })).sort((a, b) => a.clave.localeCompare(b.clave)),
     desde: primera.f,
   };

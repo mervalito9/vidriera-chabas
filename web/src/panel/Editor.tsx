@@ -98,7 +98,7 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
       {a.estado === "pendiente" && <p><strong>Confirmación por WhatsApp</strong> · {a.confirmacionWA || "Sin confirmación registrada"}</p>}
       <PanelMejora a={a} activo={m.activo} mejora={m.mejora} usando={usando} onUsar={usar} onOriginal={original} onSumar={sumar} rehacer={m.rehacer} error={m.error} />
       <div className="pn-edit">
-        <div className="pn-edit-form pn-caja">
+        <div className="pn-edit-form pn-caja" onClickCapture={() => { aprobar.current = false; /* si antes falló «Guardar y publicar», el próximo toque no publica solo */ }}>
           <FormAviso
             valores={v}
             onCambio={setV}

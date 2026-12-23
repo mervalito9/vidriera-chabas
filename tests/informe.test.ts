@@ -11,6 +11,7 @@ const base = {
   avisos: [{ id: 1, titulo: "Amarok", estado: "publicado", vistas: 80, contactos: 6 }], origenes: [{ nombre: "instagram", n: 70 }],
   busquedas: [{ texto: "alquiler", n: 12 }], sinResultados: [{ texto: "alquiler", n: 9 }], rubros: [], pueblos: [], avisosEstado: {},
   portada: { entran: 90, siguen: 54 }, novedades: { ven: 40, abren: 10, toques: [] },
+  porPersona: {},
   eventos: [{ clave: "a:ve", n: 80 }, { clave: "a:aviso:1", n: 20 }, { clave: "b:ve", n: 20 }, { clave: "b:aviso:1", n: 9 }, { clave: "b:publicar:portada", n: 2 }],
   salud: { avisosEvaluados: 10, conContactoEn7Dias: 6, diasHastaPrimerContacto: 2, sinContacto: [{ id: 3, titulo: "Gol", aperturas7: 40, problema: "mejorar el aviso" }], contactosCada100Aperturas: 4.7,
     fuentes: [{ fuente: "Instagram", visitas: 300, contactos: 12 }], publicar: { abrieronElFormulario: 20, enviados: 5, aprobados: 4, horasHastaAprobar: 6 }, seBusca: { pedidosNuevos: 3, publicadosHaceMasDe7Dias: 2 } },

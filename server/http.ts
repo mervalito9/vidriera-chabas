@@ -82,11 +82,14 @@ export async function leerJson(req: IncomingMessage, maxBytes: number): Promise<
     }
     partes.push(b);
   }
+  let cuerpo: unknown;
   try {
-    return JSON.parse(Buffer.concat(partes).toString("utf8")) as unknown;
+    cuerpo = JSON.parse(Buffer.concat(partes).toString("utf8"));
   } catch {
     throw new ErrorHttp(400, "JSON inválido.");
   }
+  if (typeof cuerpo !== "object" || cuerpo === null) throw new ErrorHttp(400, "JSON inválido.");
+  return cuerpo;
 }
 
 export function leerCookie(req: IncomingMessage, nombre: string): string {

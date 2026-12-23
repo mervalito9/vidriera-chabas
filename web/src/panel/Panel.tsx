@@ -53,7 +53,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
 
   const accion = useCallback(async (fn: () => Promise<unknown>) => {
     setError("");
-    try { await fn(); await recargar(); } catch (e) { fallo(e); }
+    try { await fn(); await recargar(); } catch (e) { await recargar(); fallo(e); }
   }, [recargar, fallo]);
 
   // Apenas Felipe publica un aviso (aprobar, «Guardar y publicar» o cargar uno nuevo), se abren la historia y el posteo

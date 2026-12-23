@@ -75,7 +75,7 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
           </section>
 
           <LoQueVeo r={d} />
-          <Portada eventos={d.eventos} />
+          <Portada por={d.porPersona} />
           {d.salud.fuentes.length > 0 && <Fuentes filas={d.salud.fuentes} />}
           {d.novedades.ven > 0 && (
             <section className="estad-bloque">
@@ -175,26 +175,17 @@ function Cruce({ titulo, filas }: { titulo: string; filas: Resumen["rubros"] }) 
 }
 
 /** Qué hace la gente en la portada: de cada 100 que la vieron, cuántos hicieron cada cosa. */
-const FILAS_PORTADA: [string, (k: string) => boolean][] = [
-  ["Tocaron un aviso", (k) => k.startsWith("aviso:")],
-  ["…el 1.º o el 2.º", (k) => k === "aviso:1" || k === "aviso:2"],
-  ["Tocaron Publicar", (k) => k.startsWith("publicar:")],
-  ["Tocaron una categoría", (k) => k.startsWith("cat:")],
-  ["Buscaron", (k) => k === "buscar"],
-  ["Tocaron Se busca", (k) => k === "sebusca" || k === "pedido"],
-  ["Bajaron hasta el final", (k) => k === "scroll:100"],
-];
-function Portada({ eventos }: { eventos: { clave: string; n: number }[] }) {
-  // Desde el 07/12 todos ven la portada nueva ("b:"); la vieja ("a:") ya no suma.
-  const de = (ok: (k: string) => boolean) => eventos.filter((e) => e.clave.startsWith("b:") && ok(e.clave.slice(2))).reduce((s, e) => s + e.n, 0);
-  const ven = de((k) => k === "ve");
+const FILAS_PORTADA: [string, string][] = [["Tocaron un aviso", "aviso"], ["Tocaron Publicar", "publicar"], ["Tocaron una categoría", "cat"], ["Buscaron", "buscar"], ["Tocaron Se busca", "sebusca"], ["Bajaron hasta el final", "final"]];
+function Portada({ por }: { por: Record<string, number> }) {
+  // Cada persona cuenta una vez por día en cada fila, aunque toque varios avisos (se mide así desde el 23/12/2026).
+  const ven = por.ve ?? 0;
   if (!ven) return null;
   return (
     <section className="estad-bloque">
       <h3>🏠 Qué hace la gente en la portada</h3>
       <table className="estad-tabla">
         <thead><tr><th>La vieron {fmtNum(ven)} personas</th><th>De cada 100</th></tr></thead>
-        <tbody>{FILAS_PORTADA.map(([t, ok]) => <tr key={t}><td>{t}</td><td>{Math.min(100, Math.round((de(ok) / ven) * 100))}</td></tr>)}</tbody>
+        <tbody>{FILAS_PORTADA.map(([t, k]) => <tr key={t}><td>{t}</td><td>{Math.min(100, Math.round(((por[k] ?? 0) / ven) * 100))}</td></tr>)}</tbody>
       </table>
     </section>
   );

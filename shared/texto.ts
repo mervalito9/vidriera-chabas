@@ -17,6 +17,9 @@ export const slug = (s: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+/** La marca de origen de un link (?de=…) tal como se cuenta: "anVolkswagen-Vento" -> "anvolkswagenvento". */
+export const limpiarMarca = (s: string): string => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 26);
+
 /** 68000 -> "68.000" */
 export const fmtNum = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 

@@ -90,9 +90,12 @@ export function medirPedido(req: IncomingMessage, res: ServerResponse, ruta: str
     });
     if (s >= 400) {
       const mensaje = (motivos.get(res) ?? "").slice(0, 120);
+      // Anotar un error nunca puede apagar el servidor (con el disco lleno, esto falla).
+      try {
       db.prepare("INSERT INTO act_errores (fecha, metodo, ruta, estado, mensaje, robot) VALUES (?, ?, ?, ?, ?, ?)")
         .run(new Date().toISOString(), (req.method ?? "").slice(0, 8), ruta.slice(0, 100), s, mensaje, robot ? 1 : 0);
       db.prepare("DELETE FROM act_errores WHERE id <= (SELECT MAX(id) FROM act_errores) - 300").run();
+      } catch (e) { console.error("actividad: no se pudo anotar el error:", e instanceof Error ? e.message : e); }
     }
   });
 }

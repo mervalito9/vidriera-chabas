@@ -37,7 +37,7 @@ export function guardarFotos(dataUrls: string[]): string[] {
     for (const url of dataUrls.slice(0, LIMITES.fotos)) {
       const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(url);
       if (!m || !m[2]) throw new ErrorHttp(400, "Una de las fotos no es válida.", [{ campo: "fotos", msg: "Usá fotos JPG, PNG o WebP." }]);
-      let b = Buffer.from(m[2], "base64");
+      let b: Buffer = Buffer.from(m[2], "base64");
       if (b.length > LIMITES.fotoBytes) throw new ErrorHttp(413, "Una de las fotos es demasiado pesada.", [{ campo: "fotos", msg: "Una foto es demasiado pesada." }]);
       const ext = tipoReal(b);
       if (!ext) throw new ErrorHttp(400, "Una de las fotos no es válida.", [{ campo: "fotos", msg: "Usá fotos JPG, PNG o WebP." }]);
