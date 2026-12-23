@@ -14,6 +14,22 @@ function tipoReal(b: Buffer): "jpg" | "png" | "webp" | null {
   return null;
 }
 
+/** JPEG sin metadatos (Exif con el GPS, XMP, comentarios). Deja el color (APP2) y la imagen intactos. null si está roto. */
+export function sinMetadatosJpeg(b: Buffer): Buffer | null {
+  const partes: Buffer[] = [b.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= b.length && b[i] === 0xff) {
+    const m = b[i + 1]!;
+    if (m === 0xda) { partes.push(b.subarray(i)); return Buffer.concat(partes); }
+    const largo = 2 + b.readUInt16BE(i + 2);
+    if (largo < 4 || i + largo > b.length) return null;
+    const descartar = m === 0xfe || (m >= 0xe1 && m <= 0xef && m !== 0xe2 && m !== 0xee);
+    if (!descartar) partes.push(b.subarray(i, i + largo));
+    i += largo;
+  }
+  return null;
+}
+
 /** Guarda las fotos y devuelve los nombres de archivo. Si una falla, borra las ya guardadas. */
 export function guardarFotos(dataUrls: string[]): string[] {
   const guardadas: string[] = [];
@@ -21,10 +37,15 @@ export function guardarFotos(dataUrls: string[]): string[] {
     for (const url of dataUrls.slice(0, LIMITES.fotos)) {
       const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(url);
       if (!m || !m[2]) throw new ErrorHttp(400, "Una de las fotos no es válida.", [{ campo: "fotos", msg: "Usá fotos JPG, PNG o WebP." }]);
-      const b = Buffer.from(m[2], "base64");
+      let b = Buffer.from(m[2], "base64");
       if (b.length > LIMITES.fotoBytes) throw new ErrorHttp(413, "Una de las fotos es demasiado pesada.", [{ campo: "fotos", msg: "Una foto es demasiado pesada." }]);
       const ext = tipoReal(b);
       if (!ext) throw new ErrorHttp(400, "Una de las fotos no es válida.", [{ campo: "fotos", msg: "Usá fotos JPG, PNG o WebP." }]);
+      if (ext === "jpg") {
+        const limpia = sinMetadatosJpeg(b);
+        if (!limpia) throw new ErrorHttp(400, "Una de las fotos no es válida.", [{ campo: "fotos", msg: "Una foto está dañada." }]);
+        b = limpia;
+      }
       const nombre = `${randomBytes(12).toString("hex")}.${ext}`;
       writeFileSync(join(FOTOS_DIR, nombre), b, { flag: "wx" });
       guardadas.push(nombre);

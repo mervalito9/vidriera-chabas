@@ -30,7 +30,13 @@ const RUTAS: Rutas[] = [rutasPublicas, rutasMedicion, rutasAdmin];
 
 const servidor = createServer(async (req, res) => {
   cabecerasSeguridad(res);
-  const url = new URL(req.url ?? "/", "http://localhost");
+  // Una dirección mal escrita ("//") no puede tirar el servidor: se contesta 400.
+  let url: URL;
+  try {
+    url = new URL(req.url ?? "/", "http://localhost");
+  } catch {
+    return json(res, 400, { error: "Dirección inválida." });
+  }
   actividad.medirPedido(req, res, url.pathname);
   try {
     const metodo = req.method ?? "GET";
@@ -46,9 +52,10 @@ const servidor = createServer(async (req, res) => {
     servirSitio(req, res, url);
   } catch (err) {
     actividad.anotarError(res, err instanceof Error ? err.message : String(err));
-    if (err instanceof ErrorHttp) return json(res, err.status, { error: err.message, campos: err.campos });
+    if (err instanceof ErrorHttp && !res.headersSent) return json(res, err.status, { error: err.message, campos: err.campos });
     console.error(new Date().toISOString(), req.method, url.pathname, err);
-    if (!res.headersSent) json(res, 500, { error: "Algo salió mal. Probá de nuevo en un rato." });
+    if (res.headersSent) res.destroy();
+    else json(res, 500, { error: "Algo salió mal. Probá de nuevo en un rato." });
   }
 });
 

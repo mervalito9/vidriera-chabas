@@ -43,10 +43,13 @@ export function ubicacion(lat: unknown, lng: unknown): { lat: number | null; lng
   return { lat: Math.round(a * 1e6) / 1e6, lng: Math.round(o * 1e6) / 1e6 };
 }
 
+/** Solo los rubros propios: `"constructor" in RUBROS` da true. */
+const esRubro = (r: unknown): r is RubroId => typeof r === "string" && Object.hasOwn(RUBROS, r);
+
 export function validarAviso(entrada: unknown, opciones: { exigirFotos: boolean }): Resultado<NuevoAviso> {
   const e = esObjeto(entrada) ? entrada : {};
   const errores: ErrorCampo[] = [];
-  const rubro = (typeof e.rubro === "string" && e.rubro in RUBROS ? e.rubro : "") as RubroId | "";
+  const rubro = (esRubro(e.rubro) ? e.rubro : "") as RubroId | "";
   const tipo = recortar(e.tipo, 40);
   // Vacaciones siempre es alquiler (temporario); inmuebles elige; lo demás es venta.
   const operacion = rubro === "vacaciones" || (rubro === "inmuebles" && e.operacion === "alquiler") ? "alquiler" : "venta";
@@ -109,7 +112,7 @@ export function validarBusqueda(entrada: unknown): Resultado<NuevaBusqueda> {
 export function validarBusquedaPublica(entrada: unknown): Resultado<BusquedaPublica> {
   const e = esObjeto(entrada) ? entrada : {};
   const errores: ErrorCampo[] = [];
-  const rubro = (typeof e.rubro === "string" && e.rubro in RUBROS ? e.rubro : "") as RubroId | "";
+  const rubro = (esRubro(e.rubro) ? e.rubro : "") as RubroId | "";
   const valor: BusquedaPublica = { rubro: rubro || "inmuebles", titulo: recortar(e.titulo, 60), detalle: recortar(e.detalle, 80), directo: e.directo === true };
   if (!rubro) errores.push({ campo: "rubro", msg: "Elegí el rubro." });
   if (valor.titulo.length < 3) errores.push({ campo: "titulo", msg: "Escribí qué se busca, en pocas palabras." });

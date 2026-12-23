@@ -47,7 +47,7 @@ function servirArchivo(res: ServerResponse, raiz: string, ruta: string, cache: s
     return true;
   }
   res.writeHead(200, { ...cabeceras, "Content-Length": String(info.size) });
-  createReadStream(destino).pipe(res);
+  createReadStream(destino).on("error", () => res.destroy()).pipe(res);
   return true;
 }
 
