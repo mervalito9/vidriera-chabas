@@ -1,3 +1,4 @@
+declare const __DISENO_CSS__: string;
 import { CLAVE_PRUEBA_USADOS, USADOS_PUBLICO } from "../../shared/config.ts";
 
 // Funciones en prueba: solo las ve quien entró una vez con ?<clave>=1 (queda guardado en ese navegador).
@@ -35,7 +36,13 @@ export const VINO_DE_ANUNCIO = /[?&]de=an/.test(window.location.search);
 /** En revisión (23/12): ficha con los datos y el botón juntos y preguntas de un toque; y, para quien llega de un anuncio,
  *  la portada con los avisos primero. Se ve con vidrierachabas.ar/?fichanueva=1 (0 la apaga). */
 export const FICHA_NUEVA = enPrueba("fichanueva");
-if (FICHA_NUEVA) document.documentElement.classList.add("ficha-nueva");
+if (FICHA_NUEVA) {
+  document.documentElement.classList.add("ficha-nueva");
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = __DISENO_CSS__;
+  document.head.append(css);
+}
 if (FICHA_NUEVA && VINO_DE_ANUNCIO) document.documentElement.classList.add("de-anuncio");
 
 /** Usados: sección nueva en revisión. Se ve entrando una vez con vidrierachabas.ar/?usados-k7q2=1 (y ?usados-k7q2=0 la apaga). */

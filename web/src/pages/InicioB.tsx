@@ -7,7 +7,7 @@ import { useContacto } from "../contacto.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
 import { prepararBusqueda } from "./Busco.tsx";
 import { FeriaFranja } from "./Feria.tsx";
-import { MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
+import { FICHA_NUEVA, MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
 import type { AvisoPublico, SeBusca } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
@@ -133,8 +133,17 @@ export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: 
         <p className="pb-precio">{precioTexto(a)}{suf && <span> {suf}</span>}</p>
         <h3 className="pb-tit">{tituloCorto(a.titulo)}</h3>
         {MEJORAS ? <p className="pb-clave">{datosFijos(a)}</p> : clave && <p className="pb-clave">{clave}</p>}
-        <p className="pb-lugar">{ICONOS.pin}{a.pueblo}</p>
-        {MEJORAS && <Extras a={a} nuevo={nuevo} />}
+        {FICHA_NUEVA ? (
+          <>
+            <Extras a={a} nuevo />
+            <p className="pb-pie"><span className="pb-lugar">{ICONOS.pin}{a.pueblo}</span>{!nuevo && <span className="pb-cuando">{haceCuanto(a.publicadoEn)}</span>}</p>
+          </>
+        ) : (
+          <>
+            <p className="pb-lugar">{ICONOS.pin}{a.pueblo}</p>
+            {MEJORAS && <Extras a={a} nuevo={nuevo} />}
+          </>
+        )}
       </div>
     </>
   );

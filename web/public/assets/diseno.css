@@ -1,0 +1,91 @@
+/* Diseño en revisión (?fichanueva=1): se carga solo con la marca (ver pruebas.ts). Cuando Felipe lo aprueba, pasa a style.css. */
+/* --- A. arreglos --- */
+/* Logo: el dibujo empieza en el margen, igual que el resto de la página */
+.top .logo { align-items: flex-start; }
+.top .logo img { margin-left: -7px; }
+.top .logo .firma { margin-left: 28px; }
+footer img { margin-left: -7px; }
+@media (max-width: 420px) { .top .logo img { margin-left: -6px; } .top .logo .firma { margin-left: 24px; } }
+@media (max-width: 359px) { .top .wrap { gap: 6px; } }
+/* Encabezado entre 900 y 1160: no entra todo; "Cómo funciona" y la firma quedan para pantallas más anchas */
+.nav a, .top .btn-main { white-space: nowrap; }
+@media (min-width: 900px) and (max-width: 1160px) { .top .firma, .nav a[href="#como-funciona"] { display: none; } .top .logo { justify-content: center; } .nav { margin-left: 0; gap: 0; } .nav a { padding-inline: 11px; } }
+/* El pie nunca queda a mitad de la pantalla ni salta mientras carga */
+#contenido { min-height: calc(100vh - 69px); }
+/* Tiras: precio y título arriba, sin renglones cortados */
+.pb-feria-item { align-content: start; grid-auto-rows: max-content; }
+/* Calendario: meses centrados y aire adentro del recuadro */
+.cal-saltos .chip { justify-content: center; }
+.form fieldset.calendario { padding: 14px; }
+.form fieldset.calendario legend { float: left; width: 100%; margin-bottom: 4px; } .form fieldset.calendario legend + * { clear: both; }
+/* Publicar: los 4 rubros de la misma altura; ayudas separadas del campo; casillas iguales en todos lados */
+.rubro-pick label { display: flex; } .rubro-pick span { flex: 1; }
+.form input + .small, .form .fotos-pick + .small, .form .dos-col + .small { margin-top: 8px; }
+.guiado-si { min-width: 0; } .guiado-si span { min-width: 0; overflow-wrap: anywhere; }
+.check-busco { align-items: center; } .check-busco input { width: 26px; height: 26px; margin: 0; accent-color: var(--oliva); }
+.pueblo-pick[aria-invalid=true] { box-shadow: none; }
+/* Filtros: los botones no quedan pegados al borde */
+.hf-pie { bottom: -1px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); } .hf-in { padding-bottom: 0; }
+/* «Cómo funciona»: el texto empieza justo debajo del título en las tres tarjetas */
+.pasos li { grid-template-rows: auto 1fr; }
+/* «Volver» no toca las bandas de color */
+@media (min-width: 900px) { .volver-row:has(+ .pantalla .sb-banda), .volver-row:has(+ .pantalla .vac-banda) { padding-bottom: 12px; } }
+/* Visor: flechas que se ven también sobre fotos claras */
+.visor-cerrar, .visor-flecha { background: rgba(23,21,15,.62); box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+/* Letra mínima 12 px */
+.pb-tags .tag, .pb-cat, .pb-cat-n, .ba-txt, .pb-nfotos { font-size: .75rem; }
+@media (max-width: 899px) { .barra-abajo a { font-size: .75rem; letter-spacing: -.01em; } }
+@media (max-width: 359px) { .barra-abajo a { font-size: .7rem; } .barra-abajo { padding-inline: 2px; } }
+
+/* --- B1. Ficha: miniaturas parejas, un solo «‹», datos y botón arriba, galería que acompaña --- */
+.thumbs { gap: 8px; margin-top: 8px; padding: 2px 0 4px; scroll-padding-inline: 16px; scrollbar-width: none; }
+.thumbs::-webkit-scrollbar { display: none; }
+.thumbs button { width: 72px; height: 54px; border: 0; border-radius: 10px; background: var(--crema-2); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; opacity: .82; transition: opacity .15s ease; }
+.thumbs button[aria-current=true] { outline: 3px solid var(--terra); outline-offset: -3px; } .thumbs button[aria-current=true] img { opacity: 1; }
+.foto-main:has(> .sin-foto) { background: var(--crema-2); }
+.aviso-info .datos { margin: 0 0 16px; } .aviso-info .publica { margin: 0 0 16px; }
+.aviso-info .contacto { margin-bottom: 14px; }
+.aviso-info .compartir-arriba { margin: 0 0 14px; }
+.aviso-info > .small:last-child { margin-top: 14px; }
+.barra-wa-precio { white-space: normal; line-height: 1.15; } .barra-wa-precio b { white-space: nowrap; } .barra-wa-precio small { white-space: nowrap; }
+@media (max-width: 699px) {
+  .con-portada-b .aviso-grid { margin-top: 0; gap: 12px; } .con-portada-b .aviso-info { margin-top: 0; }
+  .con-portada-b .foto-main .foto-flecha { display: none; }
+  .con-portada-b .foto-main:has(> .sin-foto) { aspect-ratio: 3 / 1; }
+  .con-portada-b .foto-main:has(> .sin-foto) .sin-foto { aspect-ratio: auto; }
+  .aviso-info h1 { font-size: 1.6rem; } .aviso-info .price.big { margin-bottom: 12px; }
+  .barra-wa .btn { padding-inline: 14px; } .barra-wa { gap: 8px; }
+}
+@media (min-width: 900px) { .aviso-grid > .galeria { position: sticky; top: 16px; } .aviso-info h1 { font-size: 2rem; } }
+
+/* --- B2. Una sola tarjeta en todo el sitio, con las bases alineadas --- */
+.pb-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: auto 0 0; padding-top: 6px; font-size: .82rem; color: #6B6455; }
+.pb-pie .pb-lugar { margin: 0; min-width: 0; } .pb-pie .pb-cuando { flex: none; }
+.pb-extra { margin: 2px 0 0; }
+.pb-wa::before { content: ""; width: 18px; height: 18px; flex: none; background: url("img/wa.svg") center/contain no-repeat; }
+.pb-wa { background: var(--wa); }
+.pb-ph .sin-foto { background: var(--crema-2); }
+
+/* --- B3. Novedades: se queda, pero sin tapar precios ni botones --- */
+@media (max-width: 899px) {
+  .con-barra .burbuja { right: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .burbuja-pill, .con-barra .burbuja.abierta .burbuja-pill, .burbuja.con-tarjeta .burbuja-pill { width: 50px; height: 50px; padding: 0 5px; }
+  .burbuja-ico { width: 38px; height: 38px; } .burbuja-n { top: -9px; right: -9px; }
+}
+/* En la compu, mientras no haya margen libre al costado, es el círculo y el mensaje se abre al pasar el mouse */
+@media (min-width: 900px) and (max-width: 1879px) {
+  .burbuja { right: 8px; }
+  .burbuja.abierta .burbuja-pill { width: 62px; padding-right: 9px; animation: none; } .burbuja.abierta .burbuja-msj { display: none; }
+  .burbuja.abierta:hover .burbuja-pill, .burbuja.abierta:focus-within .burbuja-pill { width: 340px; padding-right: 6px; }
+  .burbuja.abierta:hover .burbuja-msj, .burbuja.abierta:focus-within .burbuja-msj { display: flex; }
+}
+.aviso-info .contacto .small { margin: 0; }
+.pb-pie { min-height: 26px; } .pb-pie .pb-lugar { white-space: nowrap; overflow: hidden; }
+@media (max-width: 359px) { .ba-txt { font-size: .66rem; } }
+.pb-cat-n { font-size: .69rem; }
+@media (min-width: 900px) and (max-width: 959px) { .nav a { padding-inline: 8px; } .top .menu-etq { display: none; } }
+/* Mientras cargan los avisos: lo que va debajo de la lista espera, y se guarda el lugar de la fila de filtros */
+.portada-b:has(.cargando) .pb-pedido, .vac-pagina:has(.cargando) .sb-como { display: none; }
+.portada-b:has(.cargando) .pb-cats { padding-bottom: 54px; }
+.pb-wa svg { display: none; }

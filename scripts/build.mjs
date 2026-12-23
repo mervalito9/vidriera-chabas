@@ -33,6 +33,7 @@ const opciones = {
   legalComments: "none",
   define: { "process.env.NODE_ENV": JSON.stringify(mirar ? "development" : "production"), __VISTA_PREVIA__: String(vistaPrevia),
     // Los estilos del panel van aparte: solo los baja quien entra al panel.
+    __DISENO_CSS__: JSON.stringify(`assets/diseno.css?v=${huella(`${raiz}web/public/assets/diseno.css`)}`),
     __PANEL_CSS__: JSON.stringify(`assets/panel.css?v=${huella(`${raiz}web/public/assets/panel.css`)}`),
   },
   logLevel: "info",

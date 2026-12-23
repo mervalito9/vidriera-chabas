@@ -5,6 +5,9 @@ import { ATAJOS, OTRO_PUEBLO, POR_PAGINA, PUEBLOS, RUBROS, lugarDe } from "../..
 import { fmtNum, plural, slug } from "../../../shared/texto.ts";
 import type { Filtros, ListaAvisos, RubroId } from "../../../shared/tipos.ts";
 import { listarAvisos, listarTodos } from "../api.ts";
+import { FICHA_NUEVA } from "../pruebas.ts";
+import { NOVEDAD_MS } from "../../../shared/rotacion.ts";
+import { TarjetaB } from "./InicioB.tsx";
 import { esLinkAca, useAtrasCierra } from "../atras.ts";
 import { Reintentar } from "../components/Reintentar.tsx";
 import { medirBusqueda } from "../medir.ts";
@@ -280,7 +283,9 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
               <MapaListado avisos={d.avisos} pueblo={f.pueblo} texto={f.q} />
             ) : (
               <>
-                <div className="grid" id="grid" aria-busy={lista.estado === "cargando"}>{d.avisos.map((a) => <Tarjeta key={a.id} aviso={a} />)}</div>
+                {FICHA_NUEVA
+                  ? <div className="pb-grid pb-lista" id="grid" aria-busy={lista.estado === "cargando"}>{d.avisos.map((a, i) => <TarjetaB key={a.id} a={a} i={i} nuevo={Date.now() - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />)}</div>
+                  : <div className="grid" id="grid" aria-busy={lista.estado === "cargando"}>{d.avisos.map((a) => <Tarjeta key={a.id} aviso={a} />)}</div>}
                 {d.total > d.avisos.length && (
                   <div className="ver-mas"><button type="button" className="btn btn-line" onClick={() => setLimite((l) => l + POR_PAGINA)}>Ver más avisos</button></div>
                 )}
