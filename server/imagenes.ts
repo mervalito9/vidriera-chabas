@@ -15,16 +15,31 @@ function tipoReal(b: Buffer): "jpg" | "png" | "webp" | null {
   return null;
 }
 
-/** JPEG sin metadatos (Exif con el GPS, XMP, comentarios). Deja el color (APP2) y la imagen intactos. null si está roto. */
+/** Para qué lado va la foto según su Exif (1 a 8; 1 = derecha). */
+function orientacion(exif: Buffer): number {
+  try {
+    if (exif.toString("latin1", 4, 10) !== "Exif\0\0") return 1;
+    const t = exif.subarray(10), le = t.toString("latin1", 0, 2) === "II";
+    const u16 = (o: number) => (le ? t.readUInt16LE(o) : t.readUInt16BE(o)), u32 = (o: number) => (le ? t.readUInt32LE(o) : t.readUInt32BE(o));
+    const ifd = u32(4), n = u16(ifd);
+    for (let k = 0; k < n; k++) { const o = ifd + 2 + k * 12; if (u16(o) === 0x0112) { const v = u16(o + 8); return v >= 1 && v <= 8 ? v : 1; } }
+  } catch { /* Exif roto: se toma como derecha */ }
+  return 1;
+}
+/** Un Exif nuevo que solo dice para qué lado va la foto. */
+const soloOrientacion = (v: number): Buffer => Buffer.from([0xff, 0xe1, 0, 34, ...Buffer.from("Exif\0\0", "latin1"), 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, v, 0, 0, 0, 0, 0, 0]);
+
+/** JPEG sin metadatos (Exif con el GPS, XMP, comentarios). Deja el color (APP2), para qué lado va y la imagen. null si está roto. */
 export function sinMetadatosJpeg(b: Buffer): Buffer | null {
   const partes: Buffer[] = [b.subarray(0, 2)];
-  let i = 2;
+  let i = 2, lado = 1;
   while (i + 4 <= b.length && b[i] === 0xff) {
     const m = b[i + 1]!;
-    if (m === 0xda) { partes.push(b.subarray(i)); return Buffer.concat(partes); }
+    if (m === 0xda) { if (lado > 1) partes.splice(1, 0, soloOrientacion(lado)); partes.push(b.subarray(i)); return Buffer.concat(partes); }
     const largo = 2 + b.readUInt16BE(i + 2);
     if (largo < 4 || i + largo > b.length) return null;
     const descartar = m === 0xfe || (m >= 0xe1 && m <= 0xef && m !== 0xe2 && m !== 0xee);
+    if (m === 0xe1 && lado === 1) lado = orientacion(b.subarray(i, i + largo));
     if (!descartar) partes.push(b.subarray(i, i + largo));
     i += largo;
   }

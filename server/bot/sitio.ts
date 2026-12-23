@@ -1,14 +1,14 @@
 // Lo que el agente de Telegram puede hacer en el sitio, conectado a la base y a la carpeta de fotos.
 // No borra ni rechaza avisos: eso queda en el panel.
 import { randomBytes } from "node:crypto";
-import { copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { DIAS_SE_BUSCAN, LIMITES } from "../../shared/config.ts";
 import type { AvisoAdmin, NuevoAviso } from "../../shared/tipos.ts";
 import { validarAviso } from "../../shared/validar.ts";
 import * as datos from "../db.ts";
 import { FOTOS_DIR } from "../db.ts";
-import { borrarFotos } from "../imagenes.ts";
+import { borrarFotos, sinMetadatosJpeg } from "../imagenes.ts";
 import { leerFotos } from "../mejorar.ts";
 import type { AccesoSitio, CambiosAviso } from "./agente.ts";
 import { fotoDelSitio } from "./datosSitio.ts";
@@ -22,7 +22,9 @@ function copiarAlSitio(rutas: string[]): string[] {
   try {
     for (const r of rutas) {
       const nombre = `${randomBytes(12).toString("hex")}${extname(r).toLowerCase() || ".jpg"}`;
-      copyFileSync(r, join(FOTOS_DIR, nombre));
+      // Una foto mandada como archivo trae la ubicación de la casa: se saca antes de que quede a la vista.
+      const b = readFileSync(r);
+      writeFileSync(join(FOTOS_DIR, nombre), (/\.jpe?g$/.test(nombre) && sinMetadatosJpeg(b)) || b, { flag: "wx" });
       copiadas.push(nombre);
     }
     return copiadas;
