@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { validarAviso, validarBusqueda } from "../../shared/validar.ts";
+import { PREGUNTAS, type Pregunta } from "../../shared/preguntas.ts";
 import { fmtNum, limpiarMarca } from "../../shared/texto.ts";
 import type { AvisoPublico } from "../../shared/tipos.ts";
 import { linkWA } from "../../shared/whatsapp.ts";
@@ -22,17 +23,10 @@ const limiteContacto = crearLimitador(30, 10 * 60_000);
 const limitePublicar = crearLimitador(20, 60 * 60_000); // una agencia puede cargar varios seguidos
 const limiteBusqueda = crearLimitador(10, 60 * 60_000);
 
-/** Preguntas de un toque de la ficha: el navegador manda solo la clave; el texto sale de acá. */
-const PREGUNTAS: Record<string, string> = {
-  ver: "Me interesa. ¿Cuándo se puede ver?",
-  papeles: "¿Tiene los papeles al día para transferir?",
-  permuta: "¿Tomás algo en parte de pago?",
-  requisitos: "¿Qué piden para alquilar?",
-};
 /** El mensaje que le llega al vendedor: qué aviso es (con precio y link, por si tiene varios) y una pregunta concreta. */
 function mensajeContacto(titulo: string, a: AvisoPublico | null, clave: string, link: string): string {
   const precio = a?.precio ? ` (${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)})` : "";
-  const pregunta = (Object.hasOwn(PREGUNTAS, clave) && PREGUNTAS[clave]) || (a?.reservado ? "Vi que está reservado: si se cae, ¿me avisás?" : "¿Sigue disponible?");
+  const pregunta = (Object.hasOwn(PREGUNTAS, clave) && PREGUNTAS[clave as Pregunta][1]) || (a?.reservado ? "Vi que está reservado: si se cae, ¿me avisás?" : "¿Sigue disponible?");
   return `Hola! Vi tu aviso «${titulo}»${precio} en Vidriera Chabás. ${pregunta}\n${link}`;
 }
 
