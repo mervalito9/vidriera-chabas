@@ -303,3 +303,16 @@ export interface PedidoPorAvisar {
     despues: boolean;
   }[];
 }
+
+/** Cómo están las copias de seguridad (panel). */
+export interface EstadoCopias {
+  copias: { fecha: string; bytes: number; avisos: number; pedidos: number }[];
+  alarmas: string[];
+  /** Última vez que una copia se bajó, y última vez que se bajó con las fotos. */
+  afuera: string | null;
+  afueraConFotos: string | null;
+  bytesDatos: number;
+  bytesFotos: number;
+  /** Sitio recién instalado, sin avisos: se puede poner una copia. */
+  vacia: boolean;
+}

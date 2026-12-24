@@ -16,12 +16,13 @@ import { I, Ico, Logo, Titulo, esNueva, mensajeError, type Seccion } from "./com
 import { CargarSeccion, Editor } from "./Editor.tsx";
 import { Estadisticas } from "./Estadisticas.tsx";
 import { Inicio } from "./Inicio.tsx";
+import { AlertaRespaldo, Respaldo } from "./Respaldo.tsx";
 
 // ---------- Armazón: menú + contenido ----------
 
 export function Panel({ param, onSalir }: { param: string; onSalir: () => void }) {
   const editarId = /^editar-(\d+)$/.exec(param)?.[1];
-  const seccion: Seccion = editarId ? "avisos" : (["inicio", "avisos", "cargar", "varios", "busquedas", "estad", "actividad", "mas"] as const).find((s) => s === param) ?? "inicio";
+  const seccion: Seccion = editarId ? "avisos" : (["inicio", "avisos", "cargar", "varios", "busquedas", "estad", "actividad", "respaldo", "mas"] as const).find((s) => s === param) ?? "inicio";
   const [avisos, setAvisos] = useState<AvisoAdmin[] | null>(null);
   const [busquedas, setBusquedas] = useState<Busqueda[] | null>(null);
   const [vivo, setVivo] = useState<number | null>(null);
@@ -76,7 +77,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
   const nuevas = busquedas?.filter((b) => esNueva(b.creadoEn)).length ?? 0;
   const salir = () => void admin.salir().finally(onSalir);
   const aviso = editarId && avisos ? avisos.find((a) => a.id === Number(editarId)) : undefined;
-  const NOMBRES: Record<Seccion, string> = { inicio: "Inicio", avisos: "Avisos", cargar: "Cargar aviso", varios: "Cargar varios", busquedas: "Búsquedas", estad: "Estadísticas", actividad: "Actividad", mas: "Más" };
+  const NOMBRES: Record<Seccion, string> = { inicio: "Inicio", avisos: "Avisos", cargar: "Cargar aviso", varios: "Cargar varios", busquedas: "Búsquedas", estad: "Estadísticas", actividad: "Actividad", respaldo: "Copias de seguridad", mas: "Más" };
   useTitulo(aviso ? `Editar · ${aviso.titulo} · Panel` : `${NOMBRES[seccion]} · Panel`);
 
   const items: [Seccion, string, ReactNode, ReactNode?][] = [
@@ -101,7 +102,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         </nav>
         <div className="pn-menu pn-menu-pie">
           <a href={ir("inicio")} target="_blank" rel="noopener"><Ico d={I.afuera} size={18} />Ver el sitio</a>
-          <a href="api/admin/copia" download><Ico d={I.bajar} size={18} />Copia de seguridad</a>
+          <a href={ir("admin", "respaldo")} aria-current={activo("respaldo") ? "page" : undefined}><Ico d={I.bajar} size={18} />Copias de seguridad</a>
           <button type="button" onClick={salir}><Ico d={I.salir} size={18} />Salir</button>
         </div>
       </aside>
@@ -116,7 +117,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         {editarId ? (
           !avisos ? <Cargando /> : aviso ? <Editor key={aviso.id} a={aviso} accion={accion} clientes={clientes} onListo={() => { void recargar(); navegar(ir("admin", "avisos")); }} /> : <p>Ese aviso ya no existe. <a href={ir("admin", "avisos")}>Volver a avisos</a></p>
         ) : seccion === "inicio" ? (
-          <Inicio avisos={avisos} busquedas={busquedas} accion={accion} />
+          <><AlertaRespaldo /><Inicio avisos={avisos} busquedas={busquedas} accion={accion} /></>
         ) : seccion === "avisos" ? (
           avisos ? <Avisos avisos={avisos} accion={accion} /> : <Cargando />
         ) : seccion === "cargar" || seccion === "varios" ? (
@@ -127,6 +128,8 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
           <><Titulo t="Estadísticas" /><Estadisticas pendientes={pendientes} irPendientes={() => navegar(ir("admin", "avisos"))} /></>
         ) : seccion === "actividad" ? (
           <><Titulo t="Actividad" /><Actividad /></>
+        ) : seccion === "respaldo" ? (
+          <><Titulo t="Copias de seguridad" /><Respaldo onRestaurado={() => void recargar()} /></>
         ) : (
           <Mas items={items} salir={salir} />
         )}
@@ -137,7 +140,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         <a href={ir("admin", "avisos")} aria-current={seccion === "avisos" ? "page" : undefined}><Ico d={I.avisos} size={22} />Avisos{pendientes > 0 && <span className="pn-num">{pendientes}</span>}</a>
         <a href={ir("admin", "cargar")} className="pn-abajo-mas" aria-label="Cargar aviso"><span><Ico d={I.mas} size={26} /></span></a>
         <a href={ir("admin", "estad")} aria-current={seccion === "estad" ? "page" : undefined}><Ico d={I.estad} size={22} />Números</a>
-        <a href={ir("admin", "mas")} aria-current={["mas", "busquedas", "actividad"].includes(seccion) ? "page" : undefined}><Ico d={I.puntos} size={22} />Más{nuevas > 0 && <span className="pn-num">{nuevas}</span>}</a>
+        <a href={ir("admin", "mas")} aria-current={["mas", "busquedas", "actividad", "respaldo"].includes(seccion) ? "page" : undefined}><Ico d={I.puntos} size={22} />Más{nuevas > 0 && <span className="pn-num">{nuevas}</span>}</a>
       </nav>
       {avisoRedes && <RedesDialogo key={avisoRedes.id} a={avisoRedes} recienPublicado onCerrar={() => setParaRedes(null)} />}
     </div>
@@ -152,7 +155,7 @@ export function Mas({ items, salir }: { items: [Seccion, string, ReactNode, Reac
         {items.filter(([s]) => ["busquedas", "actividad", "estad"].includes(s)).map(([s, t, ico, extra]) => <a key={s} href={ir("admin", s)}><Ico d={ico} />{t}{extra}</a>)}
         <a href={ir("admin", "varios")}><Ico d={I.zip} />Cargar varios (.zip)</a>
         <a href={ir("inicio")} target="_blank" rel="noopener"><Ico d={I.afuera} />Ver el sitio</a>
-        <a href="api/admin/copia" download><Ico d={I.bajar} />Copia de seguridad</a>
+        <a href={ir("admin", "respaldo")}><Ico d={I.bajar} />Copias de seguridad</a>
         <button type="button" onClick={salir}><Ico d={I.salir} />Salir</button>
       </div>
     </>

@@ -6,7 +6,7 @@ import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -222,4 +222,22 @@ export const admin = {
   porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
   marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
+  copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
+  copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),
+  restaurarCopia: () => pedir<{ avisos: number; pedidos: number; fotos: number; fotosQueFaltan: number }>("POST", "admin/respaldo/restaurar", {}),
 };
+
+/** Sube una copia de a 2 MB: con mala señal se reintenta solo el pedazo que falló. */
+export async function subirCopia(f: File, avance: (parte: number) => void): Promise<void> {
+  const PEDAZO = 2 * 1024 * 1024;
+  for (let desde = 0; desde < f.size; desde += PEDAZO) {
+    for (let vez = 1; ; vez++) {
+      const res = await fetch(`/api/admin/respaldo/subir?desde=${desde}&total=${f.size}`, { method: "POST", credentials: "same-origin", headers: { "x-vidriera": "1", "content-type": "application/octet-stream" }, body: f.slice(desde, desde + PEDAZO) }).catch(() => null);
+      if (res?.ok) break;
+      const error = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
+      if (vez >= 4 || (res && res.status < 500 && res.status !== 429)) throw new ErrorApi(res?.status ?? 0, error ?? "Se cortó la subida. Revisá internet y probá de nuevo.");
+      await new Promise((ok) => setTimeout(ok, vez * 2000));
+    }
+    avance(Math.min(1, (desde + PEDAZO) / f.size));
+  }
+}

@@ -437,11 +437,6 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
   return obtenerAdmin(id);
 }
 
-/** Copia consistente de la base (aunque esté en uso) a un archivo. */
-export function copiarBase(destino: string): void {
-  db.prepare("VACUUM INTO ?").run(destino);
-}
-
 export function contarPendientes(): number {
   return num((db.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado = 'pendiente'").get() as Fila).n);
 }

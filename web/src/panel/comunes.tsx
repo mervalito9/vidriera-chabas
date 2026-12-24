@@ -4,7 +4,7 @@ import { observaciones } from "../../../shared/observaciones.ts";
 import type { ResumenEstadisticas } from "../../../shared/tipos.ts";
 
 /** Secciones del panel; cada una tiene su dirección (#admin--avisos). */
-export type Seccion = "inicio" | "avisos" | "cargar" | "varios" | "busquedas" | "estad" | "actividad" | "mas";
+export type Seccion = "inicio" | "avisos" | "cargar" | "varios" | "busquedas" | "estad" | "actividad" | "respaldo" | "mas";
 /** Corre un cambio contra el servidor, muestra el error si falla y recarga los datos del panel. */
 export type Accion = (fn: () => Promise<unknown>) => Promise<void>;
 

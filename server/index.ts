@@ -9,6 +9,7 @@
 //   estaticos.ts     web, fotos, /a/:id para compartir, 404
 //   db.ts            SQLite · estad.ts y actividad.ts: mediciones · auth.ts: sesión del panel
 //   dolar.ts         dólar de referencia para comparar precios en USD y en $
+import "./rescate.ts"; // va primero: puede cambiar la base antes de que se abra
 import { iniciarConfirmaciones, webhookWA } from "./confirmacionWA.ts";
 import { db } from "./db.ts";
 import { createServer } from "node:http";

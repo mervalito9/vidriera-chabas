@@ -1,8 +1,6 @@
 // API del panel (/api/admin/…): entrar, avisos, búsquedas, estadísticas, actividad y copia de seguridad.
 // Todo, salvo entrar y preguntar por la sesión, exige la sesión de Felipe.
-import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { LIMITES } from "../../shared/config.ts";
 import { recortar, soloDigitos } from "../../shared/texto.ts";
@@ -17,9 +15,10 @@ import * as estad from "../estad.ts";
 import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
 import { borrarFotos, guardarFotos } from "../imagenes.ts";
 import { ASISTENTE_ACTIVO, mejorarEnSegundoPlano } from "../mejoras.ts";
-import { armarZip, escribirZip } from "../zip.ts";
+import { armarZip } from "../zip.ts";
 import { estadoMaterial, guardarMaterial, limpiarMaterial } from "../material.ts";
 import { idDe, type Pedido, type Rutas } from "./comun.ts";
+import { rutasRespaldo } from "./respaldo.ts";
 
 const limiteLogin = crearLimitador(8, 15 * 60_000);
 const ESTADOS: Estado[] = ["pendiente", "publicado", "rechazado", "vendido"];
@@ -74,7 +73,7 @@ export const rutasAdmin: Rutas = async (p) => {
     json(res, 200, estad.resumen([7, 30, 90].includes(dias) ? dias : 30));
     return true;
   }
-  if (a1 === "copia" && !p.a2 && metodo === "GET") return copiaDeSeguridad(p);
+  if (a1 === "copia" || a1 === "respaldo") return rutasRespaldo(p);
   if (a1 === "avisos") return avisos(p);
   // «Avisarles a los que buscan»: propone; el mensaje lo manda Felipe desde su WhatsApp.
   if (a1 === "por-avisar" && !p.a2 && metodo === "GET") {
@@ -122,25 +121,6 @@ export const rutasAdmin: Rutas = async (p) => {
   }
   return false;
 };
-
-/** La base de datos + todas las fotos, en un solo .zip para guardar en la compu. */
-function copiaDeSeguridad({ res, ip }: Pedido): true {
-  const tmp = join(tmpdir(), `copia-${randomBytes(8).toString("hex")}.db`);
-  try {
-    datos.copiarBase(tmp);
-    res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="vidriera-copia-${ahora().slice(0, 10)}.zip"`, "Cache-Control": "no-store" });
-    const fotos = readdirSync(FOTOS_DIR).filter((f) => /^[A-Za-z0-9._-]+$/.test(f));
-    escribirZip(res, [
-      { nombre: "vidriera.db", leer: () => readFileSync(tmp) },
-      ...fotos.map((f) => ({ nombre: `fotos/${f}`, leer: () => { try { return readFileSync(join(FOTOS_DIR, f)); } catch { return null; } } })),
-    ]);
-    console.log(ahora(), "PANEL: copia de seguridad descargada desde", ip);
-    res.end();
-    return true;
-  } finally {
-    rmSync(tmp, { force: true });
-  }
-}
 
 async function avisos(p: Pedido): Promise<boolean> {
   const { req, res, url, metodo, a2, resto } = p;
