@@ -4,6 +4,7 @@ import { BUSQUEDAS_INICIALES } from "../../shared/busquedasIniciales.ts";
 import { MEJORAS } from "./pruebas.ts";
 import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
+import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
 import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
@@ -199,6 +200,11 @@ export async function seBuscan(): Promise<SeBusca[]> {
   }
   const hace = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
   return BUSQUEDAS_INICIALES.map((b, i) => ({ ...b, cuantas: 1, desde: hace(i + 1) }));
+}
+
+/** Cuántas personas buscan cada cosa. Si no se puede saber, {} (no se muestra nada). */
+export async function pedirDemanda(): Promise<Demanda> {
+  return (await conServidor()) ? pedir<Demanda>("GET", "demanda").catch(() => ({})) : {};
 }
 
 // ---------- panel ----------
