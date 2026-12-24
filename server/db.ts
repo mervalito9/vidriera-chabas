@@ -13,6 +13,7 @@ import { DIAS_SE_BUSCAN, DIAS_VIGENCIA, DIAS_VIGENCIA_USADOS, OTRO_PUEBLO, PUEBL
 import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, Estado, Filtros, Foco, ListaAvisos, NuevaBusqueda, NuevoAviso, Quien, RubroId, SeBusca, Mejora, PedidoPorAvisar } from "../shared/tipos.ts";
 import { limpiarCalendario, type Calendario } from "../shared/vacaciones.ts";
 import { DIAS_PEDIDO, avisosPara } from "../shared/coincidencias.ts";
+import { contarDemanda, type Demanda } from "../shared/demanda.ts";
 import { enPesos as aPesos } from "../shared/filtrar.ts";
 import { dolar } from "./dolar.ts";
 
@@ -546,6 +547,16 @@ export function listarSeBuscan(): SeBusca[] {
      GROUP BY rubro, titulo, detalle, directo ORDER BY MAX(publica_desde) DESC, MAX(id) DESC`,
   ).all() as Fila[];
   return filas.map((f) => ({ rubro: str(f.rubro), titulo: sinTelefono(str(f.titulo)), detalle: sinTelefono(str(f.detalle)), directo: num(f.directo) === 1, cuantas: num(f.cuantas), desde: str(f.desde) }));
+}
+
+/** Cuántas personas buscan cada cosa, contado sobre los mismos pedidos que se ven en «Se busca». Sin datos personales. */
+export function demanda(): Demanda {
+  const filas = db.prepare(`SELECT rubro, titulo, detalle, telefono FROM busquedas WHERE publica_desde IS NOT NULL AND titulo <> ''
+    AND publica_desde >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-${DIAS_SE_BUSCAN} days') ORDER BY publica_desde DESC, id DESC`).all() as Fila[];
+  return contarDemanda(filas.map((f) => ({
+    rubro: str(f.rubro), titulo: str(f.titulo), que: "", detalle: str(f.detalle), presupuesto: "", telefono: numeroWA(str(f.telefono)),
+    texto: [str(f.titulo), str(f.detalle)].map(sinTelefono).filter(Boolean).join(" · "),
+  })));
 }
 
 export function borrarBusqueda(id: number): void {

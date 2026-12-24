@@ -128,6 +128,11 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
     return true;
   }
 
+  if (recurso === "demanda" && metodo === "GET" && !a1) {
+    json(res, 200, datos.demanda());
+    return true;
+  }
+
   if (recurso === "busquedas" && metodo === "POST" && !a1) {
     limiteBusqueda(ip);
     const r = validarBusqueda(await leerJson(req, MAX_JSON));
