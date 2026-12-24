@@ -76,7 +76,9 @@ Otros comandos: `npm test` (pruebas del backend; la de las imágenes para redes 
 - Entrá con **llave SSH**, no con contraseña. Activá la **verificación en dos pasos** en la cuenta del proveedor y del dominio.
 - Abrí solo los puertos 22, 80 y 443 (`ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable`).
 - Activá las actualizaciones automáticas de seguridad (`unattended-upgrades`).
-- **Backups**: todo (base y fotos) está en el volumen `datos`. Copia diaria con:
+- **Copias de seguridad**: el servidor guarda una copia controlada de la base por día en `DATA_DIR/respaldos` (7 diarias y 4 semanales, `server/respaldo.ts`). Está en el mismo disco: para que se salve todo hay que bajar la copia completa desde el panel (Más → Copias de seguridad). Si pasan 2 días sin copia buena, o 14 sin bajar ninguna, avisa en el panel y por Telegram. Cómo volver a ponerla, paso a paso: [`scripts/RESTAURAR.md`](scripts/RESTAURAR.md).
+- **Datos viejos**: la limpieza (`server/limpieza.ts`) está apagada; el panel muestra qué borraría. Se prende con las variables `LIMPIEZA…` de `.env.example`.
+- **Copia del volumen entero** en un servidor propio:
   `docker run --rm -v vidriera_datos:/d -v $PWD:/b alpine tar czf /b/backup-$(date +%F).tgz -C /d .`
   y guardala fuera del servidor.
 

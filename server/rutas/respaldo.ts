@@ -2,6 +2,7 @@
 //   GET  /api/admin/copia[?solo=datos]        bajar la base y las fotos, o solo la base
 //   GET  /api/admin/respaldo                  cómo están las copias
 //   POST /api/admin/respaldo                  hacer una ahora
+//   GET  /api/admin/respaldo/limpieza?rechazados=&terminados=&pedidos=   simulacro: qué borraría la limpieza (no borra)
 //   POST /api/admin/respaldo/subir?desde=&total=   una copia bajada antes, de a pedazos (solo si la base está vacía)
 //   POST /api/admin/respaldo/restaurar        ponerla
 import { randomBytes } from "node:crypto";
@@ -13,6 +14,7 @@ import { pipeline } from "node:stream/promises";
 import type { EstadoCopias } from "../../shared/tipos.ts";
 import { DATA_DIR, FOTOS_DIR, db } from "../db.ts";
 import { ErrorHttp, json } from "../http.ts";
+import { planear, plazo, sueltos } from "../limpieza.ts";
 import { copiarYVerificar, respaldo } from "../respaldo.ts";
 import { estaVacia, restaurar } from "../restaurar.ts";
 import { pesoZip, zipFlujo, type Entrada } from "../zipFlujo.ts";
@@ -75,11 +77,13 @@ async function bajar({ res, ip, url }: Pedido): Promise<true> {
 function comoEsta(): EstadoCopias {
   const r = respaldo(), base = r.buenas();
   const fotos = fotosDelDisco().reduce((a, f) => a + f.bytes, 0);
+  const { cantidad, bytes, faltan } = sueltos(db);
   const datos = ["vidriera.db", "vidriera.db-wal"].reduce((a, f) => a + (existsSync(join(DATA_DIR, f)) ? statSync(join(DATA_DIR, f)).size : 0), 0);
   return {
     copias: base.map((c) => ({ fecha: c.fecha, bytes: c.bytes, avisos: c.conteos.avisosReales ?? 0, pedidos: c.conteos.busquedas ?? 0 })),
     alarmas: r.alarmas().map((a) => a.texto), afuera: r.estado.afuera ?? null, afueraConFotos: r.estado.afueraConFotos ?? null,
     bytesDatos: base[0]?.bytes ?? datos, bytesFotos: fotos, vacia: estaVacia(db),
+    sueltos: { cantidad, bytes }, faltan, limpiezaPrendida: process.env.LIMPIEZA === "si",
   };
 }
 
@@ -99,6 +103,11 @@ export async function rutasRespaldo(p: Pedido): Promise<boolean> {
   const { res, metodo, a1, a2, url } = p;
   if (a1 === "copia") return !a2 && metodo === "GET" ? bajar(p) : false;
   if (!a2 && metodo === "GET") { json(res, 200, comoEsta()); return true; }
+  if (a2 === "limpieza" && metodo === "GET") {
+    const q = (n: string) => plazo(url.searchParams.get(n));
+    json(res, 200, planear(db, { rechazados: q("rechazados"), terminados: q("terminados"), pedidos: q("pedidos") }));
+    return true;
+  }
   if (!a2 && metodo === "POST") {
     try { respaldo().hacer(); } catch (err) { throw new ErrorHttp(507, `No se pudo hacer la copia. ${err instanceof Error ? err.message : ""}`); }
     json(res, 200, comoEsta());

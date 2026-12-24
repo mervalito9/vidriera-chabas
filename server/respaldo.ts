@@ -16,6 +16,7 @@ import { horaDe } from "./actividad.ts";
 import { crearTelegram } from "./bot/telegram.ts";
 import { ALERTA_AFUERA_DIAS, ALERTA_COPIA_DIAS, MIN_LIBRE_BYTES, RESPALDO_MAX_BYTES } from "./config.ts";
 import { DATA_DIR, db } from "./db.ts";
+import { limpiezaDelDia } from "./limpieza.ts";
 import { tokenDe } from "./notificar.ts";
 
 const DIA = 864e5;
@@ -242,7 +243,7 @@ function avisarme(texto: string): void {
   crearTelegram(token).sendMessage(chat, texto).catch((e: unknown) => console.error(new Date().toISOString(), "respaldo por Telegram:", mensajeDe(e)));
 }
 
-/** La ronda: copia del día y alarmas. */
+/** La ronda: copia del día, limpieza si está prendida, y alarmas. */
 export function rondaRespaldo(): void {
   const r = respaldo(), log = (...x: unknown[]) => console.log(new Date().toISOString(), "respaldo:", ...x);
   try {
@@ -250,7 +251,9 @@ export function rondaRespaldo(): void {
       try {
         const c = r.hacer();
         log(`copia ${c.archivo}, ${Math.round(c.bytes / 1024)} KB, ${c.conteos.avisosReales ?? 0} avisos`);
-      } catch (err) { console.error(new Date().toISOString(), "respaldo: no se pudo copiar:", mensajeDe(err)); }
+        const borrado = limpiezaDelDia(); // apagada salvo que Felipe la prenda; siempre después de una copia buena
+        if (borrado) { log(borrado); avisarme(borrado); }
+      } catch (err) { console.error(new Date().toISOString(), "respaldo: falló la copia o la limpieza:", mensajeDe(err)); }
     }
     const avisos = porAvisar(r);
     if (avisos.length) avisarme(`⚠️ Copias de seguridad\n\n${avisos.join("\n\n")}\n\nPanel → Más → Copias de seguridad`);

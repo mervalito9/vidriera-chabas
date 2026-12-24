@@ -144,6 +144,8 @@ async function avisos(p: Pedido): Promise<boolean> {
   if (resto.length > 3) return false;
   if (metodo === "PATCH") {
     const c = (await leerJson(req, MAX_JSON)) as Record<string, unknown>;
+    // Un aviso al que la limpieza (limpieza.ts) le sacó los datos no puede volver a salir: nadie podría contactar.
+    if ((c.renovar === true || c.estado === "publicado") && datos.obtenerAdmin(id)?.telefono === "") throw new ErrorHttp(409, "Este aviso no tiene WhatsApp. Cargáselo con Editar antes de publicarlo.");
     const aviso = datos.actualizarAviso(id, {
       estado: ESTADOS.includes(c.estado as Estado) ? (c.estado as Estado) : undefined,
       renovar: c.renovar === true,

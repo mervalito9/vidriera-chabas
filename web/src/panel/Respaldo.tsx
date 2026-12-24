@@ -1,6 +1,6 @@
 // Copias de seguridad: bajarlas al celular, ver cómo están las del servidor y, en un sitio vacío, volver a poner una.
 import { useEffect, useState } from "react";
-import type { EstadoCopias } from "../../../shared/tipos.ts";
+import type { EstadoCopias, PlanLimpieza } from "../../../shared/tipos.ts";
 import { admin, subirCopia } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
 import { hace } from "../formato.ts";
@@ -65,15 +65,44 @@ export function Respaldo({ onRestaurado }: { onRestaurado: () => void }) {
 
       <section className="pn-caja" style={separado}>
         <h2 style={{ margin: 0 }}>Copias en el servidor</h2>
-        <p className="pn-gris">Se hace una sola por día, sin fotos. Sirven si se borra algo o se rompe la base. No sirven si se pierde el servidor.</p>
+        <p className="pn-gris">Se hacen solas, una por día, sin fotos. Sirven si se borra algo o se rompe la base. No sirven si se pierde el servidor.</p>
         {ultima ? <p className="pn-ok">✓ {hace(ultima.fecha)} · {ultima.avisos} avisos y {ultima.pedidos} pedidos · controlada</p> : <p className="pn-gris">Todavía no hay ninguna. La primera sale sola a los pocos minutos de arrancar.</p>}
         {todas && <ul style={{ margin: 0, paddingLeft: 18 }}>{c.copias.map((x) => <li key={x.fecha} className="pn-gris">{cuando(x.fecha)} · {x.avisos} avisos · {peso(x.bytes)}</li>)}</ul>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
           <button type="button" className="pn-btn pn-btn-line pn-btn-chico" disabled={ocupado} onClick={() => void copiar()}>{ocupado ? "Copiando…" : "Hacer una ahora"}</button>
           {c.copias.length > 1 && <button type="button" className="pn-linkbtn" onClick={() => setTodas(!todas)}>{todas ? "Ver menos" : `Ver las ${c.copias.length}`}</button>}
         </div>
+        {c.faltan.length > 0 && <p className="pn-gris">Hay avisos con alguna foto perdida: {c.faltan.slice(0, 10).map((id) => <a key={id} href={ir("admin", `editar-${id}`)}>n.° {id} </a>)}</p>}
+        {c.sueltos.cantidad > 0 && <p className="pn-gris">Archivos que ningún aviso usa: {c.sueltos.cantidad} ({peso(c.sueltos.bytes)}). No se borran solos.</p>}
       </section>
+
+      <Limpieza prendida={c.limpiezaPrendida} />
     </>
+  );
+}
+
+const PLAZOS = [["30", "1 mes"], ["90", "3 meses"], ["180", "6 meses"], ["365", "1 año"]] as const;
+/** Simulacro: qué se borraría con cada plazo. Desde acá no se borra nada; se prende con variables en Railway. */
+function Limpieza({ prendida }: { prendida: boolean }) {
+  const [dias, setDias] = useState("180");
+  const [plan, setPlan] = useState<PlanLimpieza | null>(null);
+  const [error, setError] = useState("");
+  const ver = (d: string) => { setDias(d); setError(""); admin.simularLimpieza(d, d, d).then(setPlan, (e) => setError(mensajeError(e))); };
+  const grupo = (t: string, l: PlanLimpieza["pedidos"]) => (
+    <details style={{ fontSize: 15 }}><summary style={{ cursor: "pointer", padding: "6px 0" }}>{t}: <b>{l.length}</b></summary><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{l.slice(0, 50).map((x) => <li key={x.id} className="pn-gris" style={{ overflowWrap: "anywhere" }}>{x.titulo} · {hace(x.fecha).toLowerCase()}</li>)}</ul></details>
+  );
+  return (
+    <section className="pn-caja" style={separado}>
+      <div className="pn-caja-h" style={{ margin: 0 }}><h2>Datos viejos</h2><span>{prendida ? "Limpieza prendida" : "Limpieza apagada"}</span></div>
+      <p className="pn-gris">{prendida ? "Lo que pasa el plazo se borra solo, después de la copia del día." : "Hoy los nombres, teléfonos y fotos quedan guardados para siempre."} Probá qué se borraría según el tiempo que pasó. Es un simulacro: acá no se borra nada.</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{PLAZOS.map(([d, t]) => <button key={d} type="button" className={`pn-btn pn-btn-chico${plan && dias === d ? " pn-btn-main" : " pn-btn-line"}`} aria-pressed={!!plan && dias === d} onClick={() => ver(d)}>{t}</button>)}</div>
+      {error && <p className="form-err" role="alert">{error}</p>}
+      {plan && <>
+        {grupo("Avisos rechazados, se borran enteros", plan.rechazados)}
+        {grupo("Vendidos y vencidos, se les borra nombre, WhatsApp, descripción y fotos", plan.terminados)}
+        {grupo("Pedidos de Se busca, se borran", plan.pedidos)}
+      </>}
+    </section>
   );
 }
 
