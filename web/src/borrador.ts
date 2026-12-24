@@ -4,6 +4,7 @@
 import type { ValoresForm } from "./components/form/valores.ts";
 
 const CLAVE = "vidriera-borrador";
+const PASO = "vidriera-borrador-paso";
 const DIAS = 7;
 
 const base = (): Promise<IDBDatabase> => new Promise((ok, mal) => {
@@ -43,7 +44,10 @@ export async function leerFotosBorrador(): Promise<string[]> {
   const f = await conFotos<unknown>("readonly", (s) => s.get("fotos"));
   return Array.isArray(f) ? f.filter((x): x is string => typeof x === "string" && x.startsWith("data:image/")) : [];
 }
+/** Formulario por pasos: en cuál estaba. */
+export function guardarPaso(n: number): void { try { localStorage.setItem(PASO, String(n)); } catch { /* sin almacenamiento */ } }
+export function leerPaso(): number { try { return Number(localStorage.getItem(PASO)) || 0; } catch { return 0; } }
 export function borrarBorrador(): void {
-  try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+  try { localStorage.removeItem(CLAVE); localStorage.removeItem(PASO); } catch { /* sin almacenamiento */ }
   void conFotos("readwrite", (s) => s.delete("fotos"));
 }
