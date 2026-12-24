@@ -50,7 +50,7 @@ export function FichaNueva(p: Props) {
       <div className="aviso-grid ficha-b">
         {fotos.length > 0 ? (
           <Galeria fotos={fotos} titulo={a.titulo} foco={posicionFoco(a.foco)}
-            final={masFotos && <><b>{fotos.length === 1 ? "Tiene una sola foto" : `Son las ${fotos.length} fotos que subió`}</b><button type="button" className="btn btn-wa" onClick={() => void c.pedir("fotos")}>{PREGUNTAS.fotos[0]}</button></>}
+            final={masFotos && <><b>{fotos.length === 1 ? "Hay una sola foto" : `Esas son las ${fotos.length} fotos`}</b><button type="button" className="btn btn-wa" onClick={() => void c.pedir("fotos")}>{PREGUNTAS.fotos[0]}</button></>}
             pie={(cerrar) => <><b>{precioTexto(a)}</b>{!a.ejemplo && <button type="button" className="btn btn-wa" onClick={() => { cerrar(); void c.pedir(); }}>Consultar</button>}</>}>
             <SobreLaFoto a={a} volver={p.volver} />
           </Galeria>
@@ -71,12 +71,12 @@ export function FichaNueva(p: Props) {
             {a.financia && <li className="ok">Financia</li>}
             {huecos.map((k) => <li key={k} className="falta"><button type="button" onClick={() => void c.pedir(k)}>No dice {PREGUNTAS[k][0]}. <u>Preguntale</u></button></li>)}
           </ul>
-          {p.vacaciones}
+          {p.confianza}
           <div className="contacto" ref={caja}>{a.ejemplo ? (
             <><button type="button" className="btn btn-wa" disabled>Consultar por WhatsApp</button><p className="nota-ej">Aviso de ejemplo: está para que veas cómo se ve. No tiene un dueño real para contactar.</p></>
           ) : <Escribir a={a} c={c} consejo={p.consejo} />}</div>
+          {p.vacaciones}
           {a.reservado && similares}
-          {p.confianza}
           {a.publica && <p className="publica"><span className="publica-ini" aria-hidden="true">{a.publica.charAt(0).toUpperCase()}</span><span>Publica <b>{a.publica}</b><small>{p.quien}</small></span></p>}
           {a.descripcion && <p className="desc">{a.descripcion}</p>}
           {p.condiciones}

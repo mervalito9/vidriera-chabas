@@ -60,7 +60,7 @@ function AvisoQueNoEsta({ id }: { id: number }) {
   return (
     <div className="wrap">
       <div className="prose">
-        <h1>{NUEVO && era?.titulo ? `«${tituloCorto(era.titulo).replace(/^(.{36}\S*)\s.+$/, "$1…")}» ya se ${era.operacion === "alquiler" ? "alquiló" : "vendió"}.` : era?.vendido ? (era.operacion === "alquiler" ? "Este ya se alquiló." : "Este ya se vendió.") : "Este aviso ya no está."}</h1>
+        <h1>{NUEVO && era?.titulo ? `«${tituloCorto(era.titulo).replace(/^(.{36}\S*?)[,.]?\s.+$/, "$1…")}» ya se ${era.operacion === "alquiler" ? "alquiló" : "vendió"}.` : era?.vendido ? (era.operacion === "alquiler" ? "Este ya se alquiló." : "Este ya se vendió.") : "Este aviso ya no está."}</h1>
         <p>{era?.vendido ? "Llegaste un poquito tarde, pero hay más." : "Puede que se haya vendido, que lo hayan bajado o que haya vencido."}{era ? " Mirá los parecidos o dejame dicho qué buscás y te aviso." : ""}</p>
         <p className="botones"><a className="btn btn-main" href={ir("buscar")}>Ver todos los avisos</a> <a className="btn btn-line" href={ir("busco")} onClick={() => { if (NUEVO && era) prepararBusqueda(pedidoDe(era)); }}>Avisame si aparece algo parecido</a></p>
       </div>
