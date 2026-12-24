@@ -25,6 +25,7 @@ import { rutasPublicas } from "./rutas/publicas.ts";
 import { iniciarBot } from "./bot/index.ts";
 import { prepararMinis } from "./mini.ts";
 import { retomarMejoras } from "./mejoras.ts";
+import { iniciarRespaldo } from "./respaldo.ts";
 import { cargarBusquedasIniciales } from "./semillas.ts";
 
 const RUTAS: Rutas[] = [rutasPublicas, rutasMedicion, rutasAdmin];
@@ -77,4 +78,5 @@ servidor.listen(PUERTO, () => {
   if (process.env.NODE_ENV !== "test") setTimeout(() => void prepararMinis().catch((e) => console.error("minis:", e)), 5_000).unref();
   iniciarConfirmaciones(db);
   iniciarBot();
+  iniciarRespaldo();
 });
