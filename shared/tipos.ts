@@ -305,3 +305,24 @@ export interface PedidoPorAvisar {
     despues: boolean;
   }[];
 }
+
+/** Cómo están las copias de seguridad (panel). */
+export interface EstadoCopias {
+  copias: { fecha: string; bytes: number; avisos: number; pedidos: number }[];
+  alarmas: string[];
+  /** Última vez que una copia se bajó, y última vez que se bajó con las fotos. */
+  afuera: string | null;
+  afueraConFotos: string | null;
+  bytesDatos: number;
+  bytesFotos: number;
+  /** Sitio recién instalado, sin avisos: se puede poner una copia. */
+  vacia: boolean;
+  /** Archivos que ningún aviso usa, y números de aviso a los que les falta una foto. */
+  sueltos: { cantidad: number; bytes: number };
+  faltan: number[];
+  limpiezaPrendida: boolean;
+}
+
+/** Limpieza de datos viejos: días de cada plazo (null = no tocar) y qué se borraría. */
+export interface PlazosLimpieza { rechazados: number | null; terminados: number | null; pedidos: number | null }
+export type PlanLimpieza = Record<keyof PlazosLimpieza, { id: number; titulo: string; fecha: string }[]>;

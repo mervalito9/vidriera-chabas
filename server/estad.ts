@@ -146,7 +146,7 @@ export function registrarNotif(req: IncomingMessage, accion: string): void {
 }
 
 /** Lo que se mide en la portada. "a:" o "b:" adelante dice qué versión de portada veía la persona. */
-const EVENTO = /^[ab]:(ve|buscar|sebusca|pedido|form-publicar|cat:[a-z]{2,12}|publicar:(portada|menu|barra)|aviso:(1|2|3mas)|p1:\d{1,7}|scroll:100|menu:[a-z-]{2,24})$/;
+const EVENTO = /^[ab]:(ve|buscar|sebusca|pedido|form-publicar|form:(datos|fotos|precio|vos|revisar|wa)|cat:[a-z]{2,12}|publicar:(portada|menu|barra)|aviso:(1|2|3mas)|p1:\d{1,7}|scroll:100|menu:[a-z-]{2,24})$/;
 export const esEventoValido = (e: string): boolean => EVENTO.test(e);
 
 /** Un toque o una acción en la portada. Una vez por persona, evento y día (así se lee como "cuántas personas"). */

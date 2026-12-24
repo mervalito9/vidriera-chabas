@@ -3,25 +3,35 @@ import { borrarBorrador, guardarFotosBorrador, guardarTexto, leerFotosBorrador, 
 import { RUBROS, WA_NUMERO, diasDeVigencia } from "../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
-import { ErrorApi, SinServidor, conServidor, publicar } from "../api.ts";
+import { ErrorApi, SinServidor, conServidor, pedirDemanda, publicar } from "../api.ts";
+import { claveDemanda } from "../../../shared/demanda.ts";
+import { formatearTelefono } from "../../../shared/whatsapp.ts";
+import { conTitulo, mensajeParaFelipe } from "../components/form/asistente.ts";
+import { Buscan, FormPasos } from "../components/form/FormPasos.tsx";
 import { FormAviso, mensajeWhatsApp, valoresIniciales, type ValoresForm } from "../components/form/FormAviso.tsx";
 import { FormUsado } from "../components/form/FormUsado.tsx";
 import { FaltaWhatsApp } from "../components/Pueblos.tsx";
 import { useCarga, useTitulo } from "../hooks.ts";
-import { PORTADA_NUEVA } from "../pruebas.ts";
+import { NUEVO, PORTADA_NUEVA } from "../pruebas.ts";
 import { ir } from "../router.ts";
 
 export function Publicar({ rubro }: { rubro: string }) {
   useTitulo("Publicar gratis");
   const servidor = useCarga(() => conServidor(), []);
   const hayServidor = servidor.estado === "listo" && servidor.datos;
-  const rubroInicial = Object.hasOwn(RUBROS, rubro) ? (rubro as RubroId) : "";
+  // #publicar--alquiler: link directo para quien alquila su casa.
+  const alquiler = rubro === "alquiler";
+  const rubroInicial = alquiler ? "inmuebles" : Object.hasOwn(RUBROS, rubro) ? (rubro as RubroId) : "";
   // Si había dejado un aviso a medias (recargó, volvió atrás), sigue donde estaba. Si ahora entró a publicar otra cosa, no.
   const [previo, setPrevio] = useState<ValoresForm | null>(() => {
     const b = leerTexto();
-    return b && (!rubroInicial || !b.rubro || b.rubro === rubroInicial) ? b : null;
+    return b && (!rubroInicial || !b.rubro || (b.rubro === rubroInicial && (!alquiler || b.operacion === "alquiler"))) ? b : null;
   });
-  const [v, setV] = useState<ValoresForm>(() => (previo ? { ...valoresIniciales(rubroInicial), ...previo } : valoresIniciales(rubroInicial)));
+  const iniciales = (): ValoresForm => ({ ...valoresIniciales(rubroInicial), ...(alquiler ? { operacion: "alquiler" as const, moneda: "ARS" as const } : {}) });
+  const [v, setV] = useState<ValoresForm>(() => (previo ? { ...iniciales(), ...previo } : iniciales()));
+  const demanda = useCarga(() => (NUEVO ? pedirDemanda() : Promise.resolve({})), []);
+  const hayDemanda = demanda.estado === "listo" ? demanda.datos : {};
+  const [vuelta, setVuelta] = useState(0); // «Empezar de cero»: el formulario por pasos vuelve al primero
   const fotosGuardadas = useRef(v.fotos);
   useEffect(() => {
     if (previo) void leerFotosBorrador().then((f) => { if (f.length) setV((x) => (x.fotos.length ? x : { ...x, fotos: (fotosGuardadas.current = f) })); });
@@ -41,7 +51,9 @@ export function Publicar({ rubro }: { rubro: string }) {
   const vaciar = (otro: boolean) => {
     borrarBorrador();
     setPrevio(null);
-    const n = valoresIniciales(otro ? "" : rubroInicial);
+    if (NUEVO) window.history.replaceState({ ...(window.history.state as object | null), paso: 0, hondo: 0 }, "");
+    setVuelta((x) => x + 1);
+    const n = otro ? valoresIniciales("") : iniciales();
     setV(otro ? { ...n, nombre: v.nombre, telefono: v.telefono, ...(v.rubro === "vacaciones" ? {} : { pueblo: v.pueblo, puebloOtro: v.puebloOtro }) } : n);
     setErrores([]);
     setError("");
@@ -55,7 +67,7 @@ export function Publicar({ rubro }: { rubro: string }) {
     document.addEventListener("click", al);
     return () => document.removeEventListener("click", al);
   }, [resultado]);
-  const linkMensaje = linkWA(WA_NUMERO, mensajeWhatsApp(v));
+  const linkMensaje = linkWA(WA_NUMERO, (NUEVO ? mensajeParaFelipe : mensajeWhatsApp)(v));
 
   const enviar = async (a: NuevoAviso) => {
     if (!hayServidor) {
@@ -69,6 +81,9 @@ export function Publicar({ rubro }: { rubro: string }) {
       const r = await publicar(a, true);
       setResultado({ tipo: "ok", id: r.id, confirmarWA: r.confirmarWA });
       borrarBorrador();
+      // El «atrás» del celular desde «¡Listo!» sale del formulario, no repasa los pasos.
+      const pasos = NUEVO ? (window.history.state as { hondo?: number } | null)?.hondo : 0;
+      if (pasos) window.history.go(-pasos);
       window.scrollTo(0, 0);
     } catch (e) {
       if (e instanceof SinServidor) setResultado({ tipo: "whatsapp" });
@@ -81,6 +96,24 @@ export function Publicar({ rubro }: { rubro: string }) {
     }
   };
 
+  if (NUEVO && resultado?.tipo === "ok")
+    return (
+      <div className="wrap prose listo">
+        <h1>¡Listo! Ya tengo <em>tu aviso.</em></h1>
+        <p className="listo-aviso"><b>{conTitulo(v).titulo}</b><span>Aviso n.º {resultado.id} · falta que lo revise</span></p>
+        <h2>Qué pasa ahora</h2>
+        <ol className="pp-ahora">
+          {resultado.confirmarWA && <li><b>Mirá tu WhatsApp</b> y contestá el mensaje de confirmación.</li>}
+          <li><b>Lo reviso y lo publico</b>, normalmente en el día.</li>
+          <li><b>Te aviso por WhatsApp</b> al {formatearTelefono(v.telefono)}, con el link para que lo compartas.</li>
+          <li><b>Te escriben directo a vos.</b> Queda {diasDeVigencia(v.rubro)} días. Si se vende o se alquila antes, avisame y lo bajo.</li>
+        </ol>
+        <Buscan demanda={hayDemanda} clave={claveDemanda(v.rubro, v.tipo, v.operacion)} />
+        {numeroWA(WA_NUMERO) && <p><a className="btn btn-wa" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola Felipe! Acabo de mandar mi aviso (n.º ${resultado.id}) en Vidriera Chabás.`)}>Mandarme más fotos o un cambio</a></p>}
+        <p><button type="button" className="btn btn-line" onClick={() => vaciar(true)}>Publicar otro aviso</button></p>
+        <p><a className="linkbtn" href={ir("inicio")}>Volver al inicio</a></p>
+      </div>
+    );
   if (resultado?.tipo === "ok")
     return (
       <div className="wrap prose listo">
@@ -93,6 +126,20 @@ export function Publicar({ rubro }: { rubro: string }) {
         )}
         <p><button type="button" className="btn btn-main" onClick={() => vaciar(true)}>Publicar otro aviso</button></p>
         <p><a className="btn btn-line" href={ir("inicio")}>Volver al inicio</a></p>
+      </div>
+    );
+
+  const terminos = <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia(v.rubro)} días y lo reviso antes de publicarlo.</p>;
+  if (NUEVO && v.rubro !== "usados" && resultado?.tipo !== "whatsapp")
+    return (
+      <div className="wrap">
+        <FormPasos key={vuelta} valores={v} onCambio={cambiar} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
+          demanda={hayDemanda} entrada={alquiler ? "alquiler" : rubroInicial} retoma={!!previo || tieneAlgo(v)}
+          aviso={previo && <p className="borrador-aviso" role="status"><span>Seguís con el aviso que habías empezado.</span><button type="button" className="linkbtn" onClick={() => vaciar(false)}>Empezar de cero</button></p>}
+          pie={<>
+            {error && <div className="form-err" role="alert">{error}{numeroWA(WA_NUMERO) && <> <a href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandámelo por WhatsApp</a>: lo que cargaste no se pierde.</>}</div>}
+            {terminos}
+          </>} />
       </div>
     );
 
@@ -122,7 +169,7 @@ export function Publicar({ rubro }: { rubro: string }) {
           <h2>Último paso: mandalo por WhatsApp</h2>
           <p>Tocá el botón y se abre WhatsApp con tu aviso escrito. Después mandá las fotos en el mismo chat.</p>
           {numeroWA(WA_NUMERO) ? <a className="btn btn-wa btn-xl" href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandar por WhatsApp</a> : <FaltaWhatsApp />}
-          <details className="preview-box"><summary>Ver el mensaje</summary><pre className="preview">{mensajeWhatsApp(v)}</pre></details>
+          <details className="preview-box"><summary>Ver el mensaje</summary><pre className="preview">{(NUEVO ? mensajeParaFelipe : mensajeWhatsApp)(v)}</pre></details>
           <button type="button" className="linkbtn" onClick={() => setResultado(null)}>← Corregir datos</button>
         </div>
       ) : v.rubro === "usados" ? (

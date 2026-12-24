@@ -4,9 +4,10 @@ import { BUSQUEDAS_INICIALES } from "../../shared/busquedasIniciales.ts";
 import { MEJORAS } from "./pruebas.ts";
 import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
+import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -168,9 +169,10 @@ export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {
 }
 
 /** Un aviso que ya no está: qué era, para mostrar parecidos. */
-export async function queEra(id: number): Promise<{ rubro: RubroId; tipo: string; operacion: string; vendido: boolean } | null> {
+export interface QueEra { rubro: RubroId; tipo: string; operacion: "venta" | "alquiler"; vendido: boolean; titulo?: string; precio?: number | null; moneda?: "USD" | "ARS" }
+export async function queEra(id: number): Promise<QueEra | null> {
   if (!(await conServidor())) return null;
-  return (await pedir<{ era: { rubro: RubroId; tipo: string; operacion: string; vendido: boolean } | null }>("GET", `avisos/${id}/era`)).era;
+  return (await pedir<{ era: QueEra | null }>("GET", `avisos/${id}/era`)).era;
 }
 
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */
@@ -201,6 +203,11 @@ export async function seBuscan(): Promise<SeBusca[]> {
   return BUSQUEDAS_INICIALES.map((b, i) => ({ ...b, cuantas: 1, desde: hace(i + 1) }));
 }
 
+/** Cuántas personas buscan cada cosa. Si no se puede saber, {} (no se muestra nada). */
+export async function pedirDemanda(): Promise<Demanda> {
+  return (await conServidor()) ? pedir<Demanda>("GET", "demanda").catch(() => ({})) : {};
+}
+
 // ---------- panel ----------
 export const admin = {
   entrar: (clave: string) => pedir<{ ok: boolean }>("POST", "admin/login", { clave }),
@@ -222,4 +229,23 @@ export const admin = {
   porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
   marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
+  copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
+  copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),
+  simularLimpieza: (r: string, t: string, p: string) => pedir<PlanLimpieza>("GET", `admin/respaldo/limpieza?rechazados=${r}&terminados=${t}&pedidos=${p}`),
+  restaurarCopia: () => pedir<{ avisos: number; pedidos: number; fotos: number; fotosQueFaltan: number }>("POST", "admin/respaldo/restaurar", {}),
 };
+
+/** Sube una copia de a 2 MB: con mala señal se reintenta solo el pedazo que falló. */
+export async function subirCopia(f: File, avance: (parte: number) => void): Promise<void> {
+  const PEDAZO = 2 * 1024 * 1024;
+  for (let desde = 0; desde < f.size; desde += PEDAZO) {
+    for (let vez = 1; ; vez++) {
+      const res = await fetch(`/api/admin/respaldo/subir?desde=${desde}&total=${f.size}`, { method: "POST", credentials: "same-origin", headers: { "x-vidriera": "1", "content-type": "application/octet-stream" }, body: f.slice(desde, desde + PEDAZO) }).catch(() => null);
+      if (res?.ok) break;
+      const error = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
+      if (vez >= 4 || (res && res.status < 500 && res.status !== 429)) throw new ErrorApi(res?.status ?? 0, error ?? "Se cortó la subida. Revisá internet y probá de nuevo.");
+      await new Promise((ok) => setTimeout(ok, vez * 2000));
+    }
+    avance(Math.min(1, (desde + PEDAZO) / f.size));
+  }
+}
