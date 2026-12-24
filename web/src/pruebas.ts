@@ -34,9 +34,9 @@ export const PRIMERA_VISITA = (() => {
 export const VINO_DE_ANUNCIO = /[?&]de=an/.test(window.location.search);
 
 /** En revisión (24/12): TODO cambio de aspecto o de recorrido de la tanda de la noche cuelga de acá.
- *  Se ve entrando una vez con vidrierachabas.ar/?nuevo=1 (0 lo apaga). Incluye la ficha nueva. Clase html: "nuevo". */
+ *  Se ve entrando una vez con vidrierachabas.ar/?nuevo=1 (0 lo apaga). Incluye la ficha nueva. Clase html: "v2". */
 export const NUEVO = enPrueba("nuevo");
-if (NUEVO) document.documentElement.classList.add("nuevo");
+if (NUEVO) document.documentElement.classList.add("v2");
 
 /** En revisión (23/12): ficha con los datos y el botón juntos y preguntas de un toque; y, para quien llega de un anuncio,
  *  la portada con los avisos primero. Se ve con vidrierachabas.ar/?fichanueva=1 (0 la apaga). */
