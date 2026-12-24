@@ -200,6 +200,8 @@ export interface Filtros {
   tipo: string;
   op: "" | Operacion;
   max: string;
+  /** Precio desde (solo el buscador que entiende frases, ver entender.ts). */
+  min?: string;
   moneda: Moneda;
   permuta: boolean;
   financia: boolean;
