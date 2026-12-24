@@ -168,9 +168,10 @@ export async function obtenerAviso(id: number): Promise<AvisoPublico | null> {
 }
 
 /** Un aviso que ya no está: qué era, para mostrar parecidos. */
-export async function queEra(id: number): Promise<{ rubro: RubroId; tipo: string; operacion: string; vendido: boolean } | null> {
+export interface QueEra { rubro: RubroId; tipo: string; operacion: "venta" | "alquiler"; vendido: boolean; titulo?: string; precio?: number | null; moneda?: "USD" | "ARS" }
+export async function queEra(id: number): Promise<QueEra | null> {
   if (!(await conServidor())) return null;
-  return (await pedir<{ era: { rubro: RubroId; tipo: string; operacion: string; vendido: boolean } | null }>("GET", `avisos/${id}/era`)).era;
+  return (await pedir<{ era: QueEra | null }>("GET", `avisos/${id}/era`)).era;
 }
 
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */

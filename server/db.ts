@@ -337,9 +337,10 @@ export function fotosPublicadas(): { archivo: string; tapa: boolean }[] {
 }
 
 /** Qué era un aviso que ya no se ve (solo rubro, tipo y si se vendió): para ofrecer parecidos a quien llega con un link viejo. */
-export function queEra(id: number): { rubro: string; tipo: string; operacion: string; vendido: boolean } | null {
-  const f = db.prepare("SELECT rubro, tipo, operacion, estado FROM avisos WHERE id = ? AND publicado_en IS NOT NULL AND ejemplo = 0").get(id) as Fila | undefined;
-  return f ? { rubro: str(f.rubro), tipo: str(f.tipo), operacion: str(f.operacion), vendido: f.estado === "vendido" } : null;
+/** El título y el precio (que ya fueron públicos) solo si se vendió: para decir qué era y ofrecer comparables. */
+export function queEra(id: number): { rubro: string; tipo: string; operacion: string; vendido: boolean; titulo?: string; precio?: number | null; moneda?: string } | null {
+  const f = db.prepare("SELECT rubro, tipo, operacion, estado, titulo, precio, moneda FROM avisos WHERE id = ? AND publicado_en IS NOT NULL AND ejemplo = 0").get(id) as Fila | undefined;
+  return f ? { rubro: str(f.rubro), tipo: str(f.tipo), operacion: str(f.operacion), vendido: f.estado === "vendido", ...(f.estado === "vendido" ? { titulo: str(f.titulo), precio: f.precio === null ? null : num(f.precio), moneda: str(f.moneda) } : {}) } : null;
 }
 /** ¿Estuvo a la vista alguna vez y ya no? (vendido o vencido). Los pendientes y rechazados no se cuentan. */
 export function estuvoPublicado(id: number): boolean {
