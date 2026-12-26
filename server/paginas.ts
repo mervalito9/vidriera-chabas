@@ -6,6 +6,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIAS, categoriaDeAviso, tituloAviso, type Categoria } from "../shared/categorias.ts";
 import { PUEBLOS, RUBROS, USADOS_PUBLICO } from "../shared/config.ts";
+import { GUIAS } from "../shared/guias.ts";
 import { fmtNum, limpiarMarca, slug } from "../shared/texto.ts";
 import type { AvisoPublico, ListaAvisos } from "../shared/tipos.ts";
 import { datosVisibles, sufijoPrecio } from "../shared/vacaciones.ts";
@@ -215,5 +216,8 @@ export function sitemap(sitio: string): string {
     if (!z.length) return [];
     return [u(`/${c.ruta}`, ultimo(z)), ...[...new Set(z.map((a) => a.pueblo))].map((p) => u(`/${c.ruta}/${slug(p)}`, ultimo(z.filter((a) => a.pueblo === p))))];
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[u("/", ultimo(todos)), u("/avisos", ultimo(todos)), ...cats, ...todos.map((a) => u(`/a/${a.id}`, cambio.get(a.id) ?? a.publicadoEn))].join("\n")}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[u("/", ultimo(todos)), u("/avisos", ultimo(todos)), u("/guias", ""), ...GUIAS.map((g) => u(`/guias/${g.ruta}`, g.revisada)), ...cats, ...todos.map((a) => u(`/a/${a.id}`, cambio.get(a.id) ?? a.publicadoEn))].join("\n")}\n</urlset>\n`;
 }
+
+// Lo que comparte server/guias.ts
+export { bloque, CABEZAL, contar, esc, mandar, MENU, migas, tarjeta, vigentes };

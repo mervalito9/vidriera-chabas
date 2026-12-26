@@ -22,7 +22,9 @@ import { Reintentar } from "../components/Reintentar.tsx";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { Corazon, categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
-import { FICHA_NUEVA, MEJORAS, PORTADA_B } from "../pruebas.ts";
+import { FICHA_NUEVA, MEJORAS, NUEVO, PORTADA_B } from "../pruebas.ts";
+import { guiaParaAviso } from "../../../shared/guiaDeAviso.ts";
+declare const __VISTA_PREVIA__: boolean;
 import { enPesos } from "../../../shared/filtrar.ts";
 import { tituloAviso } from "../../../shared/categorias.ts";
 import { slug } from "../../../shared/texto.ts";
@@ -422,6 +424,7 @@ const CONSEJOS: Record<"vehiculo" | "casa" | "alquiler" | "cosa", string[]> = {
 };
 function AntesDePagar({ a }: { a: AvisoPublico }) {
   const cual = a.rubro === "vehiculos" ? "vehiculo" : a.rubro === "inmuebles" ? (a.operacion === "alquiler" ? "alquiler" : "casa") : "cosa";
+  const guia = NUEVO && !__VISTA_PREVIA__ ? guiaParaAviso(a) : null;
   return (
     <details className="antes-pagar">
       <summary>Antes de pagar, mirá esto</summary>
@@ -430,6 +433,7 @@ function AntesDePagar({ a }: { a: AvisoPublico }) {
         <li>Desconfiá del apuro y del precio demasiado bajo.</li>
         <li>Nadie de Vidriera te va a pedir plata ni códigos.</li>
       </ul>
+      {guia && <p className="small guia-link"><a href={`/guias/${guia.ruta}`}>{guia.texto} →</a></p>}
       <p className="small">Si te estafaron, avisá a tu banco y denunciá: denunciasufeci@mpf.gov.ar.</p>
     </details>
   );

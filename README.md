@@ -80,6 +80,10 @@ Otros comandos: `npm test` (pruebas del backend; la de las imágenes para redes 
   `docker run --rm -v vidriera_datos:/d -v $PWD:/b alpine tar czf /b/backup-$(date +%F).tgz -C /d .`
   y guardala fuera del servidor.
 
+## Guías (`/guias`)
+
+Los textos están en `shared/guias.ts` y las dibuja `server/guias.ts`. Cada dato legal lleva `[n]`, su fuente oficial; los montos no se escriben, se dice dónde mirarlos. Al volver a controlar las fuentes, cambiá la fecha `revisada`: si pasan 6 meses, la página avisa sola que puede estar desactualizada.
+
 ## Configuración
 
 - **WhatsApp del sitio**: `WA_NUMERO` en `shared/config.ts` (después, `npm run build`).
