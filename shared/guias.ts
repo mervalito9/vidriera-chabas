@@ -26,7 +26,7 @@ export interface Guia {
   /** Pedidos de «Se busca» que van con la guía */
   pedidos: RegExp;
   /** El botón para quien tiene algo que publicar */
-  publicar: { pregunta: string; /** "" = de cualquier cosa: la lee quien vende */ rubro: "vehiculos" | "inmuebles" | "" };
+  publicar: { pregunta: string; rubro: "vehiculos" | "inmuebles" };
   siguientes: string[];
 }
 
@@ -47,7 +47,7 @@ export const GUIAS: readonly Guia[] = [
     desc: "Los pasos para transferir un auto o una moto en Santa Fe: informe de dominio, verificación, formulario 08, Registro y patente. Con las fuentes oficiales.",
     corta: "Los pasos, los papeles de cada uno y dónde se mira cuánto sale.",
     revisada: "2026-12-24",
-    clave: "El auto pasa a ser tuyo cuando el Registro Automotor **inscribe la transferencia** [2]. Tener las llaves y un 08 firmado no alcanza. Lo más tranquilo es ir los dos juntos al Registro y dejar el pago para ese momento.",
+    clave: "Para transferir un auto usado en Santa Fe se pide el **informe de dominio**, se hace la **verificación física** si corresponde, se completa el **formulario 08** y van comprador y vendedor al **Registro Automotor** [1]. Después se cambia la patente en la comuna o municipalidad [7]. El auto es tuyo cuando la transferencia queda inscripta [2]: las llaves y un 08 firmado no alcanzan.",
     secciones: [
       { titulo: "Los pasos", pasos: true, items: [
         "**Pedí el informe de dominio.** Muestra embargos, prendas, denuncia de robo y si el titular está inhibido. Se pide y se paga por internet y te llega por correo [3].",
@@ -69,7 +69,7 @@ export const GUIAS: readonly Guia[] = [
         "Quién paga qué lo arreglan ustedes. Háblenlo antes de cerrar el precio.",
       ] },
       { titulo: "Los plazos", parrafos: [
-        "Quien compra tiene **10 días hábiles** desde la venta para pedir la inscripción [2]. Si no lo hace, quien vendió puede quitarle la autorización para circular [2].",
+        "Quien compra tiene **10 días** desde la venta para pedir la inscripción [2]. Si no lo hace, quien vendió puede quitarle la autorización para circular [2].",
       ] },
       { titulo: "Si sos quien vende", parrafos: [
         "Hasta que se inscriba la transferencia, seguís respondiendo por los daños que cause el auto [2]. Si lo entregás sin ir juntos al Registro, hacé la **denuncia de venta**: te cubre desde ese momento, y las patentes y multas que vengan después pasan a ser de quien compró [2]. Puede hacerse por internet [4]. Vas a necesitar la chapa, el nombre y el DNI del comprador y la fecha y el lugar en que lo entregaste [4].",
@@ -77,7 +77,7 @@ export const GUIAS: readonly Guia[] = [
     ],
     fuentes: [
       { ...TRANSFERENCIA, que: "Pasos, papeles, verificación y qué se paga (página modificada el 30/9/2026)" },
-      { ...REGIMEN, que: "Arts. 1, 15, 27 y 35: cuándo vale la transferencia, plazo y responsabilidad de quien vende" },
+      { ...REGIMEN, que: "Arts. 1, 15 y 27: cuándo vale la transferencia, plazo y responsabilidad de quien vende" },
       { ...INFORME, que: "Qué muestra el informe y cómo se pide" },
       { ...DENUNCIA, que: "Datos que piden y cómo se hace" },
       { ...PATENTE, que: "Consulta de deuda con el número de chapa" },
@@ -88,7 +88,7 @@ export const GUIAS: readonly Guia[] = [
     ],
     categorias: ["autos-usados", "camionetas-usadas", "motos-usadas"], pedidos: /auto|camioneta|moto|utilitario/i,
     publicar: { pregunta: "¿Vendés tu auto o tu moto?", rubro: "vehiculos" },
-    siguientes: ["comprar-auto-o-moto-usada", "fotos-para-vender"],
+    siguientes: ["comprar-auto-o-moto-usada"],
   },
   {
     ruta: "comprar-auto-o-moto-usada",
@@ -135,7 +135,7 @@ export const GUIAS: readonly Guia[] = [
     ],
     categorias: ["autos-usados", "motos-usadas", "camionetas-usadas"], pedidos: /auto|camioneta|moto|utilitario/i,
     publicar: { pregunta: "¿Vendés tu auto o tu moto?", rubro: "vehiculos" },
-    siguientes: ["transferir-auto-usado-santa-fe", "fotos-para-vender"],
+    siguientes: ["transferir-auto-usado-santa-fe"],
   },
   {
     ruta: "alquilar-una-casa",
@@ -144,7 +144,7 @@ export const GUIAS: readonly Guia[] = [
     desc: "Plazo, ajuste, depósito, garantía, arreglos, irse antes y falta de pago: las reglas de alquiler vigentes en Argentina, con su artículo y su fuente.",
     corta: "Plazo, ajuste, garantía, arreglos y qué pasa si te vas antes.",
     revisada: "2026-12-24",
-    clave: "Hoy **casi todo se arregla entre las dos partes**: cuánto dura, en qué moneda, cada cuánto sube y qué garantía se pide [1]. Por eso, lo que no quede escrito en el contrato es lo que después trae problemas.",
+    clave: "Hoy **casi todo se arregla entre las dos partes**: cuánto dura, en qué moneda, cada cuánto sube y cuánto es el depósito [1]. Si el contrato no dice el plazo, son 2 años. El inquilino puede irse antes pagando el 10 % de lo que falta [1]. Lo que no quede escrito es lo que después trae problemas.",
     secciones: [
       { titulo: "Lo que arreglan ustedes", items: [
         "**Cuánto dura.** Lo que acuerden, con un máximo de 20 años para vivienda. Si el contrato no lo dice, son 2 años [1].",
@@ -215,85 +215,6 @@ export const GUIAS: readonly Guia[] = [
     categorias: ["alquileres"], pedidos: /alquil/i,
     publicar: { pregunta: "¿Tenés algo para alquilar?", rubro: "inmuebles" },
     siguientes: ["alquilar-una-casa"],
-  },
-  {
-    ruta: "comprar-un-terreno",
-    titulo: "Comprar un terreno sin sorpresas",
-    seo: "Comprar un terreno en Santa Fe: escritura, posesión y deudas",
-    desc: "Escritura, boleto o posesión: qué te están vendiendo de verdad, qué informes pedir en Santa Fe y qué preguntar en la comuna antes de señar un lote.",
-    corta: "Escritura, boleto o posesión: qué te venden y qué averiguar antes.",
-    revisada: "2026-12-24",
-    clave: "Primera pregunta: **¿tiene escritura a nombre de quien vende?** Si la respuesta es «tengo boleto» o «tengo la posesión», te están vendiendo otra cosa, y el precio y el riesgo son otros.",
-    lista: { titulo: "Lista para tildar", mensaje: "Antes de comprar un terreno", grupos: [
-      { nombre: "Pedirle a quien vende", items: ["Copia de la escritura", "Número de partida del impuesto inmobiliario", "Plano de mensura", "Si es ganancial, que el cónyuge esté de acuerdo"] },
-      { nombre: "Pedirle a la escribanía", items: ["Informe del Registro: dueño, hipotecas y embargos", "Certificado catastral", "Deuda de impuestos y tasas", "Presupuesto de la escritura"] },
-      { nombre: "Preguntar en la comuna", items: ["Qué se puede construir ahí", "Si el lote está aprobado y tiene partida propia", "Qué servicios llegan a la puerta", "Si debe tasas o mejoras", "Si se junta agua cuando llueve"] },
-      { nombre: "En el lugar", items: ["Medí el frente y el fondo", "Los mojones están y coinciden con el plano", "No hay nadie ocupándolo ni usándolo"] },
-    ] },
-    secciones: [
-      { titulo: "Escritura, boleto o posesión", items: [
-        "**Escritura:** la compra de un inmueble se hace por escritura pública, salvo las subastas judiciales [1]. Para que valga frente a los demás hace falta además publicidad: la inscripción en el Registro o la posesión, según el caso [1].",
-        "**Boleto:** es un compromiso de escriturar. Te protege mejor frente a un embargo contra quien vende si le compraste al titular registral, pagaste al menos el 25 % antes de ese embargo, el boleto tiene fecha cierta y la compra tiene publicidad, por ejemplo porque ya tenés la posesión [1].",
-        "**Posesión:** es ocupar y usar el terreno como si fuera propio, lo sea o no [1]. Para llegar a ser dueño por ese camino la ley pide 20 años, o 10 si hay justo título y buena fe [1]. No firmes algo así sin que lo vea una escribanía o un abogado.",
-      ] },
-      { titulo: "Los tres informes", items: [
-        "**Registro General de la Propiedad:** dice quién es el titular y si hay hipotecas, embargos o inhibiciones [2]. Hay que justificar el interés para pedirlo [2]; lo habitual es que lo haga la escribanía.",
-        "**Certificado catastral:** muestra cómo está registrada la parcela. Con la verificación del estado parcelario se controlan medidas, superficie y ubicación [3].",
-        "**Impuesto inmobiliario:** con el número de partida ves la deuda en la [página de la provincia](https://www.santafe.gob.ar/e-in-liq-deuda/) [4]. Las tasas de la comuna se preguntan aparte: en Chabás, por los contactos de [chabas.gob.ar](https://www.chabas.gob.ar/).",
-      ] },
-      { titulo: "Antes de señar", parrafos: [
-        "La seña confirma la compra, salvo que escriban que cualquiera se puede arrepentir [1]. Para no quedar atado antes de tener los informes, poné por escrito que la operación depende de que salgan bien. Elegí vos la escribanía y pedile el presupuesto completo: los costos cambian y se consultan ahí.",
-        "Si el terreno es ganancial, el otro cónyuge tiene que dar su asentimiento, también para la promesa de venta [1].",
-      ] },
-      { titulo: "Los servicios", parrafos: [
-        "«Tiene luz» puede querer decir que el cable pasa por la otra calle. Preguntá en cada empresa si se puede conectar en ese lote, cuánto tarda y cuánto sale. Pedilo antes de cerrar el precio: puede cambiar mucho la cuenta.",
-      ] },
-    ],
-    fuentes: [
-      { ...CODIGO, que: "Arts. 470, 1017, 1059, 1170, 1892, 1893, 1898, 1899 y 1909" },
-      { nombre: "Certificaciones e informes sobre propiedades · Provincia de Santa Fe", url: "https://www.santafe.gob.ar/index.php/tramites/modul1/index?m=descripcion&id=96288", que: "Qué muestra el informe del Registro General y quién puede pedirlo" },
-      { nombre: "Certificado catastral · Provincia de Santa Fe", url: "https://www.santafe.gob.ar/index.php/web/content/view/full/243176", que: "Para qué sirve y verificación del estado parcelario" },
-      { nombre: "Impuesto Inmobiliario: deuda · Provincia de Santa Fe (API)", url: "https://www.santafe.gob.ar/e-in-liq-deuda/", que: "Consulta con el número de partida" },
-    ],
-    categorias: ["terrenos-en-venta", "casas-en-venta"], pedidos: /terreno|lote|casa.*(compr|venta)|compr/i,
-    publicar: { pregunta: "¿Vendés un terreno?", rubro: "inmuebles" },
-    siguientes: ["fotos-para-vender"],
-  },
-  {
-    ruta: "fotos-para-vender",
-    titulo: "Fotos con el celular para vender o alquilar",
-    seo: "Cómo sacar buenas fotos para vender un auto o una casa",
-    desc: "Qué fotos sacar de un auto, una moto, una casa o un terreno con el celular, en qué orden y qué tapar antes de publicarlas. Lista para tildar.",
-    corta: "Qué fotos sacar, en qué orden y qué tapar antes de publicar.",
-    revisada: "2026-12-24",
-    clave: "**De día, celular acostado y lente limpio.** Con eso ya mejora la mayoría. La primera foto es la que hace que alguien abra el aviso: que se vea la cosa entera, sola y sin nada delante.",
-    lista: { titulo: "Lista para tildar", mensaje: "Fotos para publicar", grupos: [
-      { nombre: "Antes de empezar", items: ["Limpiar el lente con la remera", "Lavarlo o ordenar", "Elegir la mañana o la tardecita"] },
-      { nombre: "Auto o moto", items: ["De frente y de costado, en diagonal (va primera)", "La otra diagonal, de atrás", "Los dos costados", "Tablero encendido, con los kilómetros", "Asientos de adelante y de atrás", "Baúl", "Motor", "Cubiertas", "Rayones y golpes, de cerca"] },
-      { nombre: "Casa o departamento", items: ["Frente, desde la vereda de enfrente", "Cada ambiente desde un rincón", "Cocina y baño", "Patio o balcón", "Humedades o lo que haya que arreglar"] },
-      { nombre: "Terreno", items: ["Desde la calle, con el ancho completo", "Desde el fondo hacia la calle", "La cuadra para cada lado"] },
-    ] },
-    secciones: [
-      { titulo: "Cómo pararse", items: [
-        "**Con el sol a tu espalda.** Si lo tenés de frente, el auto o la casa salen oscuros.",
-        "**A la altura del medio.** Para un auto, agachate hasta la altura del faro. Para un ambiente, celular a la altura del pecho y derecho.",
-        "**Un paso atrás en vez de zoom.** El zoom del celular le saca detalle.",
-        "**Sin filtros ni textos encima.** La gente quiere ver el color de verdad.",
-      ] },
-      { titulo: "Mostrá lo que está mal", parrafos: [
-        "Un rayón o una humedad que aparece en la foto se conversa por WhatsApp. El mismo rayón descubierto en la visita te hace perder la tarde y la confianza. Sacale una foto de cerca y contalo en la descripción.",
-      ] },
-      { titulo: "Qué tapar", items: [
-        "Papeles, DNI, tarjetas o recibos que hayan quedado a la vista.",
-        "Fotos de familia y caras de chicos.",
-        "Llaves, alarma y cosas de valor. En una casa habitada, no publiques el número de la puerta.",
-        "La chapa del auto, si preferís. Pero dala cuando te la pidan: hace falta para el informe de dominio, y un comprador serio lo va a pedir.",
-      ] },
-    ],
-    fuentes: [],
-    categorias: ["autos-usados", "casas-en-venta", "terrenos-en-venta", "motos-usadas"], pedidos: /./,
-    publicar: { pregunta: "¿Ya tenés las fotos?", rubro: "" },
-    siguientes: ["transferir-auto-usado-santa-fe", "comprar-un-terreno"],
   },
 ];
 

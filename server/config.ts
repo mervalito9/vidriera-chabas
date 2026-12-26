@@ -23,6 +23,12 @@ export const MAX_PENDIENTES = 100;
 export const MIN_LIBRE_BYTES = 100 * 1024 * 1024; // el volumen de prueba de Railway es de 0,5 GB
 export const MAX_SUBIDAS_A_LA_VEZ = 3;
 
+/** Copias de seguridad (respaldo.ts): espacio máximo para las del servidor, y a los cuántos días sin copia avisa. */
+const entero = (v: string | undefined, si: number): number => { const n = Math.round(Number(v)); return n > 0 ? n : si; };
+export const RESPALDO_MAX_BYTES = entero(process.env.RESPALDO_MAX_MB, 60) * 1024 * 1024;
+export const ALERTA_COPIA_DIAS = entero(process.env.RESPALDO_ALERTA_DIAS, 2);
+export const ALERTA_AFUERA_DIAS = entero(process.env.RESPALDO_AFUERA_DIAS, 14);
+
 /** Dirección pública del sitio. Si falta SITE_URL, la arma con el pedido (WhatsApp necesita links completos). */
 export function sitioDe(req: IncomingMessage): string {
   if (SITE_URL) return SITE_URL;

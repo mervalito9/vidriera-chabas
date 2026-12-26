@@ -46,8 +46,8 @@ test("títulos para Google del largo justo, rutas únicas y links internos que e
     const items = g.lista?.grupos.flatMap((x) => x.items) ?? [];
     assert.equal(new Set(items).size, items.length, `${g.ruta}: renglón repetido`);
   }
-  for (const a of [{ rubro: "vehiculos", tipo: "Moto", operacion: "venta" }, { rubro: "inmuebles", tipo: "Casa", operacion: "alquiler" }, { rubro: "inmuebles", tipo: "Terreno", operacion: "venta" }]) assert.ok(guiaDe(guiaParaAviso(a)!.ruta));
-  assert.equal(guiaParaAviso({ rubro: "agro", tipo: "Tractor", operacion: "venta" }), null);
+  for (const a of [{ rubro: "vehiculos", operacion: "venta" }, { rubro: "inmuebles", operacion: "alquiler" }]) assert.ok(guiaDe(guiaParaAviso(a)!.ruta));
+  assert.equal(guiaParaAviso({ rubro: "agro", operacion: "venta" }), null);
 });
 
 test("las páginas existen, van al sitemap, no traen la app ni código en línea; una inventada da 404", async () => {
@@ -82,7 +82,7 @@ test("al pie: pedidos si no hay avisos; avisos de verdad cuando hay; nunca un te
   await mandar("/api/admin/avisos", { rubro: "inmuebles", tipo: "Casa", ...base });
   await mandar("/api/admin/avisos", { rubro: "usados", tipo: "Electrodomésticos", ...base, operacion: "venta", titulo: "Heladera Gafa" });
   const con = (await ver("/guias/antes-de-alquilar")).html;
-  assert.match(con, /En Vidriera ahora[\s\S]*Casa 2 dormitorios en Chabás/);
+  assert.match(con, /En Vidriera ahora[\s\S]*Casa 2 dormitorios en Chabás[\s\S]*href="\/alquileres\/chabas"/);
   assert.doesNotMatch(con, /555123|Laura|Hoy no hay/);
   for (const g of GUIAS) assert.doesNotMatch((await ver(`/guias/${g.ruta}`)).html, /Heladera Gafa/);
 });

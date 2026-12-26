@@ -76,4 +76,5 @@ function versionPortada(): "a" | "b" {
   }
 }
 export const PORTADA_B = versionPortada() === "b";
-if (PORTADA_B) document.documentElement.classList.add("con-portada-b");
+// El servidor ya manda la clase puesta: con la portada anterior hay que sacarla.
+document.documentElement.classList.toggle("con-portada-b", PORTADA_B);

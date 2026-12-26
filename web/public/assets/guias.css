@@ -7,7 +7,7 @@
 .guia a { overflow-wrap: anywhere; }
 .guia sup { font-size: .72em; line-height: 0; }
 .guia sup a { display: inline-block; padding: 8px 0 8px 2px; font-weight: 600; text-decoration: none; color: var(--terra-txt); }
-.g-texto > .small a { display: block; width: fit-content; padding: 8px 0; }
+.g-texto > .small .g-pasar { display: block; width: fit-content; padding: 8px 0; }
 .g-rel .pb-grid { margin-bottom: 18px; }
 .guia .g-clave { margin: 14px 0 22px; padding: 16px 18px; border-radius: 16px; background: var(--oliva-claro); }
 .g-vieja { padding: 12px 16px; border-radius: 14px; background: var(--terra-claro); }

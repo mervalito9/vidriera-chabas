@@ -14,7 +14,7 @@ COPY --from=armado /app/package.json ./
 COPY --from=armado /app/node_modules ./node_modules
 COPY --from=armado /app/shared ./shared
 COPY --from=armado /app/server ./server
-COPY --from=armado /app/scripts/clave.ts ./scripts/clave.ts
+COPY --from=armado /app/scripts/clave.ts /app/scripts/restaurar.ts ./scripts/
 COPY --from=armado /app/web/dist ./web/dist
 COPY --from=armado /app/web/public/assets/img ./web/public/assets/img
 RUN mkdir -p /datos && chown node:node /datos

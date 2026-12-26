@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { CATEGORIAS } from "../shared/categorias.ts";
 import { GUIAS, guiaDe, type Guia, type Lista, type Seccion } from "../shared/guias.ts";
 import { WA_NUMERO } from "../shared/config.ts";
+import { slug } from "../shared/texto.ts";
 import { linkWA } from "../shared/whatsapp.ts";
 import { WEB_DIR, sitioDe } from "./config.ts";
 import * as datos from "./db.ts";
@@ -50,15 +51,15 @@ ${l.grupos.map((x) => `<fieldset><legend>${esc(x.nombre)}</legend>${x.items.map(
 
 /** Al pie: avisos de verdad del mismo tema. Si no hay, lo que la gente está buscando. */
 function relacionados(g: Guia): string {
-  const cats = CATEGORIAS.filter((c) => g.categorias.includes(c.ruta)), av = vigentes().filter((a) => cats.some((c) => c.ok(a))).slice(0, 3);
+  const cats = CATEGORIAS.filter((c) => g.categorias.includes(c.ruta)), todos = vigentes().filter((a) => cats.some((c) => c.ok(a))), av = todos.slice(0, 3);
   const pedidos = datos.listarSeBuscan().filter((b) => b.rubro === g.publicar.rubro && g.pedidos.test(`${b.titulo} ${b.detalle}`)).slice(0, 5);
-  const links = cats.filter((c) => av.some((a) => c.ok(a))).map((c) => `<a href="/${c.ruta}">${esc(c.nombre)}</a>`).join(" · ");
-  const vende = !g.publicar.rubro, primeroPublicar = vende || !av.length;
-  const publicar = `<a class="btn ${primeroPublicar ? "btn-main" : "btn-line"}" href="/#publicar${vende ? "" : `--${g.publicar.rubro}`}">${esc(g.publicar.pregunta)} Publicalo</a>`;
-  const pedir = vende ? "" : `<a class="btn ${primeroPublicar ? "btn-line" : "btn-main"}" href="/#busco">Decime qué buscás</a>`;
-  if (av.length) return `<section class="g-rel"><h2>En Vidriera ahora</h2><div class="pb-grid pb-lista">${av.map((a, i) => tarjeta(a, i + 1)).join("")}</div><p>${links}</p>${vende ? "" : "<p>¿No está lo que buscás? Dejá tu pedido y te aviso por WhatsApp cuando aparezca.</p>"}<p class="botones">${pedir}${publicar}</p></section>`;
+  // Cada categoría y cada pueblo que hoy tienen algo.
+  const links = cats.map((c) => { const z = todos.filter(c.ok); return z.length ? `<li><a href="/${c.ruta}">${esc(c.nombre)}</a>: ${[...new Set(z.map((a) => a.pueblo))].map((p) => `<a href="/${c.ruta}/${slug(p)}">${esc(p)}</a>`).join(", ")}</li>` : ""; }).join("");
+  const publicar = `<a class="btn ${av.length ? "btn-line" : "btn-main"}" href="/#publicar--${g.publicar.rubro}">${esc(g.publicar.pregunta)} Publicalo</a>`;
+  const pedir = `<a class="btn ${av.length ? "btn-main" : "btn-line"}" href="/#busco">Decime qué buscás</a>`;
+  if (av.length) return `<section class="g-rel"><h2>En Vidriera ahora</h2><div class="pb-grid pb-lista">${av.map((a, i) => tarjeta(a, i + 1)).join("")}</div><ul>${links}</ul><p>¿No está lo que buscás? Dejá tu pedido y te aviso por WhatsApp cuando aparezca.</p><p class="botones">${pedir}${publicar}</p></section>`;
   const nada = g.categorias.includes("alquileres") ? "Hoy no hay alquileres publicados." : "Hoy no hay avisos de esto.";
-  return `<section class="g-rel"><h2>${pedidos.length ? "Se busca en la zona" : "En Vidriera ahora"}</h2><p>${nada}${pedidos.length ? " Esto es lo que está buscando la gente:" : ""}</p>${pedidos.length ? `<ul class="g-pedidos">${pedidos.map((b) => `<li><b>${esc(b.titulo)}</b>${b.detalle ? `<span>${esc(b.detalle)}</span>` : ""}</li>`).join("")}</ul><p><a href="/#se-buscan">Ver todos los pedidos</a></p>` : ""}${vende ? "" : "<p>Si también estás buscando, dejá tu pedido y te aviso por WhatsApp cuando aparezca.</p>"}<p class="botones">${publicar}${pedir}</p></section>`;
+  return `<section class="g-rel"><h2>${pedidos.length ? "Se busca en la zona" : "En Vidriera ahora"}</h2><p>${nada}${pedidos.length ? " Esto es lo que está buscando la gente:" : ""}</p>${pedidos.length ? `<ul class="g-pedidos">${pedidos.map((b) => `<li><b>${esc(b.titulo)}</b>${b.detalle ? `<span>${esc(b.detalle)}</span>` : ""}</li>`).join("")}</ul><p><a href="/#se-buscan">Ver todos los pedidos</a></p>` : ""}<p>Si también estás buscando, dejá tu pedido y te aviso por WhatsApp cuando aparezca.</p><p class="botones">${publicar}${pedir}</p></section>`;
 }
 
 const PIE = `<p class="g-pie"><a href="/guias">Todas las guías</a> · <a href="/avisos">Todos los avisos</a> · <a href="/">Ir a la portada</a></p>`;
@@ -68,7 +69,7 @@ const items = (l: readonly Guia[]): string => `<ul class="g-indice">${l.map((g) 
 function indice(res: ServerResponse, sitio: string): void {
   mandar(res, sitio, {
     titulo: "Guías para comprar, vender y alquilar | Vidriera Chabás", canonica: `${sitio}/guias`, sinApp: true, cache: "public, max-age=300",
-    desc: "Guías cortas con fuentes oficiales: transferir un auto en Santa Fe, qué mirar antes de alquilar, comprar un terreno y sacar buenas fotos.",
+    desc: "Guías cortas con fuentes oficiales: transferir un auto en Santa Fe, qué mirar antes de alquilar, qué papeles pedir al comprar una moto o un auto usado.",
     cabeza: cabeza() + bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], ["Guías", "/guias"]])),
     cuerpo: `<div>${CABEZAL}${MENU}</header><main id="contenido" class="portada-b pagina-cat guia"><div class="wrap"><nav class="crumbs" aria-label="Estás en"><a href="/">Inicio</a> › <span>Guías</span></nav>
 <h1>Guías para no llevarte sorpresas</h1><p>Cortas, para leer antes de comprar, vender o alquilar. Los datos legales y los trámites llevan el link a su fuente oficial.</p>${items(GUIAS)}<p class="g-pie"><a href="/avisos">Todos los avisos</a> · <a href="/">Ir a la portada</a></p></div></main></div>`,
@@ -83,22 +84,22 @@ export function paginaGuias(req: IncomingMessage, res: ServerResponse, ruta: str
   const sitio = sitioDe(req);
   contar(req, de, sitio);
   if (!g) { indice(res, sitio); return true; }
-  const url = `${sitio}/guias/${g.ruta}`, conFuentes = g.fuentes.length > 0;
+  const url = `${sitio}/guias/${g.ruta}`;
   const autor = { "@type": "Organization", name: "Vidriera Chabás", url: `${sitio}/` };
   mandar(res, sitio, {
     titulo: `${g.seo}`, desc: g.desc, canonica: url, sinApp: true, cache: "public, max-age=300",
     cabeza: `${cabeza()}${g.lista ? `<script defer src="${propio("guias.js")}"></script>` : ""}`
       + bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], ["Guías", "/guias"], [g.titulo, `/guias/${g.ruta}`]]))
-      + bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "Article", headline: g.titulo, description: g.desc, inLanguage: "es-AR", dateModified: g.revisada, mainEntityOfPage: url, image: `${sitio}/assets/img/og-vidriera-chabas.png`, author: autor, publisher: autor, ...(conFuentes ? { citation: g.fuentes.map((f) => f.url) } : {}) }),
+      + bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "Article", headline: g.titulo, description: g.desc, inLanguage: "es-AR", dateModified: g.revisada, mainEntityOfPage: url, image: `${sitio}/assets/img/og-vidriera-chabas.png`, author: autor, publisher: autor, citation: g.fuentes.map((f) => f.url) }),
     cuerpo: `<div>${CABEZAL}${MENU}</header><main id="contenido" class="portada-b pagina-cat guia"><div class="wrap"><nav class="crumbs" aria-label="Estás en"><a href="/">Inicio</a> › <a href="/guias">Guías</a> › <span>${esc(g.titulo)}</span></nav>
 <article class="g-texto"><h1>${esc(g.titulo)}</h1>
-<p class="small">${conFuentes ? `Fuentes controladas el ${fecha(g.revisada)}` : `Actualizada el ${fecha(g.revisada)}`} <a href="https://wa.me/?text=${encodeURIComponent(`${g.titulo}\n${url}`)}" target="_blank" rel="noopener noreferrer">Pasar por WhatsApp</a></p>
-${conFuentes && esVieja(g.revisada, hoy) ? `<p class="g-vieja"><b>Esta guía tiene más de ${MESES} meses.</b> Las reglas pueden haber cambiado: confirmá en los links de abajo.</p>` : ""}
+<p class="small">Por <a href="/#como-funciona">Vidriera Chabás</a>. Fuentes controladas el <time datetime="${g.revisada}">${fecha(g.revisada)}</time> <a class="g-pasar" href="https://wa.me/?text=${encodeURIComponent(`${g.titulo}\n${url}`)}" target="_blank" rel="noopener noreferrer">Pasar por WhatsApp</a></p>
+${esVieja(g.revisada, hoy) ? `<p class="g-vieja"><b>Esta guía tiene más de ${MESES} meses.</b> Las reglas pueden haber cambiado: confirmá en los links de abajo.</p>` : ""}
 <p class="g-clave">${marcas(g.clave)}</p>
 ${g.lista ? lista(g, g.lista, url) : ""}
 ${g.secciones.map(seccion).join("\n")}
-${conFuentes ? `<section class="g-fuentes"><h2>Fuentes</h2><ol>${g.fuentes.map((f, i) => `<li id="fuente-${i + 1}"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.nombre)}</a><span>${esc(f.que)}</span></li>`).join("")}</ol>
-<p class="small">Esto es información general, no asesoramiento legal. Cada caso tiene lo suyo: antes de firmar o pagar, consultá en el organismo o con un profesional. ¿Viste algo que cambió? <a href="${esc(linkWA(WA_NUMERO, `Hola Felipe! En la guía «${g.titulo}» hay algo para corregir: `))}" target="_blank" rel="noopener noreferrer">Avisame</a> y lo corrijo.</p></section>` : ""}</article>
+<section class="g-fuentes"><h2>Fuentes</h2><ol>${g.fuentes.map((f, i) => `<li id="fuente-${i + 1}"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.nombre)}</a><span>${esc(f.que)}</span></li>`).join("")}</ol>
+<p class="small">Esto es información general, no asesoramiento legal. Cada caso tiene lo suyo: antes de firmar o pagar, consultá en el organismo o con un profesional. ¿Viste algo que cambió? <a href="${esc(linkWA(WA_NUMERO, `Hola Felipe! En la guía «${g.titulo}» hay algo para corregir: `))}" target="_blank" rel="noopener noreferrer">Avisame</a> y lo corrijo.</p></section></article>
 ${relacionados(g)}
 <section><h2>Seguí con</h2>${items(g.siguientes.map(guiaDe).filter((x): x is Guia => !!x))}</section>${PIE}</div></main></div>`,
   });

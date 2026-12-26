@@ -46,3 +46,13 @@ export function linkWA(numero: string, texto: string): string {
   const d = numeroWA(numero);
   return d ? `https://wa.me/${d}?text=${encodeURIComponent(texto)}` : "";
 }
+
+/** El mismo mensaje, pero directo a la aplicación (whatsapp://…) en vez de pasar por la página de wa.me. "" si no es un link de wa.me. */
+export function linkAppWA(url: string): string {
+  const m = /^https:\/\/wa\.me\/(\d*)\/?\?text=(.*)$/.exec(url);
+  return m ? `whatsapp://send?${m[1] ? `phone=${m[1]}&` : ""}text=${m[2]}` : "";
+}
+
+/** ¿Es el navegador que abren Instagram o Facebook adentro de su aplicación? */
+export const navegadorDe = (ua: string): "" | "ios" | "android" =>
+  !/Instagram|FBAN|FBAV|FB_IAB/.test(ua) ? "" : /iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : "";
