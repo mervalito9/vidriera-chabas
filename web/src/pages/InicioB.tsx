@@ -7,12 +7,15 @@ import { useContacto } from "../contacto.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
 import { prepararBusqueda } from "./Busco.tsx";
 import { FeriaFranja } from "./Feria.tsx";
-import { FICHA_NUEVA, MEJORAS, USADOS_VISIBLE } from "../pruebas.ts";
+import { FICHA_NUEVA, MEJORAS, NUEVO, PRIMERA_VISITA, USADOS_VISIBLE } from "../pruebas.ts";
+import { MARCA_ANUNCIO, VISITA_ANTERIOR } from "../visita.ts";
+import { TarjetaNueva } from "../components/TarjetaNueva.tsx";
+import { avisosDeMarca, categoriaDeMarca, primeroLosDelAnuncio } from "../../../shared/anuncio.ts";
 import type { AvisoPublico, SeBusca } from "../../../shared/tipos.ts";
 import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
 import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
-import { listaDeEntrada, listarAvisos, listarTodos, seBuscan } from "../api.ts";
+import { listaDeEntrada, listarAvisos, listarTodos, pedirDemanda, queEra, seBuscan } from "../api.ts";
 import { Reintentar } from "../components/Reintentar.tsx";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import type { ReactNode } from "react";
@@ -58,6 +61,8 @@ const CATS_MEJORAS: typeof CATS = [
   cat("moto"), cat("casa"), cat("alquiler"), cat("terreno"),
 ];
 const LAS_CATS = MEJORAS ? CATS_MEJORAS : CATS;
+/** En revisión: Alquileres se ve siempre, en el 4.º lugar (es lo que más se pide). Si no hay, lo dice y toma el pedido. */
+const alquilerCuarto = <T extends { id: Cat }>(l: T[]): T[] => { const x = l.find((c) => c.id === "alquiler"), otras = l.filter((c) => c !== x); return x ? [...otras.slice(0, 3), x, ...otras.slice(3)] : l; };
 
 /** "hoy", "ayer", "hace 5 días" (hasta 2 meses; después no se muestra). */
 export const haceCuanto = (iso: string, ahora = Date.now()): string => {
@@ -97,7 +102,7 @@ const semillaDeLaVisita = (): number => {
     return n;
   } catch { return (semillaSinAlmacenamiento ||= 1 + Math.floor(Math.random() * 2 ** 31)); }
 };
-const leerCat = (): Cat => { try { return (sessionStorage.getItem(GUARDADA) as Cat) || "todos"; } catch { return "todos"; } };
+const leerCat = (): Cat => { const del = categoriaDeMarca(MARCA_ANUNCIO) || "todos"; try { return (sessionStorage.getItem(GUARDADA) as Cat) || del; } catch { return del; } };
 export const recordarCategoria = (c: Cat): void => { try { sessionStorage.setItem(GUARDADA, c); } catch { /* sin almacenamiento */ } };
 /** La categoría de la portada que corresponde a un aviso (para quien entró directo a ese aviso y vuelve). */
 export function categoriaDe(a: Pick<AvisoPublico, "rubro" | "tipo" | "operacion">): Cat {
@@ -111,7 +116,10 @@ const leerVisita = (k: string): string => { try { return sessionStorage.getItem(
 const guardarVisita = (k: string, v: string): void => { if (!MEJORAS) return; try { sessionStorage.setItem(`vidriera-portada-${k}`, v); } catch { /* sin almacenamiento */ } };
 let semillaSinAlmacenamiento = 0;
 
-export function TarjetaB({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
+export function TarjetaB(p: { a: AvisoPublico; nuevo: boolean; i: number }) {
+  return NUEVO ? <TarjetaNueva {...p} /> : <TarjetaDeSiempre {...p} />;
+}
+function TarjetaDeSiempre({ a, nuevo, i }: { a: AvisoPublico; nuevo: boolean; i: number }) {
   const foto = fotoSegura(a.fotos[0] ?? "");
   const suf = sufijo(a).replace(/^por /, "/");
   const alquila = a.rubro === "vacaciones" || a.operacion === "alquiler";
@@ -246,8 +254,8 @@ function VistosFranja({ todos }: { todos: AvisoPublico[] }) {
   const [ids] = useState(vistosParaMostrar);
   const porId = new Map(todos.map((a) => [a.id, a]));
   const vistos = ids.map((id) => porId.get(id)).filter(Boolean).slice(0, 10) as AvisoPublico[];
-  useEffect(() => guardarVisita(VISTOS_MOSTRADOS, vistos.length >= 2 ? vistos.map((a) => a.id).join(",") : "-"), [vistos.length]);
-  if (vistos.length < 2) return null;
+  useEffect(() => guardarVisita(VISTOS_MOSTRADOS, vistos.length >= (NUEVO ? 1 : 2) ? vistos.map((a) => a.id).join(",") : "-"), [vistos.length]);
+  if (vistos.length < (NUEVO ? 1 : 2)) return null;
   return (
     <section className="pb-vistos" aria-label="Vistos recientemente">
       <h2>Vistos recientemente</h2>
@@ -282,6 +290,16 @@ function Pista() {
   );
 }
 
+function ElegirOrden({ valor, elegir }: { valor: Orden; elegir: (o: Orden) => void }) {
+  return (
+    <label className="pb-ordenar"><span className="sr">Ordenar</span>
+      <select value={valor} onChange={(e) => elegir(e.target.value as Orden)}>
+        {ORDENES.map(([v, t]) => <option key={v} value={v}>{NUEVO && !v ? "Ordenar" : t}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** El pedido de «Se busca» que tiene que ver con la categoría elegida (uno de autos no va entre casas). */
 function pedidoPara(pedidos: SeBusca[], c: Cat, semilla: number): SeBusca | null {
   const casas = /casa|depart|alquil|terreno|lote|inmueb|galp|local/i, autos = /auto|camioneta|moto|veh[ií]c|pick|utilit/i;
@@ -299,6 +317,29 @@ function SeBuscaTarjeta({ sb, otros }: { sb: SeBusca; otros: number }) {
     </a>
   );
 }
+
+/** En revisión: no hay alquileres, y es lo que más se pide. Decirlo, tomar el pedido y hablarle a quien tiene uno. */
+function SinAlquileres() {
+  const d = useCarga(() => pedirDemanda(), []);
+  const n = d.estado === "listo" ? (d.datos["alquiler-vivienda"]?.personas ?? 0) : 0;
+  return (
+    <div className="empty pb-sinalq">
+      <h3 className="empty-t">Hoy no hay alquileres publicados</h3>
+      <p>Dejá dicho qué necesitás y te aviso por WhatsApp cuando entre uno.</p>
+      <div className="empty-btns"><a className="btn btn-main" href={ir("busco")} data-ev="pedido" onClick={() => prepararBusqueda({ rubro: "Casa o departamento para alquilar" })}>Avisame cuando haya</a></div>
+      <p className="small">{n > 1 ? `Hay ${n} personas buscando alquiler. ` : ""}¿Tenés uno? <a href={ir("publicar", "alquiler")} data-ev="menu:publicar-alquiler">Publicalo</a></p>
+    </div>
+  );
+}
+
+/** En revisión: un solo renglón arriba de los avisos, con lo que más le sirve a esta persona. */
+function Renglon({ nuevos, falta }: { nuevos: number; falta: { tipo: string; vendido: boolean; operacion: string } | null }) {
+  if (falta) return <p className="pb-renglon"><b>{falta.vendido ? `El del anuncio ya se ${falta.operacion === "alquiler" ? "alquiló" : "vendió"}.` : "El del anuncio ya no está."}</b> Primero van los parecidos.</p>;
+  if (nuevos > 0) return <p className="pb-renglon"><b>{nuevos === 1 ? "1 aviso nuevo" : `${nuevos} avisos nuevos`}</b> desde tu última visita ({haceCuanto(new Date(VISITA_ANTERIOR).toISOString()) || "hace un tiempo"}).</p>;
+  return PRIMERA_VISITA ? <p className="pb-renglon">Chabás y la zona, <b>directo con quien publica</b>.</p> : null;
+}
+/** Hasta cuántos nuevos se le ponen primero a quien vuelve: con más, el orden dejaría de ser al azar. */
+const NUEVOS_ARRIBA = 6;
 
 /** Cuántos avisos se muestran de entrada en la versión en prueba (después, «Ver más»). */
 const DE_A = 40;
@@ -319,11 +360,24 @@ export function InicioB() {
   const datos = lista.estado === "listo" ? lista.datos : null;
   const dolar = datos?.dolar ?? 0;
   const reales = datos && !datos.soloEjemplos ? datos.avisos : [];
-  const cats = LAS_CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0);
+  const cats = LAS_CATS.map(([id, nombre, ico, ok]) => ({ id, nombre, ico, n: reales.filter(ok).length })).filter((c) => c.id === "todos" || c.n > 0 || (NUEVO && c.id === "alquiler"));
   // En prueba: de más a menos avisos (Todos siempre primero).
   if (MEJORAS) cats.sort((x, y) => (x.id === "todos" ? -1 : y.id === "todos" ? 1 : y.n - x.n));
+  if (NUEVO) cats.splice(0, cats.length, ...alquilerCuarto(cats));
   const actual = cats.some((c) => c.id === cat) ? cat : "todos";
-  const mezclados = useMemo(() => mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS }), [reales, actual, semilla, ahora]);
+  // En revisión: de qué era el anuncio con que entró, y qué se publicó desde la última vez que vino.
+  const del = useMemo(() => avisosDeMarca(MARCA_ANUNCIO, reales), [datos]);
+  const falto = useCarga(() => (del.falta ? queEra(del.falta).catch(() => null) : Promise.resolve(null)), [del.falta]);
+  const falta = falto.estado === "listo" ? falto.datos : null;
+  const desdeQueVino = useMemo(() => (VISITA_ANTERIOR ? reales.filter((a) => Date.parse(a.publicadoEn) > VISITA_ANTERIOR).sort((x, y) => y.publicadoEn.localeCompare(x.publicadoEn)).map((a) => a.id) : []), [datos]);
+  const mezclados = useMemo(() => {
+    const l = mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS });
+    if (!NUEVO) return l;
+    const guia = reales.find((a) => a.id === del.ids[0]) ?? falta;
+    if (guia) return primeroLosDelAnuncio(l, del.ids, (a) => a.rubro === guia.rubro && a.operacion === guia.operacion && a.tipo === guia.tipo);
+    const nuevos = desdeQueVino.slice(0, NUEVOS_ARRIBA);
+    return nuevos.length ? primeroLosDelAnuncio(l, nuevos, () => false) : l;
+  }, [reales, actual, semilla, ahora, del, falta, desdeQueVino]);
   // En prueba: filtros de un toque debajo de las categorías (solo los que cambian algo).
   const rapidos = MEJORAS ? RAPIDOS.filter(([, , ok]) => { const n = mezclados.filter((a) => ok(a, dolar)).length; return n > 0 && n < mezclados.length; }) : [];
   const elegido = rapidos.find((r) => r[0] === rapido);
@@ -334,7 +388,7 @@ export function InicioB() {
     return l;
   }, [mezclados, elegido, ordenar, dolar]);
   // Qué aviso quedó primero, solo con el orden de siempre (si la persona ordenó o filtró, no dice nada de la rotación).
-  useEffect(() => { if (actual === "todos" && !elegido && !ordenar) medirPrimero(orden[0]?.id); }, [actual, orden, elegido, ordenar]);
+  useEffect(() => { if (actual === "todos" && !elegido && !ordenar && !MARCA_ANUNCIO) medirPrimero(orden[0]?.id); }, [actual, orden, elegido, ordenar]);
   const elegir = (c: Cat) => {
     setCat(c);
     recordarCategoria(c);
@@ -350,6 +404,8 @@ export function InicioB() {
   const listaPedidos = pedidos.estado === "listo" ? pedidos.datos : [];
   const nombre = cats.find((c) => c.id === actual)?.nombre ?? "Todos";
   const tarjeta = (a: AvisoPublico, i: number) => <TarjetaB key={`${actual}-${a.id}`} i={i} a={a} nuevo={ahora - Date.parse(a.publicadoEn) <= NOVEDAD_MS} />;
+  // El aviso del anuncio va primero y grande, solo si la marca nombra uno solo: si no, no se puede asegurar cuál era.
+  const elDelAnuncio = NUEVO && del.ids.length === 1 && !elegido && !ordenar ? del.ids[0] : 0;
 
   let grilla: ReactNode[];
   if (!MEJORAS) {
@@ -364,7 +420,7 @@ export function InicioB() {
     const esAuto = actual === "auto" || actual === "camioneta" || actual === "moto" || actual === "vehiculos";
     const esCasa = actual === "casa" || actual === "alquiler" || actual === "terreno";
     const sb = pedidoPara(listaPedidos, actual, semilla);
-    const extras: [number, ReactNode][] = [[4, <VistosFranja key="vistos" todos={reales} />]];
+    const extras: [number, ReactNode][] = [[NUEVO && VISITA_ANTERIOR ? 2 : 4, <VistosFranja key="vistos" todos={reales} />]];
     const puesto = (casas: number, todos: number) => (actual === "todos" ? todos : casas);
     if ((esAuto || esCasa) && orden.length > 6) {
       const opcion = esAuto ? (actual === "moto" ? "Moto" : "Auto o camioneta") : actual === "alquiler" ? "Casa o departamento para alquilar" : actual === "terreno" ? "Terreno" : "Casa o departamento para comprar";
@@ -372,15 +428,16 @@ export function InicioB() {
     }
     if (sb && orden.length > puesto(12, 8)) extras.push([puesto(12, 8), <SeBuscaTarjeta key="sebusca" sb={sb} otros={listaPedidos.length - 1} />]);
     if (feria && actual === "todos") extras.push([12, <FeriaFranja key="feria" avisos={feria} />]);
-    if (actual === "todos" && enTemporada() && orden.length > 16) extras.push([16, <Puerta key="p-vac" ev="vacaciones" href={ir("vacaciones")} ico="☀️" t="Vacaciones" d="Casas de dueños para el verano, sin inmobiliaria." />]);
-    if (actual === "todos" && orden.length > 20) extras.push([20, <Puerta key="p-pub" ev="publicar" href={ir("publicar")} ico="＋" t="¿Tenés algo para vender?" d="Publicarlo es gratis y lo ve toda la zona." />]);
+    if (actual === "todos" && enTemporada() && orden.length > 16 && (!NUEVO || reales.some((a) => a.rubro === "vacaciones"))) extras.push([16, <Puerta key="p-vac" ev="vacaciones" href={ir("vacaciones")} ico="☀️" t="Vacaciones" d="Casas de dueños para el verano, sin inmobiliaria." />]);
+    if (NUEVO && actual === "todos" && orden.length > 12) extras.push([12, <Puerta key="p-avisame" ev="busco" href={ir("busco")} ico="🔔" t="¿No está lo que buscás?" d="Decime qué y te aviso por WhatsApp cuando entre." />]);
+    if (actual === "todos" && orden.length > (NUEVO && MARCA_ANUNCIO ? 6 : 20)) extras.push([NUEVO && MARCA_ANUNCIO ? 6 : 20, <Puerta key="p-pub" ev="publicar" href={ir("publicar")} ico="＋" t="¿Tenés algo para vender?" d="Publicarlo es gratis y lo ve toda la zona." />]);
     // Una franja necesita al menos 3 avisos después (los que suben a llenar el hueco en la compu, de hasta 4
     // columnas); si no los hay, va al final de la lista.
     const visibles = orden.slice(0, cuantos);
     const lugar = (tras: number) => (visibles.length - tras >= 3 ? tras : visibles.length);
     grilla = [];
     visibles.forEach((a, i) => {
-      grilla.push(tarjeta(a, i));
+      grilla.push(a.id === elDelAnuncio && i === 0 ? <TarjetaNueva key={`${actual}-${a.id}`} i={0} a={a} nuevo={false} rotulo="El del anuncio" /> : tarjeta(a, i));
       for (const [tras, el] of extras) if (lugar(tras) === i + 1) grilla.push(el);
     });
   }
@@ -396,21 +453,23 @@ export function InicioB() {
         </form>
       </div>
       <section className="wrap pb-intro">
-        {MEJORAS ? <Pista /> : LEMA}
-        <a className="btn btn-main pb-publicar" href={ir("publicar")} data-ev="publicar:portada"><IconoMas />Publicar gratis</a>
+        {NUEVO ? null : MEJORAS ? <Pista /> : LEMA}
+        {/* En revisión: a quien vino por un anuncio el botón le aparece más abajo, entre los avisos. */}
+        {!(NUEVO && MARCA_ANUNCIO) && <a className="btn btn-main pb-publicar" href={ir("publicar")} data-ev="publicar:portada"><IconoMas />Publicar gratis</a>}
       </section>
       <nav className="pb-cats" aria-label="Categorías">
         {cats.map((c) => (
           <button key={c.id} type="button" className={`pb-cat${c.id === actual ? " activa" : ""}${MEJORAS ? " con-n" : ""}`} aria-pressed={c.id === actual} data-ev={`cat:${c.id}`} onClick={() => elegir(c.id)}>
-            <span className="pb-cat-ico">{ICONOS[c.ico]}</span>{c.nombre}{MEJORAS && c.id !== "todos" && <small className="pb-cat-n" aria-label={`${c.n} avisos`}>{c.n}</small>}
+            <span className="pb-cat-ico">{ICONOS[c.ico]}</span>{c.nombre}{MEJORAS && c.id !== "todos" && c.n > 0 && <small className="pb-cat-n" aria-label={`${c.n} avisos`}>{c.n}</small>}
           </button>
         ))}
         {enTemporada() && <a className={`pb-cat pb-cat-vac${MEJORAS ? " con-n" : ""}`} href={ir("vacaciones")} data-ev="cat:vacaciones"><span className="pb-cat-ico">{ICONOS.sol}</span>Vacaciones</a>}
       </nav>
-      {rapidos.length > 0 && (
+      {(NUEVO ? !(MARCA_ANUNCIO && actual === "todos") && (rapidos.length > 0 || orden.length > 4) : rapidos.length > 0) && (
         <nav className="pb-rapidos" aria-label="Filtrar">
+          {NUEVO && orden.length > 1 && <ElegirOrden valor={ordenar} elegir={elegirOrden} />}
           {rapidos.map(([id, t]) => (
-            <button key={id} type="button" className={id === rapido ? "activa" : undefined} aria-pressed={id === rapido} onClick={() => elegirRapido(id === rapido ? "" : id)}>{t}</button>
+            <button key={id} type="button" className={id === rapido ? "activa" : undefined} aria-pressed={id === rapido} onClick={() => elegirRapido(id === rapido ? "" : id)}>{t}{NUEVO && id === rapido && ` · ${orden.length}`}</button>
           ))}
         </nav>
       )}
@@ -419,17 +478,12 @@ export function InicioB() {
           {MEJORAS ? (
             <>
               <div><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</div>
-              {orden.length > 1 && (
-                <label className="pb-ordenar"><span className="sr">Ordenar</span>
-                  <select value={ordenar} onChange={(e) => elegirOrden(e.target.value as Orden)}>
-                    {ORDENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                  </select>
-                </label>
-              )}
+              {!NUEVO && orden.length > 1 && <ElegirOrden valor={ordenar} elegir={elegirOrden} />}
             </>
           ) : <><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</>}
         </div>
-        {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <Reintentar mensaje="No se pudieron cargar los avisos. Revisá la conexión." reintentar={lista.reintentar} /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
+        {NUEVO && datos && !datos.soloEjemplos && actual === "todos" && !elegido && !elDelAnuncio && <Renglon nuevos={desdeQueVino.length} falta={falta} />}
+        {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <Reintentar mensaje="No se pudieron cargar los avisos. Revisá la conexión." reintentar={lista.reintentar} /> : NUEVO && actual === "alquiler" && orden.length === 0 ? <SinAlquileres /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
         {faltan > 0 && <p className="pb-mas"><button type="button" className="btn btn-line" onClick={verMas}>Ver {Math.min(faltan, DE_A)} avisos más</button></p>}
         {datos && datos.total > reales.length && faltan === 0 && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}
         {/* Aparece recién con los avisos: si no, salta cuando llegan. */}
