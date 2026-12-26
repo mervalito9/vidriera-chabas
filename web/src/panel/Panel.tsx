@@ -3,7 +3,7 @@ import { RedesDialogo } from "./Redes.tsx";
 import { prepararMaterial } from "./prepararMaterial.ts";
 import { clientesDe } from "../components/form/Cliente.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AvisoAdmin, Busqueda } from "../../../shared/tipos.ts";
+import type { AvisoAdmin, Busqueda, Gestion, PedidoPorAvisar } from "../../../shared/tipos.ts";
 import { ErrorApi, admin } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
 import { useTitulo } from "../hooks.ts";
@@ -16,6 +16,7 @@ import { I, Ico, Logo, Titulo, esNueva, mensajeError, type Seccion } from "./com
 import { CargarSeccion, Editor } from "./Editor.tsx";
 import { Estadisticas } from "./Estadisticas.tsx";
 import { Inicio } from "./Inicio.tsx";
+import { CartelDeshacer, type Hecho } from "./Deshacer.tsx";
 import { AlertaRespaldo, Respaldo } from "./Respaldo.tsx";
 
 // ---------- Armazón: menú + contenido ----------
@@ -25,6 +26,9 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
   const seccion: Seccion = editarId ? "avisos" : (["inicio", "avisos", "cargar", "varios", "busquedas", "estad", "actividad", "respaldo", "mas"] as const).find((s) => s === param) ?? "inicio";
   const [avisos, setAvisos] = useState<AvisoAdmin[] | null>(null);
   const [busquedas, setBusquedas] = useState<Busqueda[] | null>(null);
+  const [porAvisar, setPorAvisar] = useState<PedidoPorAvisar[]>([]);
+  const [gestiones, setGestiones] = useState<Gestion[] | null>(null);
+  const [hecho, setHecho] = useState<Hecho | null>(null);
   const [vivo, setVivo] = useState<number | null>(null);
   const [error, setError] = useState("");
 
@@ -32,11 +36,15 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
     if (e instanceof ErrorApi && e.status === 401) onSalir();
     else setError(mensajeError(e));
   }, [onSalir]);
+  const traidoEn = useRef(0);
   const recargar = useCallback(async () => {
     try {
-      const [a, b] = await Promise.all([admin.avisos(""), admin.busquedas()]);
+      const [a, b, p, g] = await Promise.all([admin.avisos(""), admin.busquedas(), admin.porAvisar(), admin.gestiones()]);
       setAvisos(a.filter((x) => !x.ejemplo));
       setBusquedas(b);
+      setPorAvisar(p);
+      setGestiones(g);
+      traidoEn.current = Date.now();
       setError("");
     } catch (e) { fallo(e); }
   }, [fallo]);
@@ -48,14 +56,31 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
     const t = window.setInterval(traer, 30_000);
     return () => window.clearInterval(t);
   }, []);
+  // Al volver de WhatsApp (o de dejar el panel abierto un rato) se traen los datos de ahora: puede haber cambiado algo desde
+  // otro teléfono o por Telegram. Lo que se publicó en otro lado no abre el cartel de redes.
+  useEffect(() => {
+    const volver = () => { if (document.visibilityState === "visible" && traidoEn.current && Date.now() - traidoEn.current > 60_000) { antes.current = null; void recargar(); } };
+    document.addEventListener("visibilitychange", volver);
+    return () => document.removeEventListener("visibilitychange", volver);
+  }, [recargar]);
   useEffect(() => { window.scrollTo(0, 0); }, [param]);
   // Imágenes para el equipo de anuncios: se arman solas en segundo plano (ver prepararMaterial.ts).
   useEffect(() => { void prepararMaterial(); }, []);
 
-  const accion = useCallback(async (fn: () => Promise<unknown>) => {
+  const accion = useCallback(async (fn: () => Promise<unknown>, texto?: string) => {
     setError("");
-    try { await fn(); await recargar(); } catch (e) { await recargar(); fallo(e); }
+    try {
+      const r = (await fn()) as { deshacer?: string | string[] } | undefined;
+      if (texto) setHecho({ texto, claves: [r?.deshacer ?? []].flat(), n: Date.now() });
+      await recargar();
+      return true;
+    } catch (e) { await recargar(); fallo(e); return false; }
   }, [recargar, fallo]);
+  const deshacer = useCallback(async (h: Hecho) => {
+    setHecho(null);
+    setParaRedes(null);
+    await accion(() => admin.deshacer(h.claves), "Listo, quedó como estaba");
+  }, [accion]);
 
   // Apenas Felipe publica un aviso (aprobar, «Guardar y publicar» o cargar uno nuevo), se abren la historia y el posteo
   // listos para Instagram y Facebook. Si publica varios juntos (.zip), no: se hacen desde el menú de cada uno.
@@ -117,7 +142,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         {editarId ? (
           !avisos ? <Cargando /> : aviso ? <Editor key={aviso.id} a={aviso} accion={accion} clientes={clientes} onListo={() => { void recargar(); navegar(ir("admin", "avisos")); }} /> : <p>Ese aviso ya no existe. <a href={ir("admin", "avisos")}>Volver a avisos</a></p>
         ) : seccion === "inicio" ? (
-          <><AlertaRespaldo /><Inicio avisos={avisos} busquedas={busquedas} accion={accion} /></>
+          <><AlertaRespaldo /><Inicio avisos={avisos} busquedas={busquedas} porAvisar={porAvisar} gestiones={gestiones} accion={accion} /></>
         ) : seccion === "avisos" ? (
           avisos ? <Avisos avisos={avisos} accion={accion} /> : <Cargando />
         ) : seccion === "cargar" || seccion === "varios" ? (
@@ -142,6 +167,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         <a href={ir("admin", "estad")} aria-current={seccion === "estad" ? "page" : undefined}><Ico d={I.estad} size={22} />Números</a>
         <a href={ir("admin", "mas")} aria-current={["mas", "busquedas", "actividad", "respaldo"].includes(seccion) ? "page" : undefined}><Ico d={I.puntos} size={22} />Más{nuevas > 0 && <span className="pn-num">{nuevas}</span>}</a>
       </nav>
+      {hecho && <CartelDeshacer key={hecho.n} h={hecho} onDeshacer={() => void deshacer(hecho)} onCerrar={() => setHecho(null)} />}
       {avisoRedes && <RedesDialogo key={avisoRedes.id} a={avisoRedes} recienPublicado onCerrar={() => setParaRedes(null)} />}
     </div>
   );

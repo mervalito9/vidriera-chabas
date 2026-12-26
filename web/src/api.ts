@@ -7,7 +7,7 @@ import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, Gestion, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -225,10 +225,13 @@ export const admin = {
   actividad: (periodo: string) => pedir<ResumenActividad>("GET", `admin/actividad?periodo=${periodo}`),
   estadisticas: (dias: number) => pedir<ResumenEstadisticas>("GET", `admin/estadisticas?dias=${dias}`),
   crearBusquedaPublica: (b: BusquedaPublica) => pedir<{ id: number }>("POST", "admin/busquedas", b),
-  cambiarBusqueda: (id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean; conPermiso?: boolean }) => pedir<{ ok: boolean }>("PATCH", `admin/busquedas/${id}`, c),
+  cambiarBusqueda: (id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean; conPermiso?: boolean }) => pedir<{ ok: boolean; deshacer?: string }>("PATCH", `admin/busquedas/${id}`, c),
   porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
-  marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
-  borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
+  marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean; deshacer?: string }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
+  borrarBusqueda: (id: number) => pedir<{ ok: boolean; deshacer?: string }>("DELETE", `admin/busquedas/${id}`),
+  gestiones: () => pedir<Gestion[]>("GET", "admin/gestiones"),
+  anotar: (claves: string[], accion: Gestion["accion"]) => pedir<{ ok: boolean; deshacer?: string }>("POST", "admin/gestiones", { claves, accion }),
+  deshacer: (claves: string[]) => pedir<{ ok: boolean }>("POST", "admin/deshacer", { claves }),
   copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
   copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),
   simularLimpieza: (r: string, t: string, p: string) => pedir<PlanLimpieza>("GET", `admin/respaldo/limpieza?rechazados=${r}&terminados=${t}&pedidos=${p}`),

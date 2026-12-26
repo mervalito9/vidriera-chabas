@@ -1,19 +1,17 @@
-// Inicio del panel. Arriba: el vistazo (en vivo, hoy, semana y visitas por día). Después: para hacer hoy,
+// Inicio del panel. Arriba: para hacer hoy (Hoy.tsx). Después: el vistazo (en vivo, hoy, semana y visitas por día),
 // lo que más rinde, «Lo que veo» (el análisis corto) y abajo de todo avisos y disco.
 import { useEffect, useState } from "react";
 import { fmtNum } from "../../../shared/texto.ts";
-import type { AvisoAdmin, Busqueda, ResumenActividad, ResumenEstadisticas } from "../../../shared/tipos.ts";
-import { linkWA } from "../../../shared/whatsapp.ts";
+import type { AvisoAdmin, Busqueda, Gestion, PedidoPorAvisar, ResumenActividad, ResumenEstadisticas } from "../../../shared/tipos.ts";
 import { admin } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
 import { mini, fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
-import { DIAS_SE_BUSCAN } from "../../../shared/config.ts";
-import { PorAvisar } from "./PorAvisar.tsx";
-import { Confirmar, I, Ico, LoQueVeo, diasHasta, esNueva, type Accion } from "./comunes.tsx";
+import { Hoy } from "./Hoy.tsx";
+import { I, Ico, LoQueVeo, type Accion } from "./comunes.tsx";
 
-export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | null; busquedas: Busqueda[] | null; accion: Accion }) {
+export function Inicio({ avisos, busquedas, porAvisar, gestiones, accion }: { avisos: AvisoAdmin[] | null; busquedas: Busqueda[] | null; porAvisar: PedidoPorAvisar[]; gestiones: Gestion[] | null; accion: Accion }) {
   const est = useCarga<ResumenEstadisticas>(() => admin.estadisticas(7), []);
   const [act, setAct] = useState<ResumenActividad | null>(null);
   useEffect(() => {
@@ -23,63 +21,21 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
     return () => window.clearInterval(t);
   }, []);
   const hoy = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-  const pend = avisos?.filter((a) => a.estado === "pendiente") ?? [];
   const publicados = avisos?.filter((a) => a.estado === "publicado") ?? [];
   const aLaVista = publicados.filter((a) => Date.parse(a.venceEn) > Date.now());
-  const vencen = publicados.filter((a) => diasHasta(a.venceEn) <= 7).sort((a, b) => Date.parse(a.venceEn) - Date.parse(b.venceEn));
-  // Pedidos de Se busca que llegaron y todavía no se muestran: se publican desde acá mismo.
-  const nuevas = busquedas?.filter((b) => !b.publicaDesde && (esNueva(b.creadoEn) || b.permiso)) ?? [];
-  // Pedidos que se muestran en Se busca y están por salir (duran DIAS_SE_BUSCAN días).
-  const quedan = (b: Busqueda) => diasHasta(new Date(Date.parse(b.publicaDesde!) + DIAS_SE_BUSCAN * 864e5).toISOString());
-  const porSalir = busquedas?.filter((b) => b.publicaDesde && quedan(b) <= 5 && quedan(b) > -15).sort((x, y) => quedan(x) - quedan(y)) ?? [];
   const e = est.estado === "listo" ? est.datos : null;
-  const sinHacer = pend.length === 0 && nuevas.length === 0 && vencen.length === 0 && porSalir.length === 0;
 
   return (
     <>
       <div className="pn-titulo">
         <div><p className="pn-fecha">{hoy}</p><h1>Hola, Felipe</h1></div>
         <a className="pn-btn pn-btn-line pn-solo-compu" href={ir("inicio")} target="_blank" rel="noopener">Ver el sitio <Ico d={I.afuera} size={16} /></a>
-        <a className="pn-btn pn-btn-main" href={ir("admin", "cargar")}><Ico d={I.mas} size={18} />Cargar aviso</a>
+        <a className="pn-btn pn-btn-main pn-solo-compu" href={ir("admin", "cargar")}><Ico d={I.mas} size={18} />Cargar aviso</a>
       </div>
 
+      {avisos === null || busquedas === null || gestiones === null ? <Cargando /> : <Hoy avisos={avisos} busquedas={busquedas} porAvisar={porAvisar} gestiones={gestiones} accion={accion} />}
+
       <Vistazo e={e} vivo={act?.enVivo.total ?? null} paginas={act?.enVivo.paginas ?? []} />
-
-      <section className="pn-caja">
-        <h2>Para hacer hoy</h2>
-        {avisos === null ? <Cargando /> : sinHacer ? <p className="pn-ok">✓ Nada pendiente. Buen momento para salir a conseguir avisos.</p> : (
-          <div className="pn-tareas">
-            {pend.length > 0 && <a className="pn-tarea fuerte" href={ir("admin", "avisos")}><b>{pend.length}</b><span>{pend.length === 1 ? "aviso espera que lo revises" : "avisos esperan que los revises"}</span><em>Revisar →</em></a>}
-            {nuevas.slice(0, 4).map((b) => (
-              <div key={b.id} className="pn-tarea pn-tarea-busq">
-                <span><small>Se busca{b.permiso ? " · dio permiso" : " · sin permiso todavía"}</small><strong>{b.titulo || b.que}</strong>{b.presupuesto ? ` · ${b.presupuesto}` : ""} ({b.nombre})</span>
-                <span className="pn-tarea-acc">
-                  {b.permiso
-                    ? <button type="button" className="pn-btn pn-btn-main pn-btn-chico" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true }))}>Publicar</button>
-                    : <Confirmar texto="Me dijo que sí · Publicar" clase="pn-btn pn-btn-main pn-btn-chico" pregunta="¿Te dijo que sí?" onSi={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true, conPermiso: true }))} />}
-                  {b.telefono && <a className="pn-btn pn-btn-chico" target="_blank" rel="noopener noreferrer" href={linkWA(b.telefono, b.permiso ? `Hola ${b.nombre}! Te escribo de Vidriera Chabás por lo que estabas buscando.` : `Hola ${b.nombre}! Soy Felipe, de Vidriera Chabás. ¿Te parece si publico tu búsqueda en el sitio, sin tu nombre ni tu teléfono? Así los dueños que tengan algo me escriben y te paso el dato.`)}>{b.permiso ? "WhatsApp" : "Pedirle permiso"}</a>}
-                </span>
-              </div>
-            ))}
-            {nuevas.length > 4 && <a className="pn-tarea" href={ir("admin", "busquedas")}><b>{nuevas.length - 4}</b><span>búsquedas más esperando</span><em>Ver →</em></a>}
-            {porSalir.map((b) => (
-              <div key={`s${b.id}`} className="pn-tarea">
-                <b>!</b><span>Se busca: <strong>{b.titulo || b.que}</strong> {quedan(b) <= 0 ? "ya no se ve" : quedan(b) === 1 ? "sale mañana" : `sale en ${quedan(b)} días`}</span>
-                <span className="pn-tarea-acc">
-                  <button type="button" className="pn-btn pn-btn-main pn-btn-chico" onClick={() => void accion(() => admin.cambiarBusqueda(b.id, { publica: true }))}>Sigue buscando</button>
-                  <Confirmar texto="Ya consiguió" clase="pn-btn pn-btn-chico" pregunta="¿Borrar el pedido?" onSi={() => void accion(() => admin.borrarBusqueda(b.id))} />
-                </span>
-              </div>
-            ))}
-            {vencen.slice(0, 3).map((a) => (
-              <button key={a.id} type="button" className="pn-tarea" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>
-                <b>!</b><span>{Date.parse(a.venceEn) < Date.now() ? "vencido, ya no se ve" : diasHasta(a.venceEn) <= 1 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <PorAvisar />
 
       <section className="pn-caja">
         <div className="pn-caja-h"><h2>Los que más rinden</h2><span>7 días</span></div>

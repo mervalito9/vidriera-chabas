@@ -611,6 +611,11 @@ export function pedidosPorAvisar(): PedidoPorAvisar[] {
   return res.sort((x, y) => alto(x) - alto(y) || Date.parse(y.creadoEn) - Date.parse(x.creadoEn));
 }
 
+/** Qué avisos ya se le mandaron (o se descartaron) a un pedido. */
+export function avisadosDe(busqueda: number): number[] {
+  return (db.prepare("SELECT aviso_id FROM pedidos_avisos WHERE busqueda_id = ?").all(busqueda) as Fila[]).map((f) => num(f.aviso_id));
+}
+
 export function marcarPedidoAviso(busqueda: number, avisos: number[], accion: "avisado" | "descartado"): number {
   let n = 0;
   const st = db.prepare(`INSERT INTO pedidos_avisos (busqueda_id, aviso_id, accion, precio, moneda)

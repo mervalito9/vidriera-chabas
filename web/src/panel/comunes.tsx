@@ -5,8 +5,9 @@ import type { ResumenEstadisticas } from "../../../shared/tipos.ts";
 
 /** Secciones del panel; cada una tiene su dirección (#admin--avisos). */
 export type Seccion = "inicio" | "avisos" | "cargar" | "varios" | "busquedas" | "estad" | "actividad" | "respaldo" | "mas";
-/** Corre un cambio contra el servidor, muestra el error si falla y recarga los datos del panel. */
-export type Accion = (fn: () => Promise<unknown>) => Promise<void>;
+/** Corre un cambio contra el servidor, muestra el error si falla y recarga los datos del panel.
+ *  Con `hecho` («Rechazado»), muestra el cartel con «Deshacer» si el servidor devolvió con qué volver atrás. Da true si salió bien. */
+export type Accion = (fn: () => Promise<unknown>, hecho?: string) => Promise<boolean>;
 
 export const mensajeError = (e: unknown) => (e instanceof Error ? e.message : "Algo salió mal.");
 export const DIA = 864e5;

@@ -34,7 +34,7 @@ export function PorAvisar() {
   );
 }
 
-function Persona({ p, marcar }: { p: PedidoPorAvisar; marcar: (id: number, avisos: number[], accion: "avisado" | "descartado") => Promise<void> }) {
+export function Persona({ p, marcar }: { p: PedidoPorAvisar; marcar: (id: number, avisos: number[], accion: "avisado" | "descartado") => Promise<void> }) {
   // De entrada, tildados solo los que cumplen todo; los que tienen dudas los elige Felipe.
   const [si, setSi] = useState(() => new Set(p.avisos.filter((a) => a.nivel === "alto").map((a) => a.id)));
   const [abierto, setAbierto] = useState(false);

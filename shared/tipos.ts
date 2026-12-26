@@ -324,3 +324,6 @@ export interface EstadoCopias {
 /** Limpieza de datos viejos: días de cada plazo (null = no tocar) y qué se borraría. */
 export interface PlazosLimpieza { rechazados: number | null; terminados: number | null; pedidos: number | null }
 export type PlanLimpieza = Record<keyof PlazosLimpieza, { id: number; titulo: string; fecha: string }[]>;
+
+/** Lo que Felipe ya hizo (o dejó para después) en «Para hacer hoy». clave: "sigue:12", "falta:12", "permiso:3"… */
+export interface Gestion { clave: string; accion: "mandado" | "luego" | "nunca"; veces: number; fecha: string }

@@ -19,6 +19,8 @@ import { armarZip } from "../zip.ts";
 import { estadoMaterial, guardarMaterial, limpiarMaterial } from "../material.ts";
 import { idDe, type Pedido, type Rutas } from "./comun.ts";
 import { rutasRespaldo } from "./respaldo.ts";
+import { conDeshacer, deshacer } from "../deshacer.ts";
+import { CLAVE_GESTION, anotarGestion, listarGestiones } from "../gestiones.ts";
 
 const limiteLogin = crearLimitador(8, 15 * 60_000);
 const ESTADOS: Estado[] = ["pendiente", "publicado", "rechazado", "vendido"];
@@ -75,6 +77,25 @@ export const rutasAdmin: Rutas = async (p) => {
   }
   if (a1 === "copia" || a1 === "respaldo") return rutasRespaldo(p);
   if (a1 === "avisos") return avisos(p);
+  // «Para hacer hoy»: lo ya hecho o dejado para después. «Deshacer»: vuelve atrás los últimos cambios del panel.
+  if (a1 === "gestiones" && !p.a2 && metodo === "GET") {
+    json(res, 200, listarGestiones());
+    return true;
+  }
+  if ((a1 === "gestiones" || a1 === "deshacer") && !p.a2 && metodo === "POST") {
+    const c = (await leerJson(req, MAX_JSON)) as { claves?: unknown; accion?: unknown };
+    const claves = Array.isArray(c.claves) ? [...new Set(c.claves.filter((x): x is string => typeof x === "string"))].slice(0, 100) : [];
+    if (a1 === "deshacer") {
+      if (!claves.length) throw new ErrorHttp(400, "Pedido inválido.");
+      deshacer(claves);
+      json(res, 200, { ok: true });
+      return true;
+    }
+    const accion = c.accion;
+    if (!claves.length || !claves.every((k) => CLAVE_GESTION.test(k)) || (accion !== "mandado" && accion !== "luego" && accion !== "nunca")) throw new ErrorHttp(400, "Pedido inválido.");
+    json(res, 200, { ok: true, deshacer: conDeshacer(claves.map((clave) => ({ tabla: "gestiones", clave: { clave } })), () => anotarGestion(claves, accion)).deshacer });
+    return true;
+  }
   // «Avisarles a los que buscan»: propone; el mensaje lo manda Felipe desde su WhatsApp.
   if (a1 === "por-avisar" && !p.a2 && metodo === "GET") {
     json(res, 200, datos.pedidosPorAvisar());
@@ -84,8 +105,10 @@ export const rutasAdmin: Rutas = async (p) => {
     const c = (await leerJson(req, MAX_JSON)) as { avisos?: unknown; accion?: unknown };
     const ids = Array.isArray(c.avisos) ? c.avisos.filter((x): x is number => Number.isSafeInteger(x) && (x as number) > 0).slice(0, 20) : [];
     if (!ids.length || (c.accion !== "avisado" && c.accion !== "descartado")) throw new ErrorHttp(400, "Pedido inválido.");
-    if (!datos.marcarPedidoAviso(idDe(p.a2), ids, c.accion)) throw new ErrorHttp(404, "Ese pedido o ese aviso ya no está.");
-    json(res, 200, { ok: true });
+    const id = idDe(p.a2), accion = c.accion;
+    const h = conDeshacer(ids.map((aviso_id) => ({ tabla: "pedidos_avisos", clave: { busqueda_id: id, aviso_id } })), () => datos.marcarPedidoAviso(id, ids, accion));
+    if (!h.resultado) throw new ErrorHttp(404, "Ese pedido o ese aviso ya no está.");
+    json(res, 200, { ok: true, deshacer: h.deshacer });
     return true;
   }
   if (a1 === "busquedas") {
@@ -101,21 +124,23 @@ export const rutasAdmin: Rutas = async (p) => {
     }
     if (p.a2 && metodo === "PATCH") {
       const c = (await leerJson(p.req, MAX_JSON)) as Record<string, unknown>;
-      const r = datos.cambiarBusqueda(idDe(p.a2), {
+      const id = idDe(p.a2);
+      const { resultado: r, deshacer } = conDeshacer([{ tabla: "busquedas", clave: { id } }], () => datos.cambiarBusqueda(id, {
         publica: typeof c.publica === "boolean" ? c.publica : undefined,
         titulo: typeof c.titulo === "string" ? recortar(c.titulo, 60) : undefined,
         detalle: typeof c.detalle === "string" ? recortar(c.detalle, 80) : undefined,
         directo: typeof c.directo === "boolean" ? c.directo : undefined,
         conPermiso: c.conPermiso === true,
-      });
+      }));
       if (r === "no-esta") throw new ErrorHttp(404, "Esa búsqueda ya no está.");
       if (r === "sin-permiso") throw new ErrorHttp(409, "Esta persona no aceptó que su búsqueda se muestre en el sitio.");
-      json(res, 200, { ok: true });
+      json(res, 200, { ok: true, deshacer });
       return true;
     }
     if (p.a2 && metodo === "DELETE") {
-      datos.borrarBusqueda(idDe(p.a2));
-      json(res, 200, { ok: true });
+      const id = idDe(p.a2);
+      const { deshacer } = conDeshacer([{ tabla: "busquedas", clave: { id } }, ...datos.avisadosDe(id).map((aviso_id) => ({ tabla: "pedidos_avisos" as const, clave: { busqueda_id: id, aviso_id } }))], () => datos.borrarBusqueda(id));
+      json(res, 200, { ok: true, deshacer });
       return true;
     }
   }
@@ -146,7 +171,7 @@ async function avisos(p: Pedido): Promise<boolean> {
     const c = (await leerJson(req, MAX_JSON)) as Record<string, unknown>;
     // Un aviso al que la limpieza (limpieza.ts) le sacó los datos no puede volver a salir: nadie podría contactar.
     if ((c.renovar === true || c.estado === "publicado") && datos.obtenerAdmin(id)?.telefono === "") throw new ErrorHttp(409, "Este aviso no tiene WhatsApp. Cargáselo con Editar antes de publicarlo.");
-    const aviso = datos.actualizarAviso(id, {
+    const { resultado: aviso, deshacer } = conDeshacer([{ tabla: "avisos", clave: { id } }], () => datos.actualizarAviso(id, {
       estado: ESTADOS.includes(c.estado as Estado) ? (c.estado as Estado) : undefined,
       renovar: c.renovar === true,
       reservado: typeof c.reservado === "boolean" ? c.reservado : undefined,
@@ -157,9 +182,10 @@ async function avisos(p: Pedido): Promise<boolean> {
       moneda: c.moneda === "ARS" || c.moneda === "USD" ? c.moneda : undefined,
       anunciante: typeof c.anunciante === "string" ? recortar(c.anunciante, LIMITES.anunciante) : undefined,
       quien: c.quien === "dueno" || c.quien === "inmobiliaria" || c.quien === "agencia" ? c.quien : undefined,
-    });
+    }));
     if (!aviso) throw new ErrorHttp(404, "No encontrado.");
-    json(res, 200, aviso);
+    // El precio lleva su propio historial: ese cambio no se deshace desde acá.
+    json(res, 200, "precio" in c || "moneda" in c ? aviso : { ...aviso, deshacer });
     return true;
   }
   if (metodo === "PUT") return editarCompleto(p, id);
