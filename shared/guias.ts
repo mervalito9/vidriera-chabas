@@ -47,9 +47,12 @@ export const GUIAS: readonly Guia[] = [
     desc: "Los pasos para transferir un auto o una moto en Santa Fe: informe de dominio, verificación, formulario 08, Registro y patente. Con las fuentes oficiales.",
     corta: "Los pasos, los papeles de cada uno y dónde se mira cuánto sale.",
     revisada: "2026-12-24",
-    clave: "Para transferir un auto usado en Santa Fe se pide el **informe de dominio**, se hace la **verificación física** si corresponde, se completa el **formulario 08** y van comprador y vendedor al **Registro Automotor** [1]. Después se cambia la patente en la comuna o municipalidad [7]. El auto es tuyo cuando la transferencia queda inscripta [2]: las llaves y un 08 firmado no alcanzan.",
+    clave: "Para transferir un auto usado en Santa Fe se pide el **informe de dominio**, se hace la **verificación física** si corresponde, se completa el **formulario 08** y van comprador y vendedor al **Registro Automotor** [1]. Desde el 4 de enero de 2027 está anunciado que también se pueda por internet [10]. Después se cambia la patente en la comuna o municipalidad [7]. El auto es tuyo cuando la transferencia queda inscripta [2]: las llaves y un 08 firmado no alcanzan.",
     secciones: [
-      { titulo: "Los pasos", pasos: true, items: [
+      { titulo: "Por internet, desde enero de 2027", parrafos: [
+        "El Gobierno anunció en diciembre de 2026 que, desde el 4 de enero de 2027, los autos y motos usados también se van a poder transferir sin ir al Registro, con **RUNA Ciudadano** [10]. Los requisitos no son los mismos: antes de empezar, mirá en la [página oficial](https://www.dnrpa.gov.ar/portal_dnrpa/runa/RUNA_Ciudadano.php) qué piden, cuánto sale y qué pasa con la verificación física. Lo que sigue es el trámite en el Registro.",
+      ] },
+      { titulo: "Los pasos en el Registro", pasos: true, items: [
         "**Pedí el informe de dominio.** Muestra embargos, prendas, denuncia de robo y si el titular está inhibido. Se pide y se paga por internet y te llega por correo [3].",
         "**Mirá la patente y las multas.** Con el número de chapa podés ver la deuda de [patente en Santa Fe](https://www.santafe.gov.ar/e-pt-liq-deuda/) [5] y las infracciones [en rutas de la provincia](https://www.santafe.gov.ar/juzgadovirtual/consultaInfraccion.do?method=BusquedaVehiculo) [6]. Por las multas de cada ciudad, preguntá en su municipalidad.",
         "**Hacé la verificación física**, si corresponde. En una planta habilitada comparan los números de motor y chasis con los papeles. Es obligatoria, entre otros casos, para los autos inscriptos desde 2001, para las motos inscriptas desde 2004, cuando falta el título y cuando el trámite se presenta en el Registro del comprador [1]. No es la revisión técnica.",
@@ -85,6 +88,7 @@ export const GUIAS: readonly Guia[] = [
       { nombre: "Trámites de vehículos, formulario 1057 web · Provincia de Santa Fe", url: "https://www.santafe.gob.ar/gestionesciudadanas/tramite/6909e67ce686c010ec01c25d", que: "Formulario de patente para transferir dentro de la provincia" },
       { ...CODIGO, que: "Art. 470: asentimiento del cónyuge para vender un bien ganancial registrable" },
       { nombre: "Derogación del CETA (Resolución General 5505/2024) · argentina.gob.ar", url: "https://www.argentina.gob.ar/noticias/derogacion-del-ceta", que: "El certificado ya no existe" },
+      { nombre: "RUNA Ciudadano · Registro Automotor (DNRPA)", url: "https://www.dnrpa.gov.ar/portal_dnrpa/runa/RUNA_Ciudadano.php", que: "Página oficial del sistema para transferir por internet" },
     ],
     categorias: ["autos-usados", "camionetas-usadas", "motos-usadas"], pedidos: /auto|camioneta|moto|utilitario/i,
     publicar: { pregunta: "¿Vendés tu auto o tu moto?", rubro: "vehiculos" },
@@ -97,12 +101,12 @@ export const GUIAS: readonly Guia[] = [
     desc: "Lista para tildar antes de señar un auto o una moto: papeles, informe de dominio, números de motor y chasis, deudas y prueba de manejo.",
     corta: "La lista para llevar en el celular cuando vas a ver uno.",
     revisada: "2026-12-24",
-    clave: "Tres cosas antes de dejar plata: que **quien vende sea el titular**, que el **informe de dominio** no tenga nada raro y que los **números de motor y chasis** sean los de los papeles. Si una falla, frená.",
+    clave: "Tres cosas antes de dejar plata: que **venda el titular o alguien autorizado por él** (una agencia, por ejemplo), que el **informe de dominio** no tenga nada raro y que los **números de motor y chasis** sean los de los papeles. Si una falla, frená.",
     lista: { titulo: "Lista para tildar", mensaje: "Antes de comprar un auto o una moto usada", grupos: [
       { nombre: "Antes de ir", items: ["Pedir el número de chapa y el informe de dominio", "Ver si debe patente", "Ver si tiene multas"] },
-      { nombre: "Los papeles", items: ["El título está a nombre de quien vende", "El DNI coincide con el título", "Está la cédula", "Si es ganancial, el cónyuge está de acuerdo", "Los números de motor y chasis (o cuadro) coinciden con los papeles"] },
+      { nombre: "Los papeles", items: ["El título está a nombre de quien vende, o tiene un poder del titular", "El DNI del titular coincide con el título", "Está la cédula", "Si es ganancial, el cónyuge está de acuerdo", "Los números de motor y chasis (o cuadro) coinciden con los papeles"] },
       { nombre: "El vehículo", items: ["Lo vi de día y sin lluvia", "Lo arranqué en frío", "Lo probé en la calle: frenos, caja, dirección", "Pasó por un mecánico de mi confianza"] },
-      { nombre: "Al cerrar", items: ["Acordamos quién paga la transferencia", "La seña quedó por escrito", "Pago el total recién en el Registro"] },
+      { nombre: "Al cerrar", items: ["Acordamos quién paga la transferencia", "La seña quedó por escrito", "Pago el total recién al hacer la transferencia"] },
     ] },
     secciones: [
       { titulo: "Qué dice cada papel", items: [
@@ -118,7 +122,7 @@ export const GUIAS: readonly Guia[] = [
         "Mucha gente cree que perdiendo la seña se puede echar atrás. Si no lo aclararon, la ley entiende lo contrario: **la seña confirma la compra** [6]. Si quieren poder arrepentirse, escríbanlo. En ese caso, quien la dio la pierde y quien la recibió devuelve el doble [6].",
       ] },
       { titulo: "Si después aparece una falla escondida", parrafos: [
-        "Un defecto grave que no se podía ver se puede reclamar. Avisale a quien te vendió dentro de los 60 días de haberlo notado; la garantía dura 6 meses desde que recibiste el vehículo, salvo que hayan pactado más [6]. No cubre lo que se podía descubrir con una revisión razonable [6]: otra razón para llevarlo al mecánico antes.",
+        "Un defecto grave que no se podía ver se puede reclamar. Avisale a quien te vendió dentro de los 60 días de haberlo notado; la garantía dura 6 meses desde que recibiste el vehículo, salvo que hayan pactado más [6]. Leé lo que firmás: la ley permite acordar que quien vende no responda por esas fallas, con excepciones [6]. No cubre lo que se podía descubrir con una revisión razonable [6]: otra razón para llevarlo al mecánico antes.",
       ] },
       { titulo: "Si es una moto", parrafos: [
         "El trámite y el informe son los mismos. Compará el número del cuadro y el del motor con la cédula. Para motos inscriptas desde 2004, la verificación física es obligatoria al transferir [7].",
@@ -130,7 +134,7 @@ export const GUIAS: readonly Guia[] = [
       { nombre: "La cédula azul ya no es exigible (Disposición 29/2024) · argentina.gob.ar", url: "https://www.argentina.gob.ar/noticias/la-cedula-azul-ya-no-es-documento-exigible-para-la-circulacion-de-vehiculos-en-el-pais", que: "La cédula verde no tiene vencimiento" },
       { ...PATENTE, que: "Consulta de deuda con el número de chapa" },
       { ...MULTAS, que: "Infracciones en rutas nacionales y provinciales dentro de Santa Fe" },
-      { ...CODIGO, que: "Arts. 1051 a 1055 (defectos ocultos) y 1059 (seña)" },
+      { ...CODIGO, que: "Arts. 1036 a 1038 y 1051 a 1055 (defectos ocultos) y 1059 (seña)" },
       { ...TRANSFERENCIA, que: "Cuándo es obligatoria la verificación física" },
     ],
     categorias: ["autos-usados", "motos-usadas", "camionetas-usadas"], pedidos: /auto|camioneta|moto|utilitario/i,
@@ -149,7 +153,7 @@ export const GUIAS: readonly Guia[] = [
       { titulo: "Lo que arreglan ustedes", items: [
         "**Cuánto dura.** Lo que acuerden, con un máximo de 20 años para vivienda. Si el contrato no lo dice, son 2 años [1].",
         "**La moneda.** Pesos o moneda extranjera. Se paga en la que hayan puesto [1].",
-        "**El ajuste.** Cualquier índice, público o privado [1]. Los dos más nombrados son el IPC, que publica el [INDEC](https://www.indec.gob.ar/), y el ICL, que publica el [Banco Central](https://www.bcra.gob.ar/). Anoten cuál, cada cuántos meses y desde qué mes se cuenta.",
+        "**El ajuste.** Cualquier índice, público o privado [1], en la misma moneda del alquiler [2]. Los dos más nombrados son el IPC, que publica el [INDEC](https://www.indec.gob.ar/), y el ICL, que publica el [Banco Central](https://www.bcra.gob.ar/). Anoten cuál, cada cuántos meses y desde qué mes se cuenta.",
         "**El depósito.** El monto, la moneda y cómo se devuelve son libres [1]. Pidan que diga en cuántos días se devuelve y con qué valor.",
         "**La garantía.** Propietaria, recibo de sueldo, seguro de caución: lo que acepte quien alquila. Preguntalo en el primer mensaje.",
         "**Cada cuánto se paga.** No puede ser por períodos de menos de un mes [1].",
@@ -163,7 +167,7 @@ export const GUIAS: readonly Guia[] = [
         "**Al irse**, la casa se devuelve como se recibió, salvo el desgaste normal [2]. Fotos el día que entrás y el día que te vas evitan la discusión.",
       ] },
       { titulo: "Si se deja de pagar", parrafos: [
-        "Rige la Ley 27.831, de diciembre de 2026. Antes de iniciar un desalojo por falta de pago de una vivienda, el dueño tiene que intimar al inquilino de manera fehaciente y darle **por lo menos 10 días corridos** para pagar [2]. El dueño no puede negarse a recibir las llaves [1].",
+        "Rige la Ley 27.831, de diciembre de 2026. Antes de iniciar un desalojo por falta de pago de una vivienda, el dueño tiene que **intimar al inquilino de manera fehaciente** y darle un plazo para pagar [2]. La ley es nueva: cualquiera de los dos, antes de moverse, confirme el plazo con un abogado. El dueño no puede negarse a recibir las llaves [1].",
       ] },
       { titulo: "Impuestos y registro", items: [
         "**Sellos en Santa Fe:** los contratos de vivienda única y permanente firmados desde el 1/1/2026 figuran con exención total [3]. Confirmá en API cómo se presenta el tuyo.",

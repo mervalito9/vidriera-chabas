@@ -444,7 +444,7 @@ const CONSEJOS: Record<"vehiculo" | "casa" | "alquiler" | "cosa", string[]> = {
     "Miralo en persona y de día.",
     "Pedí ver el título y el DNI: tiene que estar a nombre de quien vende.",
     "Antes de señar, pedí el informe de dominio en el Registro Automotor: dice si tiene embargos, prendas o denuncia de robo. Las deudas de patente y multas se miran aparte.",
-    "La transferencia se hace en el Registro Automotor.",
+    "Es tuyo recién cuando la transferencia queda inscripta en el Registro Automotor.",
   ],
   casa: ["Visitá el lugar: nunca señes solo por fotos.", "Antes de señar, pedile a una escribanía que mire quién es el dueño y si hay deudas.", "La escritura la hace una escribanía."],
   alquiler: ["Entrá a verlo antes de pagar.", "Pedí algo que muestre que la persona puede alquilarlo.", "Todo pago con recibo, a nombre de quien firma el contrato."],

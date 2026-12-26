@@ -110,6 +110,8 @@ test("/sobre: página de verdad, en el sitemap y contada por asistente", async (
 });
 
 test("cada categoría tiene su texto y muestra los pedidos que van con ella", async () => {
+  await crear({ titulo: "Peugeot 2008 Allure 2019", datos: ["90.000 km"] }); await crear({ titulo: "Peugeot 2008", datos: ["2021"] });
+  assert.doesNotMatch((await ver("/autos-usados")).html, /modelo 2008|al 2008/); // 2008 es el modelo del auto, no el año
   const autos = (await ver("/autos-usados")).html, motos = (await ver("/motos-usadas")).html;
   assert.match(autos, /Antes de comprar/); assert.match(autos, /El más nuevo se publicó el/);
   assert.match(motos, /número de motor y de cuadro/); assert.doesNotMatch(autos, /número de motor y de cuadro/);

@@ -158,12 +158,15 @@ const enTexto = (n: number, c: Categoria): string => `${n} ${n === 1 ? c.uno : c
 const ultimo = (av: AvisoPublico[], cambio: Map<number, string>): string => av.map((a) => cambio.get(a.id) ?? a.publicadoEn).sort().at(-1) ?? "";
 const fechaLarga = (iso: string): string => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" });
 
+/** Año del vehículo: el dato cargado; si no está, el último número del título que puede ser un año (y no el modelo: «Peugeot 2008»). */
+const anioDe = (a: AvisoPublico): number => Number(a.datos.find((d) => /^(19[5-9]\d|20[0-4]\d)$/.test(d.trim())) ?? a.titulo.replace(/peugeot\s+2008/i, "").match(/\b(19[5-9]\d|20[0-4]\d)\b/g)?.at(-1) ?? 0);
+
 /** Lo que se sabe de estos avisos, contado de los avisos mismos: cambia solo y es distinto en cada página. */
 function resumenDe(av: AvisoPublico[], conPueblos: boolean): string {
   const partes: string[] = [], n = (f: (a: AvisoPublico) => boolean) => av.filter(f).length;
   const pueblos = [...new Set(av.map((a) => a.pueblo))].map((p) => [p, n((a) => a.pueblo === p)] as const).sort((a, b) => b[1] - a[1]);
   if (conPueblos && pueblos.length > 1) partes.push(`Están en ${pueblos.map(([p, c]) => `${p} (${c})`).join(", ")}.`);
-  const anios = av.filter((a) => a.rubro === "vehiculos").map((a) => Number(/\b(19[5-9]\d|20[0-4]\d)\b/.exec([a.titulo, ...a.datos].join(" "))?.[0])).filter(Boolean).sort();
+  const anios = av.filter((a) => a.rubro === "vehiculos").map(anioDe).filter(Boolean).sort();
   if (anios.length > 1 && anios[0] !== anios.at(-1)) partes.push(`Van del modelo ${anios[0]} al ${anios.at(-1)}.`);
   const extras = ([[n((a) => a.permuta), "acepta permuta", "aceptan permuta"], [n((a) => a.financia), "financia", "financian"]] as const).filter(([c]) => c).map(([c, uno, varios]) => `${c} ${c === 1 ? uno : varios}`);
   if (extras.length) partes.push(`${extras.join(" y ")}.`);
@@ -205,7 +208,7 @@ export function paginaCategoria(req: IncomingMessage, res: ServerResponse, ruta:
   const otrasCats = CATEGORIAS.filter((x) => x !== c && todos.some((a) => x.ok(a) && (!pueblo || a.pueblo === pueblo)));
   mandar(res, sitio, {
     titulo: `${c.titulo ?? c.nombre} en ${lugar}${acá.length > 1 ? ` · ${acá.length} avisos` : ""} | Vidriera Chabás`,
-    desc: cortar(acá.length ? `${enTexto(acá.length, c)} en ${lugar}${r ? `, ${r}` : ""}. Fotos y precios, trato directo y sin comisión: ${acá.slice(0, 3).map((a) => a.titulo).join(", ")}.` : `Todavía no hay ${c.varios} en ${lugar}. Dejá tu pedido y te aviso por WhatsApp.`, 158),
+    desc: cortar(acá.length ? `${enTexto(acá.length, c)} en ${lugar}${r ? `, ${r}` : ""}. Fotos, precios y contacto directo con quien publica: ${acá.slice(0, 3).map((a) => a.titulo).join(", ")}.` : `Todavía no hay ${c.varios} en ${lugar}. Dejá tu pedido y te aviso por WhatsApp.`, 158),
     canonica, sinApp: true, indexar: acá.length > 0, cache: "public, max-age=300", imagen: acá[0]?.fotos[0] ? sitio + acá[0].fotos[0] : undefined,
     cabeza: bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], [c.nombre, `/${c.ruta}`], ...(pueblo ? [[`En ${pueblo}`, `/${c.ruta}/${slug(pueblo)}`]] as [string, string][] : [])]))
       + (acá.length ? bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "ItemList", name: h1, numberOfItems: acá.length, itemListElement: acá.map((a, i) => ({ "@type": "ListItem", position: i + 1, url: `${sitio}/a/${a.id}` })) }) : ""),
