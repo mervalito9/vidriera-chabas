@@ -85,6 +85,8 @@ footer img { margin-left: -7px; }
 .portada-b:has(.cargando) .pb-pedido, .vac-pagina:has(.cargando) .sb-como { display: none; }
 .portada-b:has(.cargando) .pb-cats { padding-bottom: 54px; }
 .pb-wa svg { display: none; }
+/* Ficha: de los consejos a la guía completa */
+.v2 .antes-pagar .guia-link { padding: 0 16px 6px; } .v2 .guia-link a { display: inline-block; padding: 10px 0; font-weight: 700; }
 
 /* --- Publicar por pasos (FormPasos.tsx) --- */
 .v2 .pp { max-width: 640px; margin: 0 auto; padding: 14px 0 28px; }

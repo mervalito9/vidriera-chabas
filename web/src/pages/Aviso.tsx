@@ -23,11 +23,14 @@ import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { Corazon, categoriaDe, recordarCategoria, tituloCorto } from "./InicioB.tsx";
 import { FICHA_NUEVA, MEJORAS, NUEVO, PORTADA_B } from "../pruebas.ts";
+import { guiaParaAviso } from "../../../shared/guiaDeAviso.ts";
 import { FichaNueva, TiraComparables } from "../components/FichaNueva.tsx";
 import { comparables } from "../../../shared/parecidos.ts";
 import { enPesos } from "../../../shared/filtrar.ts";
 import { tituloAviso } from "../../../shared/categorias.ts";
 import { slug } from "../../../shared/texto.ts";
+
+declare const __VISTA_PREVIA__: boolean;
 
 /** La única página de aviso: se llena con los datos que devuelve el backend para ese id. */
 export function Aviso({ id }: { id: number }) {
@@ -440,7 +443,7 @@ const CONSEJOS: Record<"vehiculo" | "casa" | "alquiler" | "cosa", string[]> = {
   vehiculo: [
     "Miralo en persona y de día.",
     "Pedí ver el título y el DNI: tiene que estar a nombre de quien vende.",
-    "Antes de señar, pedí el informe de dominio en el Registro Automotor: dice si tiene deudas, prendas o denuncia de robo.",
+    "Antes de señar, pedí el informe de dominio en el Registro Automotor: dice si tiene embargos, prendas o denuncia de robo. Las deudas de patente y multas se miran aparte.",
     "La transferencia se hace en el Registro Automotor.",
   ],
   casa: ["Visitá el lugar: nunca señes solo por fotos.", "Antes de señar, pedile a una escribanía que mire quién es el dueño y si hay deudas.", "La escritura la hace una escribanía."],
@@ -457,6 +460,7 @@ const PARA_IR: Record<keyof typeof CONSEJOS, string> = {
 };
 function AntesDePagar({ a }: { a: AvisoPublico }) {
   const cual = cualConsejo(a);
+  const guia = NUEVO && !__VISTA_PREVIA__ ? guiaParaAviso(a) : null;
   return (
     <details className="antes-pagar">
       <summary>Antes de pagar, mirá esto</summary>
@@ -465,6 +469,7 @@ function AntesDePagar({ a }: { a: AvisoPublico }) {
         <li>Desconfiá del apuro y del precio demasiado bajo.</li>
         <li>Nadie de Vidriera te va a pedir plata ni códigos.</li>
       </ul>
+      {guia && <p className="small guia-link"><a href={`/guias/${guia.ruta}`}>{guia.texto} →</a></p>}
       <p className="small">Si te estafaron, avisá a tu banco y denunciá: denunciasufeci@mpf.gov.ar.</p>
     </details>
   );

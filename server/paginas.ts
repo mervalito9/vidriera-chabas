@@ -7,6 +7,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIAS, categoriaDeAviso, tituloAviso, type Categoria } from "../shared/categorias.ts";
 import { DIAS_VIGENCIA, PUEBLOS, REDES, RUBROS, USADOS_PUBLICO, WA_NUMERO } from "../shared/config.ts";
+import { GUIAS } from "../shared/guias.ts";
 import { fmtNum, limpiarMarca, slug } from "../shared/texto.ts";
 import type { AvisoPublico, ListaAvisos } from "../shared/tipos.ts";
 import { datosVisibles, sufijoPrecio } from "../shared/vacaciones.ts";
@@ -278,8 +279,11 @@ export function paginasPublicas(): { ruta: string; fecha: string; huella: string
     const z = todos.filter(c.ok);
     return z.length ? [de(`/${c.ruta}`, z), ...[...new Set(z.map((a) => a.pueblo))].map((p) => de(`/${c.ruta}/${slug(p)}`, z.filter((a) => a.pueblo === p)))] : [];
   });
-  return [de("/", todos), de("/avisos", todos), { ruta: "/sobre", fecha: "", huella: "1" }, ...cats, ...todos.map((a) => de(`/a/${a.id}`, [a]))];
+  return [de("/", todos), de("/avisos", todos), { ruta: "/sobre", fecha: "", huella: "1" }, { ruta: "/guias", fecha: "", huella: "1" }, ...GUIAS.map((g) => ({ ruta: `/guias/${g.ruta}`, fecha: g.revisada, huella: g.revisada })), ...cats, ...todos.map((a) => de(`/a/${a.id}`, [a]))];
 }
 
 export const sitemap = (sitio: string): string =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paginasPublicas().map((p) => `<url><loc>${esc(sitio + p.ruta)}</loc>${p.fecha ? `<lastmod>${p.fecha}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`;
+
+// Lo que comparte server/guias.ts
+export { bloque, CABEZAL, esc, mandar, MENU, migas, tarjeta, vigentes };

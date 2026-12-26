@@ -1,6 +1,6 @@
 import { CATEGORIAS } from "../../../shared/categorias.ts";
 import { enTemporada } from "../../../shared/vacaciones.ts";
-import { MEJORAS } from "../pruebas.ts";
+import { MEJORAS, NUEVO } from "../pruebas.ts";
 import { BarraAbajo, conBarraAbajo } from "./BarraAbajo.tsx";
 import { useRef, type ReactNode } from "react";
 import { hayPantallaAnterior, ir, navegar, salirDePantalla } from "../router.ts";
@@ -80,6 +80,7 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
               <a href={ir("como-funciona")}>Cómo funciona</a>
               {!__VISTA_PREVIA__ && <a href="/sobre">Quiénes somos</a>}
               <a href={ir("preguntas")}>Preguntas frecuentes</a>
+              {NUEVO && !__VISTA_PREVIA__ && <a href="/guias">Guías</a>}
               <a href={ir("terminos")}>Términos</a>
               <a href={ir("privacidad")}>Privacidad</a>
             </nav>

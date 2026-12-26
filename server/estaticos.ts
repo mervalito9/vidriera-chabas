@@ -11,6 +11,7 @@ import { comprimir, enviar } from "./http.ts";
 import { contar, paginaAviso, paginaCategoria, paginaInicio, paginaSobre, sitemap } from "./paginas.ts";
 import { marcaDeEntrada } from "../shared/texto.ts";
 import { servirMini } from "./mini.ts";
+import { paginaGuias } from "./guias.ts";
 import { paginaListaTexto } from "./listaTexto.ts";
 
 const TIPOS_MIME: Record<string, string> = {
@@ -79,6 +80,7 @@ export async function servirSitio(req: IncomingMessage, res: ServerResponse, url
   if (ruta === "/sobre" || ruta === "/sobre/") return paginaSobre(req, res, marcaDeEntrada(url.searchParams));
   const compartir = /^\/a\/(\d{1,9})\/?$/.exec(ruta);
   if (compartir) return paginaAviso(req, res, Number(compartir[1]));
+  if (paginaGuias(req, res, ruta, marcaDeEntrada(url.searchParams))) return;
   if (paginaCategoria(req, res, ruta, marcaDeEntrada(url.searchParams))) return;
   if (ruta === "/material.json" && feedMaterial(req, res, url.searchParams.get("k") ?? "", url.searchParams.get("publica") ?? "")) return;
   if (/^\/material\/\d{1,9}-(posteo|historia)\.jpg$/.test(ruta) && servirArchivo(res, MATERIAL_DIR, ruta.slice("/material".length), "public, max-age=300")) return;
