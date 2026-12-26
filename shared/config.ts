@@ -102,6 +102,12 @@ export const RUBRO_IDS = Object.keys(RUBROS) as RubroId[];
  */
 export const PUEBLOS: readonly string[] = ["Chabás", "Casilda", "Firmat", "Sanford", "Villada"];
 
+/** Redes oficiales de Vidriera (dirección completa). Le dicen a Google que son la misma marca, y salen en /sobre. Falta sumar la de Facebook. */
+export const REDES: readonly string[] = ["https://www.instagram.com/vidrierachabas/"];
+
+/** Buscadores y asistentes que se cuentan por separado en Estadísticas (server/estad.ts los reconoce). */
+export const BUSCADORES: readonly string[] = ["Google", "Bing", "ChatGPT", "Perplexity", "Gemini", "Copilot", "Claude"];
+
 /** Microsoft Clarity (grabaciones y mapas de calor). Vacío = apagado. Es público: va en la página. */
 export const CLARITY_ID = "";
 

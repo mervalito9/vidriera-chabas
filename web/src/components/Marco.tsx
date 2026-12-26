@@ -78,6 +78,7 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
               <a href={ir("se-buscan")}>Se busca</a>
               <a href={ir("busco")}>Dejar un pedido</a>
               <a href={ir("como-funciona")}>Cómo funciona</a>
+              {!__VISTA_PREVIA__ && <a href="/sobre">Quiénes somos</a>}
               <a href={ir("preguntas")}>Preguntas frecuentes</a>
               <a href={ir("terminos")}>Términos</a>
               <a href={ir("privacidad")}>Privacidad</a>

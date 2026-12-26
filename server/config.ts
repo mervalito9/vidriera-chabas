@@ -9,6 +9,13 @@ export const SITE_URL = (process.env.SITE_URL ?? "").replace(/\/$/, "");
 /** NOINDEX=0 recién al lanzar: mientras tanto, Google no indexa el sitio. */
 export const INDEXAR = process.env.NOINDEX === "0";
 
+/** Código de verificación de Google Search Console / Bing. Acepta el código solo o la etiqueta <meta> entera, como la da cada uno. */
+const codigo = (v = ""): string => { const c = (/content=["']([^"']+)["']/i.exec(v)?.[1] ?? v).trim(); return /^[\w=+/.-]{8,120}$/.test(c) ? c : ""; };
+export const GOOGLE_VERIFICACION = codigo(process.env.GOOGLE_VERIFICACION);
+export const BING_VERIFICACION = codigo(process.env.BING_VERIFICACION);
+/** IndexNow (indexnow.ts): sin una clave válida, apagado. */
+export const INDEXNOW_CLAVE = /^[a-zA-Z0-9-]{8,128}$/.test(process.env.INDEXNOW_CLAVE ?? "") ? process.env.INDEXNOW_CLAVE! : "";
+
 /** Pesos por dólar fijos, si se quieren poner a mano (variable DOLAR_REFERENCIA). Sin ella, se usa la cotización oficial (dolar.ts). */
 export const DOLAR_FIJO = Math.round(Number(process.env.DOLAR_REFERENCIA)) || 0;
 

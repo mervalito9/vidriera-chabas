@@ -2,12 +2,13 @@
 // Si algo falla, no pasa nada: nunca molesta al visitante.
 import { clarityPantalla } from "./clarity.ts";
 import { PORTADA_B } from "./pruebas.ts";
+import { marcaDeEntrada } from "../../shared/texto.ts";
 
 declare const __VISTA_PREVIA__: boolean;
 /** En la vista previa (sin servidor) no hay a quién mandarle nada. */
 const medir = !__VISTA_PREVIA__;
 
-const de = new URLSearchParams(window.location.search).get("de") ?? "";
+const de = marcaDeEntrada(new URLSearchParams(window.location.search));
 let primera = true;
 /** La marca del link con que entró (?de=…): acompaña la consulta por WhatsApp, así no se pierde si cambia de wifi a 4G. */
 export const origenVisita = de;

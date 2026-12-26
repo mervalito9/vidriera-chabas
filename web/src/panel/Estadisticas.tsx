@@ -5,6 +5,7 @@ import { Cargando } from "../components/Tarjeta.tsx";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { fmtNum } from "../../../shared/texto.ts";
+import { BUSCADORES } from "../../../shared/config.ts";
 import { LoQueVeo } from "./comunes.tsx";
 
 const PERIODOS = [7, 30, 90] as const;
@@ -76,6 +77,7 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
 
           <LoQueVeo r={d} />
           <Portada por={d.porPersona} />
+          <Buscadores filas={d.salud.fuentes} />
           {d.salud.fuentes.length > 0 && <Fuentes filas={d.salud.fuentes} />}
           {d.novedades.ven > 0 && (
             <section className="estad-bloque">
@@ -187,6 +189,21 @@ function Portada({ por }: { por: Record<string, number> }) {
         <thead><tr><th>La vieron {fmtNum(ven)} personas</th><th>De cada 100</th></tr></thead>
         <tbody>{FILAS_PORTADA.map(([t, k]) => <tr key={t}><td>{t}</td><td>{Math.min(100, Math.round(((por[k] ?? 0) / ven) * 100))}</td></tr>)}</tbody>
       </table>
+    </section>
+  );
+}
+
+/** Google, Bing y los asistentes de IA, siempre a la vista aunque estén en cero: así se nota cuándo empiezan a mandar gente. */
+function Buscadores({ filas }: { filas: NonNullable<Resumen["salud"]>["fuentes"] }) {
+  const de = (n: string) => filas.find((f) => f.fuente === n);
+  return (
+    <section className="estad-bloque">
+      <h3>Google y asistentes de IA <span className="small">· 30 días</span></h3>
+      <table className="estad-tabla">
+        <thead><tr><th></th><th>Visitas</th><th>Consultas</th></tr></thead>
+        <tbody>{BUSCADORES.map((n) => <tr key={n}><td>{n}</td><td>{fmtNum(de(n)?.visitas ?? 0)}</td><td><b>{fmtNum(de(n)?.contactos ?? 0)}</b></td></tr>)}</tbody>
+      </table>
+      <p className="small">Es un mínimo: si la aplicación no dice de dónde viene la persona, cuenta como «Directo». Los resúmenes con IA de Google entran en Google.</p>
     </section>
   );
 }

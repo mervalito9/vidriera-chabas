@@ -20,6 +20,11 @@ export const slug = (s: string): string =>
 /** La marca de origen de un link (?de=…) tal como se cuenta: "anVolkswagen-Vento" -> "anvolkswagenvento". */
 export const limpiarMarca = (s: string): string => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 26);
 
+/** Los asistentes de IA marcan sus links con utm_source (ChatGPT: «chatgpt.com»). Solo se aceptan esos: los demás utm no dicen nada nuevo. */
+const UTM_IA = /^(chatgpt|openai|perplexity|gemini|copilot|claude)(\.com|\.ai)?$/i;
+/** De dónde viene según la dirección: ?de=… o, si no hay, el utm_source de un asistente. */
+export const marcaDeEntrada = (q: URLSearchParams): string => { const u = q.get("utm_source") ?? ""; return q.get("de") || (UTM_IA.test(u) ? u : ""); };
+
 const TEL = /(?<![\d.])(?:\+?54[\s-]?)?(?:9[\s-]?)?0?(?:11|2[2-9]\d{1,2}|3[3-8]\d{1,2})[\s-]?(?:15[\s-]?)?\d{2,4}[\s-]?\d{4}(?![\d.])/g;
 const digitosTel = (t: string) => { const n = t.replace(/\D/g, "").length; return n >= 10 && n <= 13; };
 /** ¿Hay un teléfono escrito en el texto? (no confunde precios ni kilómetros) */

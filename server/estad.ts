@@ -74,7 +74,20 @@ function primeraVez(fecha: string, marca: string): boolean {
 const sumarSt = db.prepare("INSERT INTO estad (fecha, clave, valor) VALUES (?, ?, 1) ON CONFLICT (fecha, clave) DO UPDATE SET valor = valor + 1");
 const sumar = (fecha: string, ...claves: string[]) => { for (const c of claves) sumarSt.run(fecha, c.slice(0, 80)); };
 
-const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio", pedido: "Pedido avisado" };
+const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio", pedido: "Pedido avisado",
+  // utm_source de los asistentes, ya sin puntos (limpiarMarca)
+  chatgpt: "ChatGPT", chatgptcom: "ChatGPT", openai: "ChatGPT", openaicom: "ChatGPT", perplexity: "Perplexity", perplexityai: "Perplexity", gemini: "Gemini", copilot: "Copilot", claude: "Claude", claudeai: "Claude" };
+/** Buscadores y asistentes por la página anterior. Los asistentes van antes: gemini.google.com y copilot.microsoft.com no son el buscador. */
+const HOSTS: [RegExp, string][] = [
+  [/(^|\.)chatgpt\.com$|(^|\.)openai\.com$|^com\.openai\.chatgpt$/, "ChatGPT"],
+  [/(^|\.)perplexity\.ai$|^ai\.perplexity\./, "Perplexity"],
+  [/^gemini\.google\.com$|^com\.google\.android\.apps\.bard$/, "Gemini"],
+  [/^copilot\.(microsoft\.com|com)$|^com\.microsoft\.copilot$/, "Copilot"],
+  [/(^|\.)claude\.ai$|^com\.anthropic\.claude$/, "Claude"],
+  [/^mail\.google\.com$|^com\.google\.android\.gm$/, "Otros sitios"],
+  [/(^|\.)google\.[a-z.]+$|^com\.google\.android\./, "Google"],
+  [/(^|\.)bing\.com$/, "Bing"],
+];
 /** De dónde vino: primero la marca del link (?de=wa), si no, la página anterior. */
 export function origenDe(de: string, ref: string, propio: string): string {
   if (Object.hasOwn(ORIGENES, de)) return ORIGENES[de]!;
@@ -87,9 +100,10 @@ export function origenDe(de: string, ref: string, propio: string): string {
   if (/whatsapp|wa\.me|(^|\.)wl\.co$/.test(host)) return "WhatsApp";
   if (/instagram/.test(host)) return "Instagram";
   if (/facebook|fb\.|messenger/.test(host)) return "Facebook";
-  if (/google\./.test(host)) return "Google";
+  const conocido = HOSTS.find(([re]) => re.test(host));
+  if (conocido) return conocido[1];
   if (/^t\.co$|twitter|x\.com/.test(host)) return "X (Twitter)";
-  if (/bing|duckduckgo|yahoo/.test(host)) return "Otros buscadores";
+  if (/duckduckgo|yahoo|ecosia|search\.brave/.test(host)) return "Otros buscadores";
   return "Otros sitios";
 }
 

@@ -7,6 +7,7 @@
 //   rutas/medicion   estadísticas propias y "en vivo"               (/api/m, /api/latido)
 //   rutas/admin      panel                                          (/api/admin/…)
 //   estaticos.ts     web, fotos, /a/:id para compartir, 404
+//   indexnow.ts      le avisa a Bing qué páginas cambiaron (apagado sin INDEXNOW_CLAVE)
 //   db.ts            SQLite · estad.ts y actividad.ts: mediciones · auth.ts: sesión del panel
 //   dolar.ts         dólar de referencia para comparar precios en USD y en $
 import "./rescate.ts"; // va primero: puede cambiar la base antes de que se abra
@@ -26,6 +27,7 @@ import { rutasPublicas } from "./rutas/publicas.ts";
 import { iniciarBot } from "./bot/index.ts";
 import { prepararMinis } from "./mini.ts";
 import { retomarMejoras } from "./mejoras.ts";
+import { iniciarIndexNow } from "./indexnow.ts";
 import { iniciarRespaldo } from "./respaldo.ts";
 import { cargarBusquedasIniciales } from "./semillas.ts";
 
@@ -80,4 +82,5 @@ servidor.listen(PUERTO, () => {
   iniciarConfirmaciones(db);
   iniciarBot();
   iniciarRespaldo();
+  iniciarIndexNow();
 });

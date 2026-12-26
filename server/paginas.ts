@@ -2,14 +2,16 @@
 // contenido adentro (título, texto, foto, datos estructurados). Después React lo toma y sigue todo como siempre.
 // Es la misma respuesta para todos (personas y robots): no hay una página "para Google" distinta.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIAS, categoriaDeAviso, tituloAviso, type Categoria } from "../shared/categorias.ts";
-import { PUEBLOS, RUBROS, USADOS_PUBLICO } from "../shared/config.ts";
+import { DIAS_VIGENCIA, PUEBLOS, REDES, RUBROS, USADOS_PUBLICO, WA_NUMERO } from "../shared/config.ts";
 import { fmtNum, limpiarMarca, slug } from "../shared/texto.ts";
 import type { AvisoPublico, ListaAvisos } from "../shared/tipos.ts";
 import { datosVisibles, sufijoPrecio } from "../shared/vacaciones.ts";
-import { WEB_DIR, sitioDe } from "./config.ts";
+import { linkWA } from "../shared/whatsapp.ts";
+import { BING_VERIFICACION, GOOGLE_VERIFICACION, WEB_DIR, sitioDe } from "./config.ts";
 import * as datos from "./db.ts";
 import { esAdmin } from "./auth.ts";
 import { esRobot, registrarPagina } from "./estad.ts";
@@ -67,7 +69,15 @@ const CABEZAL = `<header class="top"><div class="wrap"><a class="logo" href="/">
 const MENU = `<a class="menu-btn" href="/avisos" aria-label="Menú"><span class="menu-rayas" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-etq">Menú</span></a></div>`;
 const SUBNAV = `<nav class="subnav wrap" aria-label="Accesos rápidos"><a href="/">Inicio</a><a href="/#buscar">Buscar</a><a href="/#se-buscan">Se busca</a><a href="/#publicar">Publicar gratis</a></nav>`;
 
+/** Pie de las páginas que no llevan JavaScript. */
+const PIE = `<footer><div class="wrap"><div><p>Vidriera Chabás es un tablón de avisos clasificados de Chabás y la zona. No intermedia en las operaciones ni cobra comisión sobre ventas o alquileres. Cada aviso es responsabilidad de quien lo publica.</p><nav aria-label="Pie de página"><a href="/avisos">Todos los avisos</a><a href="/sobre">Quiénes somos</a><a href="/#preguntas">Preguntas frecuentes</a><a href="/#terminos">Términos</a><a href="/#privacidad">Privacidad</a></nav></div></div></footer>`;
+
 // ---------- Datos estructurados ----------
+/** Quién es Vidriera, para que Google y Bing junten el sitio con sus redes. */
+const marca = (sitio: string) => ({ "@context": "https://schema.org", "@graph": [
+  { "@type": "Organization", "@id": `${sitio}/#vidriera`, name: "Vidriera Chabás", url: `${sitio}/`, logo: `${sitio}/assets/img/apple-touch-icon.png`, description: "Tablón de avisos clasificados de Chabás y la zona.", founder: { "@type": "Person", name: "Felipe Sancho" }, areaServed: PUEBLOS.map((name) => ({ "@type": "City", name, address: { "@type": "PostalAddress", addressLocality: name, addressRegion: "Santa Fe", addressCountry: "AR" } })), ...(REDES.length ? { sameAs: REDES } : {}) },
+  { "@type": "WebSite", "@id": `${sitio}/#sitio`, name: "Vidriera Chabás", url: `${sitio}/`, inLanguage: "es-AR", publisher: { "@id": `${sitio}/#vidriera` } },
+] });
 const migas = (sitio: string, pasos: [string, string][]) => ({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: pasos.map(([name, ruta], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${sitio}${ruta}` })) });
 
 function datosAviso(a: AvisoPublico, sitio: string): object | null {
@@ -135,15 +145,31 @@ function avisoQueNoEsta(res: ServerResponse, sitio: string, id: number): void {
 
 // ---------- /autos-usados, /autos-usados/chabas ----------
 /** Estas páginas no llevan JavaScript: la visita se cuenta acá (una por persona y día, sin robots). */
-function contar(req: IncomingMessage, de: string, sitio: string): void {
+export function contar(req: IncomingMessage, de: string, pagina = "categoria"): void {
   try {
     if (req.method !== "GET" || esRobot(req) || esAdmin(req)) return;
-    registrarPagina(req, { pagina: "categoria", entrada: true, avisoId: null, de: limpiarMarca(de), ref: String(req.headers.referer ?? "").slice(0, 300), propio: new URL(sitio).hostname.replace(/^www\./, "") });
+    registrarPagina(req, { pagina, entrada: true, avisoId: null, de: limpiarMarca(de), ref: String(req.headers.referer ?? "").slice(0, 300), propio: new URL(sitioDe(req)).hostname.replace(/^www\./, "") });
   } catch { /* contar nunca frena una página */ }
 }
 const pueblosCon = (av: AvisoPublico[]): string[] => [...new Set([...PUEBLOS, ...av.map((a) => a.pueblo)])];
 const enTexto = (n: number, c: Categoria): string => `${n} ${n === 1 ? c.uno : c.varios}`;
-const ultimo = (av: AvisoPublico[]): string => av.map((a) => a.publicadoEn).sort().at(-1) ?? "";
+/** Último cambio de verdad de una lista: el aviso más nuevo o el último que cambió (de precio, de fotos). */
+const ultimo = (av: AvisoPublico[], cambio: Map<number, string>): string => av.map((a) => cambio.get(a.id) ?? a.publicadoEn).sort().at(-1) ?? "";
+const fechaLarga = (iso: string): string => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" });
+
+/** Lo que se sabe de estos avisos, contado de los avisos mismos: cambia solo y es distinto en cada página. */
+function resumenDe(av: AvisoPublico[], conPueblos: boolean): string {
+  const partes: string[] = [], n = (f: (a: AvisoPublico) => boolean) => av.filter(f).length;
+  const pueblos = [...new Set(av.map((a) => a.pueblo))].map((p) => [p, n((a) => a.pueblo === p)] as const).sort((a, b) => b[1] - a[1]);
+  if (conPueblos && pueblos.length > 1) partes.push(`Están en ${pueblos.map(([p, c]) => `${p} (${c})`).join(", ")}.`);
+  const anios = av.filter((a) => a.rubro === "vehiculos").map((a) => Number(/\b(19[5-9]\d|20[0-4]\d)\b/.exec([a.titulo, ...a.datos].join(" "))?.[0])).filter(Boolean).sort();
+  if (anios.length > 1 && anios[0] !== anios.at(-1)) partes.push(`Van del modelo ${anios[0]} al ${anios.at(-1)}.`);
+  const extras = ([[n((a) => a.permuta), "acepta permuta", "aceptan permuta"], [n((a) => a.financia), "financia", "financian"]] as const).filter(([c]) => c).map(([c, uno, varios]) => `${c} ${c === 1 ? uno : varios}`);
+  if (extras.length) partes.push(`${extras.join(" y ")}.`);
+  const nuevo = av.map((a) => a.publicadoEn).sort().at(-1);
+  if (nuevo) partes.push(`El más nuevo se publicó el ${fechaLarga(nuevo)}.`);
+  return partes.join(" ");
+}
 
 function rango(av: AvisoPublico[]): string {
   const por = (m: string) => av.filter((a) => a.moneda === m && a.precio).map((a) => a.precio!).sort((x, y) => x - y);
@@ -164,7 +190,7 @@ export function paginaCategoria(req: IncomingMessage, res: ServerResponse, ruta:
   const sitio = sitioDe(req), todos = vigentes(), pueblo = m[2] ? pueblosCon(todos).find((p) => slug(p) === m[2]) : "";
   if (pueblo === undefined) return false;
   if (ruta.endsWith("/")) { res.writeHead(301, { Location: ruta.slice(0, -1) }); res.end(); return true; }
-  contar(req, de, sitio);
+  contar(req, de);
   const zona = todos.filter(c.ok), acá = pueblo ? zona.filter((a) => a.pueblo === pueblo) : zona, cerca = pueblo ? zona.filter((a) => a.pueblo !== pueblo) : [];
   const lugar = pueblo || "Chabás y la zona", h1 = `${c.nombre} en ${lugar}`;
   const canonica = `${sitio}/${c.ruta}${pueblo ? `/${slug(pueblo)}` : ""}`;
@@ -172,24 +198,59 @@ export function paginaCategoria(req: IncomingMessage, res: ServerResponse, ruta:
   const intro = acá.length
     ? `Hay <b>${enTexto(acá.length, c)}</b> en ${esc(lugar)}${r ? `, ${esc(r)}` : ""}. Hablás directo con quien publica por WhatsApp: Vidriera Chabás no cobra comisión.`
     : `Hoy no hay ${esc(c.varios)} en ${esc(lugar)}.${cerca.length ? ` Sí hay ${enTexto(cerca.length, c)} en pueblos cercanos.` : ""} Dejá dicho qué buscás y te aviso por WhatsApp cuando aparezca.`;
+  const plano = (s: string) => slug(s).replace(/-/g, " ");
+  const pedidos = datos.listarSeBuscan().filter((b) => b.rubro === c.rubro && c.pide.test(plano(b.titulo)) && (!pueblo || plano(`${b.titulo} ${b.detalle}`).includes(plano(pueblo)))).slice(0, 8);
   const otrosPueblos = pueblosCon(zona).filter((p) => p !== pueblo && zona.some((a) => a.pueblo === p));
   const otrasCats = CATEGORIAS.filter((x) => x !== c && todos.some((a) => x.ok(a) && (!pueblo || a.pueblo === pueblo)));
   mandar(res, sitio, {
-    titulo: `${h1}${acá.length > 1 ? ` · ${acá.length} avisos` : ""} | Vidriera Chabás`,
-    desc: cortar(acá.length ? `${enTexto(acá.length, c)} en ${lugar}${r ? `, ${r}` : ""}: ${acá.slice(0, 3).map((a) => a.titulo).join(", ")}. Trato directo, sin comisión.` : `Todavía no hay ${c.varios} en ${lugar}. Dejá tu pedido y te aviso por WhatsApp.`, 158),
+    titulo: `${c.titulo ?? c.nombre} en ${lugar}${acá.length > 1 ? ` · ${acá.length} avisos` : ""} | Vidriera Chabás`,
+    desc: cortar(acá.length ? `${enTexto(acá.length, c)} en ${lugar}${r ? `, ${r}` : ""}. Fotos y precios, trato directo y sin comisión: ${acá.slice(0, 3).map((a) => a.titulo).join(", ")}.` : `Todavía no hay ${c.varios} en ${lugar}. Dejá tu pedido y te aviso por WhatsApp.`, 158),
     canonica, sinApp: true, indexar: acá.length > 0, cache: "public, max-age=300", imagen: acá[0]?.fotos[0] ? sitio + acá[0].fotos[0] : undefined,
     cabeza: bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], [c.nombre, `/${c.ruta}`], ...(pueblo ? [[`En ${pueblo}`, `/${c.ruta}/${slug(pueblo)}`]] as [string, string][] : [])]))
       + (acá.length ? bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "ItemList", name: h1, numberOfItems: acá.length, itemListElement: acá.map((a, i) => ({ "@type": "ListItem", position: i + 1, url: `${sitio}/a/${a.id}` })) }) : ""),
     cuerpo: `<div>${CABEZAL}${MENU}</header><main id="contenido" class="portada-b pagina-cat"><div class="wrap"><nav class="crumbs" aria-label="Estás en"><a href="/">Inicio</a> › ${pueblo ? `<a href="/${c.ruta}">${esc(c.nombre)}</a> › <span>${esc(pueblo)}</span>` : `<span>${esc(c.nombre)}</span>`}</nav>
-<h1>${esc(h1)}</h1><p>${intro}</p>${acá.length ? "" : `<p class="botones"><a class="btn btn-main" href="/#busco">Avisame cuando aparezca</a></p>`}
+<h1>${esc(h1)}</h1><p>${intro}</p>${acá.length > 1 ? `<p>${esc(resumenDe(acá, !pueblo))}</p>` : ""}${acá.length ? "" : `<p class="botones"><a class="btn btn-main" href="/#busco">Avisame cuando aparezca</a></p>`}
 <div class="pb-grid pb-lista">${acá.map(tarjeta).join("")}</div>
 ${cerca.length ? `<h2>${esc(c.nombre)} cerca de ${esc(pueblo ?? "")}</h2><div class="pb-grid pb-lista">${cerca.slice(0, 12).map((a, i) => tarjeta(a, i + 1)).join("")}</div>` : ""}
+<h2>Antes de ${c.ruta === "alquileres" ? "alquilar" : "comprar"}</h2><p>${esc(c.consejo)}</p>
+${pedidos.length ? `<h2>Lo que está buscando la gente</h2><ul>${pedidos.map((b) => `<li>${esc(b.titulo)}${b.detalle ? `: ${esc(b.detalle)}` : ""}</li>`).join("")}</ul><p><a href="/#se-buscan">Ver todos los pedidos</a></p>` : ""}
 <p class="botones"><a class="btn btn-main" href="/#publicar--${c.rubro}">${esc(c.tenes)} Publicalo gratis</a></p>
 ${otrosPueblos.length ? `<h2>${esc(c.nombre)} por pueblo</h2><ul>${otrosPueblos.map((p) => `<li><a href="/${c.ruta}/${slug(p)}">${esc(c.nombre)} en ${esc(p)}</a> (${zona.filter((a) => a.pueblo === p).length})</li>`).join("")}</ul>` : ""}
 ${otrasCats.length ? `<h2>Más en ${esc(lugar)}</h2><ul>${otrasCats.map((x) => `<li><a href="/${x.ruta}${pueblo ? `/${slug(pueblo)}` : ""}">${esc(x.nombre)} en ${esc(lugar)}</a></li>`).join("")}</ul>` : ""}
-<p><a href="/avisos">Todos los avisos</a> · <a href="/">Ir a la portada</a></p></div></main></div>`,
+<p><a href="/avisos">Todos los avisos</a> · <a href="/">Ir a la portada</a></p></div></main>${PIE}</div>`,
   });
   return true;
+}
+
+// ---------- /sobre ----------
+/** Quién hace Vidriera y cómo anda. Lo que dice sale de «Cómo funciona», «Preguntas» y «Términos» (web/src): si cambia ahí, cambiarlo acá. */
+export function paginaSobre(req: IncomingMessage, res: ServerResponse, de = ""): void {
+  contar(req, de, "sobre");
+  const sitio = sitioDe(req), av = vigentes(), cats = CATEGORIAS.filter((c) => av.some(c.ok));
+  const pueblos = `${PUEBLOS.slice(0, -1).join(", ")} y ${PUEBLOS.at(-1)}`, wa = esc(linkWA(WA_NUMERO, "Hola Felipe! Te escribo por Vidriera Chabás."));
+  const preguntas: [string, string][] = [
+    ["¿Cuánto cuesta publicar?", "Hoy, nada. Tampoco se cobra comisión cuando vendés o alquilás."],
+    ["¿Vidriera Chabás es una inmobiliaria o una concesionaria?", "No. Es un tablón de avisos: no intermedia, no tasa y no participa de la operación. Publican dueños y también inmobiliarias y agencias; en ese caso el aviso dice quién publica."],
+    ["¿Revisás los avisos?", "Sí, cada aviso se revisa a mano antes de salir, para sacar los falsos o repetidos. Lo que no puedo comprobar es quién es el dueño: antes de pagar, mirá la casa o el vehículo en persona y revisá los papeles."],
+    ["¿Cuánto tiempo queda publicado un aviso?", `${DIAS_VIGENCIA} días. Si no se vendió o alquiló, se renueva. Si se vendió antes, me avisás y lo bajo.`],
+    ["¿Y si no encuentro lo que busco?", `Dejá un pedido en <a href="/#busco">Avisame cuando aparezca</a> y te escribo por WhatsApp cuando alguien lo publique.`],
+    ["¿Se ve mi teléfono?", "No aparece escrito en la página, pero lo recibe quien toca «Consultar por WhatsApp» en tu aviso."],
+  ];
+  mandar(res, sitio, {
+    titulo: "Qué es Vidriera Chabás y quién la hace", desc: `Tablón de avisos de casas, terrenos, alquileres, autos y motos de ${pueblos}. Lo hace Felipe Sancho, de Chabás. Sin comisión.`,
+    canonica: `${sitio}/sobre`, sinApp: true, cache: "public, max-age=300",
+    cabeza: bloque("application/ld+json", "", marca(sitio)) + bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], ["Quiénes somos", "/sobre"]])),
+    cuerpo: `<div>${CABEZAL}${MENU}</header><main id="contenido" class="pagina-cat"><div class="wrap prose"><nav class="crumbs" aria-label="Estás en"><a href="/">Inicio</a> › <span>Quiénes somos</span></nav>
+<h1>Qué es Vidriera Chabás</h1><p>Vidriera Chabás es un tablón de avisos de Chabás, en el sur de Santa Fe, y la zona. Sirve para comprar, vender o alquilar casas, terrenos, autos, camionetas, motos y maquinaria agrícola. Quien publica y quien busca hablan directo por WhatsApp.</p>
+${av.length ? `<p>Hoy hay ${av.length === 1 ? "un aviso publicado" : `<b>${av.length} avisos publicados</b>`}. <a href="/avisos">Ver todos</a>.</p>` : ""}
+<h2>Qué pueblos cubre</h2><p>${esc(pueblos)}. También se publican avisos de otros pueblos cercanos.</p>
+${cats.length ? `<ul>${cats.map((c) => `<li><a href="/${c.ruta}">${esc(c.nombre)}</a></li>`).join("")}</ul>` : ""}
+<h2>Cómo se compra o se alquila</h2><p>Abrís el aviso, mirás fotos, precio y datos, y tocás «Consultar por WhatsApp»: le escribís a quien lo publicó. Lo que arreglen es entre ustedes.</p>
+<h2>Cómo se publica</h2><p>Completás un <a href="/#publicar">formulario corto con fotos</a>. Lo reviso y, cuando sale, te paso el link para compartirlo. Si te cuesta, <a href="${wa}" rel="noopener">mandame los datos y las fotos por WhatsApp</a>.</p>
+<h2>Quién la hace</h2><p>Soy Felipe Sancho, de Chabás. La armé porque para saber qué casa se alquila o quién vende un auto había que preguntar de a uno, mirar carteles o buscar en muchos grupos. Quería que estuviera todo en un lugar y con los precios a la vista.</p>
+<p><a href="${wa}" rel="noopener">Escribime por WhatsApp</a>${REDES.map((r) => ` · <a href="${esc(r)}" rel="me noopener">${/instagram/.test(r) ? "Instagram" : /facebook/.test(r) ? "Facebook" : "Redes"}</a>`).join("")}</p>
+<h2>Preguntas frecuentes</h2>${preguntas.map(([p, r]) => `<h3>${esc(p)}</h3><p>${r}</p>`).join("")}</div></main>${PIE}</div>`,
+  });
 }
 
 // ---------- / ----------
@@ -199,21 +260,26 @@ export function paginaInicio(req: IncomingMessage, res: ServerResponse): void {
   let h = indice();
   const todos = l.soloEjemplos ? [] : vigentes();
   const links = CATEGORIAS.flatMap((c) => { const z = todos.filter(c.ok); return z.length ? [`<li><a href="/${c.ruta}">${esc(c.nombre)}</a></li>`, ...[...new Set(z.map((a) => a.pueblo))].map((p) => `<li><a href="/${c.ruta}/${slug(p)}">${esc(c.nombre)} en ${esc(p)}</a></li>`)] : []; });
-  h = h.replace(/<link rel="stylesheet"/, () => `${bloque("application/json", "datos-web", { lista: l })}${bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "WebSite", name: "Vidriera Chabás", url: `${sitio}/` })}<link rel="stylesheet"`)
+  // Los últimos avisos, a un toque de la portada también para quien no ejecuta JavaScript (Bing, ChatGPT).
+  const nuevos = [...todos].sort((a, b) => b.publicadoEn.localeCompare(a.publicadoEn)).slice(0, 12).map((a) => `<li><a href="/a/${a.id}">${esc(tituloAviso(a, precioTexto(a)))}</a></li>`);
+  const verificar = `${GOOGLE_VERIFICACION ? `<meta name="google-site-verification" content="${esc(GOOGLE_VERIFICACION)}">` : ""}${BING_VERIFICACION ? `<meta name="msvalidate.01" content="${esc(BING_VERIFICACION)}">` : ""}`;
+  h = h.replace(/<link rel="stylesheet"/, () => `${verificar}${bloque("application/json", "datos-web", { lista: l })}${bloque("application/ld+json", "", marca(sitio))}<link rel="stylesheet"`)
     .replace('<html lang="es-AR">', '<html lang="es-AR" class="mejoras portada-nueva portada-feed con-portada-b">')
-    .replace('<div id="root"></div>', () => `<div id="root"><div>${CABEZAL}${MENU}</header><main id="contenido"></main><footer><div class="wrap"><nav aria-label="Avisos por categoría y pueblo"><ul>${links.join("")}<li><a href="/avisos">Todos los avisos</a></li></ul></nav></div></footer></div></div>`);
+    .replace('<div id="root"></div>', () => `<div id="root"><div>${CABEZAL}${MENU}</header><main id="contenido"></main><footer><div class="wrap"><p>Vidriera Chabás es un tablón de avisos clasificados de Chabás y la zona. No intermedia en las operaciones ni cobra comisión sobre ventas o alquileres.</p>${nuevos.length ? `<nav aria-label="Últimos avisos"><ul>${nuevos.join("")}</ul></nav>` : ""}<nav aria-label="Avisos por categoría y pueblo"><ul>${links.join("")}<li><a href="/avisos">Todos los avisos</a></li><li><a href="/sobre">Quiénes somos</a></li></ul></nav></div></footer></div></div>`);
   enviar(res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }, Buffer.from(h));
 }
 
 // ---------- sitemap ----------
-export function sitemap(sitio: string): string {
-  const todos = vigentes();
-  const cambio = datos.fechasDeCambio();
-  const u = (ruta: string, fecha: string) => `<url><loc>${esc(sitio + ruta)}</loc>${fecha ? `<lastmod>${fecha}</lastmod>` : ""}</url>`;
+/** Todas las páginas que van a los buscadores. `huella` cambia cuando cambia lo que muestra (también si se baja un aviso): la usa IndexNow. */
+export function paginasPublicas(): { ruta: string; fecha: string; huella: string }[] {
+  const todos = vigentes(), cambio = datos.fechasDeCambio();
+  const de = (ruta: string, av: AvisoPublico[]) => ({ ruta, fecha: ultimo(av, cambio), huella: createHash("sha256").update(av.map((a) => `${a.id}:${cambio.get(a.id) ?? a.publicadoEn}`).sort().join()).digest("hex").slice(0, 16) });
   const cats = CATEGORIAS.flatMap((c) => {
     const z = todos.filter(c.ok);
-    if (!z.length) return [];
-    return [u(`/${c.ruta}`, ultimo(z)), ...[...new Set(z.map((a) => a.pueblo))].map((p) => u(`/${c.ruta}/${slug(p)}`, ultimo(z.filter((a) => a.pueblo === p))))];
+    return z.length ? [de(`/${c.ruta}`, z), ...[...new Set(z.map((a) => a.pueblo))].map((p) => de(`/${c.ruta}/${slug(p)}`, z.filter((a) => a.pueblo === p)))] : [];
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[u("/", ultimo(todos)), u("/avisos", ultimo(todos)), ...cats, ...todos.map((a) => u(`/a/${a.id}`, cambio.get(a.id) ?? a.publicadoEn))].join("\n")}\n</urlset>\n`;
+  return [de("/", todos), de("/avisos", todos), { ruta: "/sobre", fecha: "", huella: "1" }, ...cats, ...todos.map((a) => de(`/a/${a.id}`, [a]))];
 }
+
+export const sitemap = (sitio: string): string =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paginasPublicas().map((p) => `<url><loc>${esc(sitio + p.ruta)}</loc>${p.fecha ? `<lastmod>${p.fecha}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`;

@@ -22,7 +22,7 @@ const crear = async (d: Record<string, unknown>): Promise<number> => {
 const conBase = <T>(f: (db: DatabaseSync) => T): T => { const db = new DatabaseSync(join(dir, "vidriera.db")); try { db.exec("PRAGMA busy_timeout = 5000"); return f(db); } finally { db.close(); } };
 
 before(async () => {
-  servidor = spawn(process.execPath, ["server/index.ts"], { env: { ...process.env, DATA_DIR: dir, PORT: String(PUERTO), ADMIN_PASSWORD_HASH: hashearClave(CLAVE), NODE_ENV: "test", NOINDEX: "0" }, stdio: "ignore" });
+  servidor = spawn(process.execPath, ["server/index.ts"], { env: { ...process.env, DATA_DIR: dir, PORT: String(PUERTO), ADMIN_PASSWORD_HASH: hashearClave(CLAVE), NODE_ENV: "test", NOINDEX: "0", GOOGLE_VERIFICACION: '<meta name="google-site-verification" content="codigo-google-1" />', BING_VERIFICACION: "ABCDEF123456", INDEXNOW_CLAVE: "clave-indexnow-1" }, stdio: "ignore" });
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`${U}/api/salud`)).ok) break; } catch { /* arrancando */ } await new Promise((r) => setTimeout(r, 100)); }
   const r = await fetch(`${U}/api/admin/login`, { method: "POST", headers: H, body: JSON.stringify({ clave: CLAVE }) });
   admin = { ...H, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0] ?? "" };
@@ -85,4 +85,32 @@ test("la visita a una categoría cuenta una vez por persona; los robots no", asy
   await ver("/autos-usados?de=grupo", { "user-agent": UA }); await ver("/autos-usados", { "user-agent": UA });
   assert.equal(personas(), antes + 1);
 
+});
+
+test("portada sin JavaScript: verificación de Google y Bing, los avisos nuevos y quién es Vidriera", async () => {
+  const id = await crear({ titulo: "Peugeot 208 recién publicado" });
+  const { html } = await ver("/");
+  assert.match(html, /<meta name="google-site-verification" content="codigo-google-1">/);
+  assert.match(html, /<meta name="msvalidate.01" content="ABCDEF123456">/);
+  assert.match(html, new RegExp(`<a href="/a/${id}">Peugeot 208`));
+  assert.match(html, /"@type":"Organization"/);
+  assert.doesNotMatch((await ver(`/a/${id}`)).html, /google-site-verification/);
+  assert.equal((await ver("/clave-indexnow-1.txt")).html, "clave-indexnow-1");
+});
+
+test("/sobre: página de verdad, en el sitemap y contada por asistente", async () => {
+  const { estado, html } = await ver("/sobre");
+  assert.equal(estado, 200);
+  assert.match(html, /<h1>Qué es Vidriera Chabás<\/h1>/);
+  assert.match(html, /<link rel="canonical" href="[^"]+\/sobre"/);
+  assert.doesNotMatch(html, /noindex|<script type="module"/);
+  assert.match((await ver("/sitemap.xml")).html, /\/sobre<\/loc>/);
+  await ver("/sobre?utm_source=chatgpt.com", { "user-agent": `${UA} otra-persona` });
+  assert.equal(conBase((db) => (db.prepare("SELECT valor FROM estad WHERE clave = 'de:ChatGPT'").get() as { valor: number } | undefined)?.valor), 1);
+});
+
+test("cada categoría tiene su texto y muestra los pedidos que van con ella", async () => {
+  const autos = (await ver("/autos-usados")).html, motos = (await ver("/motos-usadas")).html;
+  assert.match(autos, /Antes de comprar/); assert.match(autos, /El más nuevo se publicó el/);
+  assert.match(motos, /número de motor y de cuadro/); assert.doesNotMatch(autos, /número de motor y de cuadro/);
 });

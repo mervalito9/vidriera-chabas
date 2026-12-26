@@ -2,6 +2,7 @@
 // La web normal se dibuja en el navegador y quien la lee sin navegador (Google, un asistente de IA) la ve vacía;
 // esta página tiene todo en texto: precio, datos, pueblo, link para compartir y las fotos.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { CATEGORIAS } from "../shared/categorias.ts";
 import { RUBROS } from "../shared/config.ts";
 import { fmtNum } from "../shared/texto.ts";
 import type { AvisoPublico, RubroId } from "../shared/tipos.ts";
@@ -47,6 +48,7 @@ export function paginaListaTexto(req: IncomingMessage, res: ServerResponse): voi
 function armar(sitio: string): Buffer {
   const lista = datos.listarPublicos({ ...SIN_FILTROS }, 1000, 0);
   const reales = lista.soloEjemplos ? [] : lista.avisos;
+  const cats = CATEGORIAS.filter((c) => reales.some(c.ok));
   const seBuscan = datos.listarSeBuscan();
   const bloques = ORDEN.map((r) => {
     const de = reales.filter((a) => a.rubro === r);
@@ -57,7 +59,7 @@ function armar(sitio: string): Buffer {
     ? `<section><h2>Se busca (${seBuscan.length})</h2>\n<p class="chico">Pedidos de gente de la zona. En la web: <a href="${sitio}/#se-buscan">${sitio}/#se-buscan</a></p>\n<ul>${seBuscan.map((b) => `<li><b>${esc(b.titulo)}</b>${b.detalle ? `: ${esc(b.detalle)}` : ""}${b.cuantas > 1 ? ` (lo buscan ${b.cuantas} personas)` : ""}</li>`).join("")}</ul></section>`
     : "";
   const html = `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Todos los avisos · Vidriera Chabás</title>
+<title>Todos los avisos de Chabás y la zona: casas, autos y motos | Vidriera Chabás</title>
 <meta name="description" content="Lista completa de avisos publicados en Vidriera Chabás: casas, alquileres, autos, motos, maquinaria y alquileres de vacaciones de Chabás y la zona.">
 <link rel="canonical" href="${sitio}/avisos"><link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32">
 <link rel="stylesheet" href="/assets/lista.css">
@@ -66,8 +68,10 @@ function armar(sitio: string): Buffer {
 <h1>Todos los avisos de Vidriera Chabás</h1>
 <p>Casas, alquileres, autos, motos, maquinaria y alquileres de vacaciones de Chabás y la zona. Publicar es gratis y sin comisión; el contacto es directo con quien publica, desde cada aviso.</p>
 <p class="chico">Actualizado: ${esc(fecha(new Date().toISOString()))} · ${reales.length} avisos publicados · <a href="${sitio}/#publicar">Publicar gratis</a></p>
+${cats.length ? `<p>Por tipo: ${cats.map((c) => `<a href="/${c.ruta}">${esc(c.nombre)}</a>`).join(" · ")}</p>` : ""}
 ${reales.length ? bloques : "<p>Todavía no hay avisos publicados.</p>"}
 ${busquedas}
+<p class="chico"><a href="/sobre">Qué es Vidriera Chabás y quién la hace</a></p>
 </main></body></html>`;
   return Buffer.from(html);
 }

@@ -5,10 +5,11 @@ import { pipeline } from "node:stream";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { anotarError } from "./actividad.ts";
-import { INDEXAR, WEB_DIR, sitioDe } from "./config.ts";
+import { INDEXAR, INDEXNOW_CLAVE, WEB_DIR, sitioDe } from "./config.ts";
 import { FOTOS_DIR } from "./db.ts";
 import { comprimir, enviar } from "./http.ts";
-import { paginaAviso, paginaCategoria, paginaInicio, sitemap } from "./paginas.ts";
+import { contar, paginaAviso, paginaCategoria, paginaInicio, paginaSobre, sitemap } from "./paginas.ts";
+import { marcaDeEntrada } from "../shared/texto.ts";
 import { servirMini } from "./mini.ts";
 import { paginaListaTexto } from "./listaTexto.ts";
 
@@ -65,14 +66,20 @@ export async function servirSitio(req: IncomingMessage, res: ServerResponse, url
     res.end(sitemap(sitioDe(req)));
     return;
   }
+  if (INDEXNOW_CLAVE && ruta === `/${INDEXNOW_CLAVE}.txt`) {
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(INDEXNOW_CLAVE);
+    return;
+  }
   // Safari, WhatsApp y muchos navegadores piden estos íconos en la raíz aunque la página diga dónde están:
   // se sirven los que ya tenemos (antes daban 404 en cada visita).
   const icono = ruta === "/favicon.ico" ? "/assets/img/favicon-32.png" : /^\/apple-touch-icon(-precomposed)?(-\d+x\d+)?\.png$/.test(ruta) ? "/assets/img/apple-touch-icon.png" : "";
   if (icono && servirArchivo(res, WEB_DIR, icono, "public, max-age=86400")) return;
-  if (ruta === "/avisos" || ruta === "/avisos/") return paginaListaTexto(req, res);
+  if (ruta === "/avisos" || ruta === "/avisos/") { contar(req, marcaDeEntrada(url.searchParams), "avisos"); return paginaListaTexto(req, res); }
+  if (ruta === "/sobre" || ruta === "/sobre/") return paginaSobre(req, res, marcaDeEntrada(url.searchParams));
   const compartir = /^\/a\/(\d{1,9})\/?$/.exec(ruta);
   if (compartir) return paginaAviso(req, res, Number(compartir[1]));
-  if (paginaCategoria(req, res, ruta, url.searchParams.get("de") ?? "")) return;
+  if (paginaCategoria(req, res, ruta, marcaDeEntrada(url.searchParams))) return;
   if (ruta === "/material.json" && feedMaterial(req, res, url.searchParams.get("k") ?? "", url.searchParams.get("publica") ?? "")) return;
   if (/^\/material\/\d{1,9}-(posteo|historia)\.jpg$/.test(ruta) && servirArchivo(res, MATERIAL_DIR, ruta.slice("/material".length), "public, max-age=300")) return;
   if (ruta.startsWith("/fotos/") && url.searchParams.has("w") && await servirMini(res, ruta.slice("/fotos/".length), Number(url.searchParams.get("w")))) return;
