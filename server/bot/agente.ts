@@ -162,6 +162,8 @@ interface Linea {
   t: number;
   /** Mensaje de Felipe que el agente todavía no leyó. */
   nuevo?: boolean;
+  /** Lo está leyendo ahora: si el servidor se reinicia en el medio, se retoma. */
+  leyendo?: boolean;
 }
 interface Borrador {
   ficha: Ficha | null;
@@ -174,6 +176,8 @@ interface EstadoChat {
   historial: Linea[];
   borrador: Borrador;
   ultimoPublicado: { id: number; titulo: string } | null;
+  /** Respuesta en curso: lo que ya hizo y cuántas veces se intentó. Queda en disco para no repetir ni perder nada en un reinicio. */
+  enCurso?: { hechas: string[]; veces: number } | null;
 }
 
 const MAX_HISTORIAL = 60;
@@ -323,6 +327,7 @@ export function crearAgente(deps: DepsAgente) {
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   const corriendo = new Map<number, Promise<void>>();
   const otraVez = new Set<number>();
+  const bajando = new Set<number>();
   let llamadas: number[] = [];
 
   const rutaEstado = (chat: number) => join(deps.dir, `chat-${chat}.json`);
@@ -342,6 +347,7 @@ export function crearAgente(deps: DepsAgente) {
           mostrado: leido.borrador?.mostrado === true,
         },
         ultimoPublicado: leido.ultimoPublicado ?? null,
+        enCurso: leido.enCurso ?? null,
       };
     } catch {
       // primera vez o archivo roto: se arranca de cero
@@ -578,7 +584,8 @@ export function crearAgente(deps: DepsAgente) {
     const e = cargar(chat);
     const nuevos = e.historial.filter((l) => l.nuevo);
     if (!nuevos.length) return;
-    for (const l of nuevos) delete l.nuevo;
+    for (const l of nuevos) { delete l.nuevo; l.leyendo = true; }
+    e.enCurso = { hechas: [], veces: (e.enCurso?.veces ?? 0) + 1 };
     guardar(chat);
 
     const t: Turno = { chat, e, cambioBorrador: false, hechas: [], imagenes: [] };
@@ -611,13 +618,14 @@ export function crearAgente(deps: DepsAgente) {
           } catch (err) {
             res = JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "error" });
           }
+          e.enCurso.hechas = t.hechas;
+          guardar(chat);
           msgs.push({ role: "tool", tool_call_id: ll.id, content: res.slice(0, 12_000) });
         }
         if (t.imagenes.length) {
           msgs.push({ role: "user", content: [{ type: "text", text: `Fotos del aviso, en orden (1 a ${t.imagenes.length}):` }, ...t.imagenes.flatMap((url, i) => [{ type: "text" as const, text: `Foto ${i + 1}:` }, { type: "image_url" as const, image_url: { url } }])] });
           t.imagenes = [];
         }
-        guardar(chat);
         void deps.tg.escribiendo?.(chat);
       }
     } catch (err) {
@@ -633,7 +641,27 @@ export function crearAgente(deps: DepsAgente) {
     }
     await decir(chat, final);
     e.historial.push({ de: "bot", texto: t.hechas.length ? `${final}\n[hecho: ${t.hechas.join("; ")}]` : final, t: ahora() });
+    for (const l of nuevos) delete l.leyendo;
+    e.enCurso = null;
     guardar(chat);
+  }
+
+  /** Lo que quedó a medio contestar cuando se apagó el servidor: se lee de nuevo, salvo que ya hubiera cambiado algo en el sitio. */
+  async function retomarChat(chat: number): Promise<void> {
+    const e = cargar(chat);
+    const medias = e.historial.filter((l) => l.leyendo);
+    const { hechas = [], veces = 0 } = e.enCurso ?? {};
+    for (const l of medias) { delete l.leyendo; if (!hechas.length && veces < 3) l.nuevo = true; }
+    if (medias.length && (hechas.length || veces >= 3)) {
+      const texto = hechas.length
+        ? `Me reinicié mientras trabajaba. Alcancé a hacer esto: ${hechas.join("; ")}. Si faltaba algo, pedímelo de nuevo.`
+        : "Me trabé con lo último que me mandaste. ¿Me lo decís de otra forma?";
+      e.enCurso = null;
+      e.historial.push({ de: "bot", texto, t: ahora() });
+      await decir(chat, texto);
+    }
+    guardar(chat);
+    if (e.historial.some((l) => l.nuevo)) programar(chat, 1000);
   }
 
   function correr(chat: number): Promise<void> {
@@ -657,6 +685,7 @@ export function crearAgente(deps: DepsAgente) {
     if (viejo) clearTimeout(viejo);
     timers.set(chat, setTimeout(() => {
       timers.delete(chat);
+      if (bajando.has(chat)) return programar(chat, ms); // todavía está llegando una foto o un audio de la misma tanda
       void correr(chat);
     }, ms));
   }
@@ -673,8 +702,9 @@ export function crearAgente(deps: DepsAgente) {
     let buf: Buffer;
     try {
       buf = await deps.tg.descargar(id, LIMITES.fotoBytes);
-    } catch {
-      await decir(chat, "Una foto no la pude bajar (puede pesar demasiado). Mandala de nuevo como foto normal, no como archivo.");
+    } catch (err) {
+      const pesada = err instanceof Error && /pesado/.test(err.message);
+      await decir(chat, pesada ? "Una foto pesa demasiado. Mandala de nuevo como foto normal, no como archivo." : "Una foto no la pude bajar: Telegram no me la entregó. Mandala de nuevo en un rato.");
       return "[una foto no se pudo bajar]";
     }
     const ext = mimeReal(buf);
@@ -747,12 +777,17 @@ export function crearAgente(deps: DepsAgente) {
 
     const partes: string[] = [];
     const audio = m.voice ?? m.audio;
-    if (audio) {
-      const dicho = await transcribirAudio(chat, audio);
-      if (dicho === null) return;
-      partes.push(dicho);
+    bajando.add(chat);
+    try {
+      if (audio) {
+        const dicho = await transcribirAudio(chat, audio);
+        if (dicho === null) return;
+        partes.push(dicho);
+      }
+      if (esFoto) partes.push(await guardarFoto(chat, e, m));
+    } finally {
+      bajando.delete(chat);
     }
-    if (esFoto) partes.push(await guardarFoto(chat, e, m));
     if (texto) partes.push(texto.slice(0, 6000));
     if (!partes.length) return;
     e.historial.push({ de: "felipe", texto: partes.join(" "), t: ahora(), nuevo: true });
@@ -775,8 +810,7 @@ export function crearAgente(deps: DepsAgente) {
       for (const f of readdirSync(deps.dir)) {
         const m = /^chat-(-?\d+)\.json$/.exec(f);
         if (!m) continue;
-        const chat = Number(m[1]);
-        if (cargar(chat).historial.some((l) => l.nuevo)) programar(chat, 1000);
+        void retomarChat(Number(m[1])).catch((err) => console.error(new Date().toISOString(), "bot: no pude retomar la charla:", err instanceof Error ? err.message : "error"));
       }
     } catch {
       // nada para retomar
@@ -784,5 +818,13 @@ export function crearAgente(deps: DepsAgente) {
     limpiarFotos();
   }
 
-  return { manejar, esperar, retomar };
+  /** Otra copia del servidor tomó el turno: se olvida lo que hay en memoria (el disco lo va a cambiar ella). */
+  function soltar(): void {
+    for (const t of timers.values()) clearTimeout(t);
+    timers.clear();
+    otraVez.clear();
+    cache.clear();
+  }
+
+  return { manejar, esperar, retomar, soltar };
 }

@@ -13,11 +13,10 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, re
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { horaDe } from "./actividad.ts";
-import { crearTelegram } from "./bot/telegram.ts";
+import { motor } from "./bot/motor.ts";
 import { ALERTA_AFUERA_DIAS, ALERTA_COPIA_DIAS, MIN_LIBRE_BYTES, RESPALDO_MAX_BYTES } from "./config.ts";
 import { DATA_DIR, db } from "./db.ts";
 import { limpiezaDelDia } from "./limpieza.ts";
-import { tokenDe } from "./notificar.ts";
 
 const DIA = 864e5;
 const NOMBRE = /^base-\d{8}-\d{6}\.db$/;
@@ -238,9 +237,8 @@ export function porAvisar(r: Respaldo, ahora = Date.now()): string[] {
 
 /** A Felipe, por el mismo bot que le avisa de las publicaciones. Sin bot configurado, solo queda en el panel. */
 function avisarme(texto: string): void {
-  const token = tokenDe(process.env.TELEGRAM_BOT_TOKEN ?? ""), chat = Number((process.env.TELEGRAM_USER_ID ?? "").split(",")[0]);
-  if (!token || !(chat > 0)) return;
-  crearTelegram(token).sendMessage(chat, texto).catch((e: unknown) => console.error(new Date().toISOString(), "respaldo por Telegram:", mensajeDe(e)));
+  const m = motor();
+  if (m) void m.tg.sendMessage(m.destinos[0]!, texto).catch((e: unknown) => console.error(new Date().toISOString(), "respaldo por Telegram:", mensajeDe(e)));
 }
 
 /** La ronda: copia del día, limpieza si está prendida, y alarmas. */
