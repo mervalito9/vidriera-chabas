@@ -39,6 +39,9 @@ const MULTAS = { nombre: "Consulta de infracciones · Provincia de Santa Fe", ur
 const CODIGO = { nombre: "Código Civil y Comercial (texto actualizado) · InfoLEG", url: "https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm" };
 const LEY_SIMPLE = { nombre: "Ley simple: Alquileres · Ministerio de Justicia (actualizada el 17/12/2026)", url: "https://www.argentina.gob.ar/justicia/derechofacil/leysimple/alquileres" };
 
+/** false = no se ofrecen a Google ni van al sitemap: faltan controlar datos legales y Felipe tiene que leerlas (26/12/2026). */
+export const GUIAS_PUBLICAS: boolean = false;
+
 export const GUIAS: readonly Guia[] = [
   {
     ruta: "transferir-auto-usado-santa-fe",

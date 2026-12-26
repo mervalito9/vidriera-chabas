@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { hashearClave } from "../server/auth.ts";
 import { CATEGORIAS } from "../shared/categorias.ts";
 import { guiaParaAviso } from "../shared/guiaDeAviso.ts";
-import { GUIAS, guiaDe } from "../shared/guias.ts";
+import { GUIAS_PUBLICAS, GUIAS, guiaDe } from "../shared/guias.ts";
 
 const PUERTO = 3910, U = `http://127.0.0.1:${PUERTO}`, CLAVE = "clave-de-prueba-larga";
 const dir = mkdtempSync(join(tmpdir(), "vidriera-guias-"));
@@ -57,9 +57,10 @@ test("las páginas existen, van al sitemap, no traen la app ni código en línea
     assert.equal(estado, 200, ruta);
     assert.match(html, new RegExp(`<link rel="canonical" href="[^"]+/guias${ruta}"`));
     assert.equal(html.match(/<h1/g)?.length, 1);
-    assert.doesNotMatch(html, /noindex|assets\/app\.js|style="|\son[a-z]+="|\*\*|\]\(/, ruta);
+    assert.equal(/noindex/.test(html), !GUIAS_PUBLICAS, ruta);
+    assert.doesNotMatch(html, /assets\/app\.js|style="|\son[a-z]+="|\*\*|\]\(/, ruta);
     for (const m of html.matchAll(/<script([^>]*)>/g)) assert.match(m[1]!, /application\/(ld\+)?json|src="\/assets\/guias\.js\?v=/);
-    assert.match(mapa, new RegExp(`/guias${ruta}</loc>`));
+    assert.equal(new RegExp(`/guias${ruta}</loc>`).test(mapa), GUIAS_PUBLICAS, ruta);
   }
   assert.equal((await ver("/guias/narnia")).estado, 404);
   assert.equal((await ver("/guias/")).estado, 301);

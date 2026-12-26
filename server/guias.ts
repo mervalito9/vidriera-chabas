@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIAS } from "../shared/categorias.ts";
-import { GUIAS, guiaDe, type Guia, type Lista, type Seccion } from "../shared/guias.ts";
+import { GUIAS_PUBLICAS, GUIAS, guiaDe, type Guia, type Lista, type Seccion } from "../shared/guias.ts";
 import { WA_NUMERO } from "../shared/config.ts";
 import { slug } from "../shared/texto.ts";
 import { linkWA } from "../shared/whatsapp.ts";
@@ -68,7 +68,7 @@ const items = (l: readonly Guia[]): string => `<ul class="g-indice">${l.map((g) 
 
 function indice(res: ServerResponse, sitio: string): void {
   mandar(res, sitio, {
-    titulo: "Guías para comprar, vender y alquilar | Vidriera Chabás", canonica: `${sitio}/guias`, sinApp: true, cache: "public, max-age=300",
+    titulo: "Guías para comprar, vender y alquilar | Vidriera Chabás", canonica: `${sitio}/guias`, sinApp: true, indexar: GUIAS_PUBLICAS, cache: "public, max-age=300",
     desc: "Guías cortas con fuentes oficiales: transferir un auto en Santa Fe, qué mirar antes de alquilar, qué papeles pedir al comprar una moto o un auto usado.",
     cabeza: cabeza() + bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], ["Guías", "/guias"]])),
     cuerpo: `<div>${CABEZAL}${MENU}</header><main id="contenido" class="portada-b pagina-cat guia"><div class="wrap"><nav class="crumbs" aria-label="Estás en"><a href="/">Inicio</a> › <span>Guías</span></nav>
@@ -87,7 +87,7 @@ export function paginaGuias(req: IncomingMessage, res: ServerResponse, ruta: str
   const url = `${sitio}/guias/${g.ruta}`;
   const autor = { "@type": "Organization", name: "Vidriera Chabás", url: `${sitio}/` };
   mandar(res, sitio, {
-    titulo: `${g.seo}`, desc: g.desc, canonica: url, sinApp: true, cache: "public, max-age=300",
+    titulo: `${g.seo}`, desc: g.desc, canonica: url, sinApp: true, indexar: GUIAS_PUBLICAS, cache: "public, max-age=300",
     cabeza: `${cabeza()}${g.lista ? `<script defer src="${propio("guias.js")}"></script>` : ""}`
       + bloque("application/ld+json", "", migas(sitio, [["Inicio", "/"], ["Guías", "/guias"], [g.titulo, `/guias/${g.ruta}`]]))
       + bloque("application/ld+json", "", { "@context": "https://schema.org", "@type": "Article", headline: g.titulo, description: g.desc, inLanguage: "es-AR", dateModified: g.revisada, mainEntityOfPage: url, image: `${sitio}/assets/img/og-vidriera-chabas.png`, author: autor, publisher: autor, citation: g.fuentes.map((f) => f.url) }),
