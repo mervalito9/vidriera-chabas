@@ -20,7 +20,7 @@ export function EstadoNumero({ a }: { a: AvisoAdmin }) {
   const c = a.confirmacion;
   if (!c) return null;
   if (!faltaNumero(a)) return <small className={c.cambio ? "cn-ojo" : "cn-ok"}>{c.cambio ? "Confirmó otro número: después cambiaste el teléfono" : "✓ Número confirmado"}</small>;
-  return <small className="cn-ojo">{c.nota || "No confirmó su número"}{c.recordado ? ` · se lo recordaste ${hace(c.recordado).toLowerCase()}` : ""}</small>;
+  return <small className="cn-ojo">{c.dijo ? "Dice que ya te mandó el mensaje: buscalo en tu WhatsApp" : c.nota || "No confirmó su número"}{c.recordado ? ` · se lo recordaste ${hace(c.recordado).toLowerCase()}` : ""}</small>;
 }
 
 /** Publicar sin que haya confirmado: solo acá, a mano, y preguntando. */
@@ -74,6 +74,7 @@ export function ConfirmarNumero({ codigo, avisos, accion, recargar }: { codigo: 
 /** Los que mandaron el aviso y no el mensaje. Plegado: no cuentan como tarea de Felipe. */
 export function SinConfirmar({ falta, vencidos, accion }: { falta: AvisoAdmin[]; vencidos: AvisoAdmin[]; accion: Accion }) {
   if (!falta.length && !vencidos.length) return null;
+  const dicen = falta.filter((a) => a.confirmacion?.dijo).length;
   const lista = (l: AvisoAdmin[]) => (
     <ul className="cn-lista">
       {l.map((a) => (
@@ -93,9 +94,9 @@ export function SinConfirmar({ falta, vencidos, accion }: { falta: AvisoAdmin[];
   );
   return (
     <details className="pn-caja cn-falta">
-      <summary>Sin confirmar <b>{falta.length}</b></summary>
+      <summary>Sin confirmar <b>{falta.length}</b>{dicen > 0 && <span className="cn-ojo"> · {dicen === 1 ? "1 dice que ya te escribió" : `${dicen} dicen que ya te escribieron`}</span>}</summary>
       <p className="pn-gris">Mandaron el aviso, pero no el mensaje de WhatsApp. Cuando confirman, pasan solos a «Para publicar». A los 7 días salen de esta lista.</p>
-      {lista(falta)}
+      {lista([...falta].sort((x, y) => Number(!!y.confirmacion?.dijo) - Number(!!x.confirmacion?.dijo)))}
       {vencidos.length > 0 && <details><summary>Vencidos sin confirmar <b>{vencidos.length}</b></summary>{lista(vencidos)}</details>}
     </details>
   );

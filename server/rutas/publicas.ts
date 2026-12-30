@@ -127,6 +127,13 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
     return true;
   }
 
+  if (recurso === "publicaciones" && metodo === "POST" && a1 && a2 === "mande") {
+    limiteSeguimiento(ip);
+    if (!/^[\w-]{22,64}$/.test(a1) || !auto.dijoQueMando(a1)) throw new ErrorHttp(404, "No encontrado.");
+    json(res, 200, { ok: true });
+    return true;
+  }
+
   // Quien mandó un aviso mira en qué está (la pantalla final pregunta cada pocos segundos).
   if (recurso === "publicaciones" && metodo === "GET" && a1 && !a2) {
     limiteSeguimiento(ip);

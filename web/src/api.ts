@@ -187,6 +187,8 @@ export async function publicar(a: NuevoAviso, equipo = ""): Promise<RespuestaPub
 export const estadoPublicacion = (seguimiento: string) => pedir<EstadoPublicacion>("GET", `publicaciones/${encodeURIComponent(seguimiento)}`);
 /** El link privado del dueño, cuando ya salió. El servidor lo entrega una sola vez. */
 export const pedirLinkDueno = (seguimiento: string) => pedir<EntregaLink>("POST", `publicaciones/${encodeURIComponent(seguimiento)}/link`);
+/** «Sí, ya lo mandé»: para que Felipe lo busque en su WhatsApp. */
+export const yaMandeElMensaje = (seguimiento: string) => pedir<{ ok: true }>("POST", `publicaciones/${encodeURIComponent(seguimiento)}/mande`);
 export const comoSePublica = async (): Promise<ComoSePublica> => (await conServidor()) ? pedir<ComoSePublica>("GET", "publicaciones") : { automatica: false };
 
 export async function guardarBusqueda(b: NuevaBusqueda): Promise<{ id: number }> {

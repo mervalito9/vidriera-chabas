@@ -521,7 +521,7 @@ input[type=password] { width: 100%; min-height: 52px; padding: 12px 14px; border
 /* Confirmar el número de quien mandó el aviso (Confirmar.tsx) */
 .cn { display: grid; gap: 14px; max-width: 560px; } .cn p { margin: 0; } .cn .pn-btn-xl { width: 100%; }
 .cn-aviso { display: flex; gap: 12px; align-items: center; } .cn-aviso img { border-radius: 12px; object-fit: cover; flex: none; } .cn-aviso span { display: grid; gap: 2px; min-width: 0; }
-.cn-numero { font-size: clamp(30px, 9.5vw, 46px); line-height: 1.1; letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cn-numero { font-size: clamp(30px, 9.5vw, 46px); line-height: 1.1; letter-spacing: .01em; white-space: nowrap; }
 .cn-ojo { color: var(--terra-txt); font-weight: 600; white-space: normal !important; } .cn-ok { color: #1F7A45 !important; font-weight: 600; }
 .cn-falta { margin: 12px 0; } .cn-falta summary { cursor: pointer; min-height: 32px; font-weight: 600; } .cn-falta summary b { margin-left: 6px; color: var(--tinta-2); } .cn-falta details { margin-top: 14px; }
 .cn-lista { list-style: none; margin: 0; padding: 0; } .cn-lista li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid rgba(0,0,0,.1); }

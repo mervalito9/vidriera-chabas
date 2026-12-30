@@ -197,7 +197,7 @@ END;
 CREATE TRIGGER IF NOT EXISTS avisar_borrado AFTER DELETE ON avisos BEGIN DELETE FROM avisar_dueno WHERE aviso = OLD.id; END;
 `);
 
-for (const [col, def] of [["equipo", "TEXT NOT NULL DEFAULT ''"], ["recordado", "INTEGER"]] as const) // equipo: huella del celular y el número (autopublicar.ts)
+for (const [col, def] of [["equipo", "TEXT NOT NULL DEFAULT ''"], ["recordado", "INTEGER"], ["dijo", "INTEGER"]] as const) // equipo: huella del celular y el número (autopublicar.ts)
   if (!(db.prepare("PRAGMA table_info(verificaciones)").all() as { name: string }[]).some((c) => c.name === col)) db.exec(`ALTER TABLE verificaciones ADD COLUMN ${col} ${def}`);
 db.exec("CREATE TABLE IF NOT EXISTS telefonos_confirmados (equipo TEXT PRIMARY KEY, hasta INTEGER NOT NULL)");
 
@@ -337,7 +337,7 @@ function leerConfirmacion(id: number, telefono: string): AvisoAdmin["confirmacio
   if (!v) return null;
   return {
     estado: v.verificado ? "confirmado" : num(v.vence) < Date.now() ? "vencido" : "falta", codigo: str(v.codigo), seguimiento: str(v.seguimiento), nota: str(v.nota),
-    cuando: new Date(num(v.verificado ?? v.creado)).toISOString(), recordado: v.recordado ? new Date(num(v.recordado)).toISOString() : null, cambio: !!v.verificado && v.telefono !== numeroWA(telefono),
+    cuando: new Date(num(v.verificado ?? v.creado)).toISOString(), recordado: v.recordado ? new Date(num(v.recordado)).toISOString() : null, dijo: !v.verificado && !!v.dijo, cambio: !!v.verificado && v.telefono !== numeroWA(telefono),
   };
 }
 

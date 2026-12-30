@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNo
 import { WA_NUMERO } from "../../../shared/config.ts";
 import type { EstadoPublicacion } from "../../../shared/tipos.ts";
 import { formatearTelefono, linkAppWA, linkWA } from "../../../shared/whatsapp.ts";
-import { ErrorApi, admin, estadoPublicacion, pedirLinkDueno } from "../api.ts";
+import { ErrorApi, admin, estadoPublicacion, pedirLinkDueno, yaMandeElMensaje } from "../api.ts";
 import { hrefWA, useSalidaWA } from "../contacto.ts";
 import { ir } from "../router.ts";
 import { armarSeguimiento, borrarSeguimiento, esLinkDueno, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, type Seguimiento } from "../seguimiento.ts";
@@ -93,7 +93,7 @@ export function ConfirmarAviso({ s, telefono, retomado, onOtro }: { s: Seguimien
   useEffect(() => { if (antes.current !== estado) { antes.current = estado; cabeza.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); } }, [estado]);
   const fin = e.r.fin ?? s.fin; // Felipe pudo corregir el número
   const quien = telefono.replace(/\D/g, "").endsWith(fin) && telefono ? <b className="cv-num">{formatearTelefono(telefono)}</b> : <>número terminado en <b>{fin}</b></>;
-  const yaLoMande = () => { setMando(true); void e.yaMismo(); guardarSeguimiento({ ...(leerSeguimiento() ?? s), mando: true }); };
+  const yaLoMande = () => { setMando(true); void yaMandeElMensaje(s.seguimiento).catch(() => {}); void e.yaMismo(); guardarSeguimiento({ ...(leerSeguimiento() ?? s), mando: true }); };
   const alSalir = () => { guardarSeguimiento({ ...(leerSeguimiento() ?? s), salio: Date.now() }); wa.salir(); };
   const ficha = (falta: string) => <p className="listo-aviso"><b>{s.titulo}</b><span>Aviso n.º {s.id} · {falta}</span></p>;
   const pie = <>

@@ -189,6 +189,8 @@ export interface AvisoAdmin extends AvisoPublico {
     nota: string;
     /** Última vez que Felipe tocó «Recordarle». */
     recordado: string | null;
+    /** Tocó «Sí, ya lo mandé»: el mensaje tiene que estar en el WhatsApp de Felipe. */
+    dijo: boolean;
     /** Felipe cambió el teléfono después de que confirmó. */
     cambio: boolean;
   } | null;

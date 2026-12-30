@@ -135,6 +135,12 @@ test("pendientes viejos y cargados por Felipe: como siempre", async () => {
   const y = mandar(); assert.deepEqual([datos.pendientesSinMejora().includes(x.id), datos.pendientesSinMejora().includes(y.id)], [true, false]);
 });
 
+test("«Ya lo mandé» no confirma nada, pero Felipe lo ve", () => {
+  const x = mandar(); assert.equal(auto.dijoQueMando(x.seguimiento), true); assert.equal(auto.dijoQueMando("a".repeat(32)), false);
+  assert.deepEqual([ver(x.id).confirmacion!.dijo, grupo(x.id), auto.botonesDe(x.id).length], [true, "falta", 0]);
+  auto.confirmarNumero(x.id); assert.equal(ver(x.id).confirmacion!.dijo, false);
+});
+
 test("«No coincide» y «Recordarle» no cambian nada más; el recordatorio lleva el link para confirmar y no el código", () => {
   const x = mandar(); auto.noCoincide(x.id); auto.recordado(x.id);
   const c = ver(x.id).confirmacion!; assert.deepEqual([c.estado, !!c.nota, !!c.recordado, ver(x.id).estado], ["falta", true, true, "pendiente"]);

@@ -155,7 +155,9 @@ export function reconocer(id: number): boolean {
   return ids.length > 0;
 }
 /** El mensaje llegó desde otro número: queda sin confirmar, y a quien lo mandó se le dice. */
-export function noCoincide(id: number): void { db.prepare("UPDATE verificaciones SET nota = 'El mensaje te llegó desde otro número' WHERE aviso = ? AND verificado IS NULL").run(id); }
+export function noCoincide(id: number): void { db.prepare("UPDATE verificaciones SET nota = 'El mensaje te llegó desde otro número', dijo = NULL WHERE aviso = ? AND verificado IS NULL").run(id); }
+/** La persona dice que ya mandó el mensaje. No confirma nada: solo se le muestra a Felipe, por si se le pasó en el chat. */
+export function dijoQueMando(seguimiento: string): boolean { return db.prepare("UPDATE verificaciones SET dijo = COALESCE(dijo, ?) WHERE seguimiento = ?").run(entorno.ahora(), seguimiento).changes > 0; }
 export function recordado(id: number): void { db.prepare("UPDATE verificaciones SET recordado = ? WHERE aviso = ? AND verificado IS NULL").run(entorno.ahora(), id); }
 
 /** El link privado del dueño, para quien mandó el aviso: una sola vez, ya publicado y solo si nunca tuvo uno (crear otro anularía
