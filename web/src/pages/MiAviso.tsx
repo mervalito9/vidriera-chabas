@@ -25,7 +25,7 @@ export function MiAviso() {
   if (!carga.datos) return (
     <div className="wrap mio">
       <h1>{llave ? "Este link ya no anda" : "Abrí tu link de nuevo"}</h1>
-      <p>{llave ? "Puede ser que tengas uno más nuevo. Si no, pedime otro." : "Entrá tocando el link que te mandé por WhatsApp. Si no lo encontrás, pedime otro."}</p>
+      <p>{llave ? "Puede ser que tengas uno más nuevo. Si no, pedime otro." : "Entrá tocando el link donde lo guardaste o en tu WhatsApp. Si no lo encontrás, pedime otro."}</p>
       <a className="btn btn-wa" href={wa("Hola Felipe! Necesito el link para manejar mi aviso en Vidriera Chabás.")} target="_blank" rel="noopener noreferrer">Escribirle a Felipe</a>
     </div>
   );
@@ -108,7 +108,7 @@ function Manejar({ llave, inicial, wa }: { llave: string; inicial: Datos; wa: (t
       )}
 
       <Pedido a={a} ocupado={ocupado} cambiar={cambiar} wa={wa} />
-      <p className="small">Este link es solo tuyo: quien lo tenga puede cambiar el aviso. Para volver a entrar, tocá el que te mandé por WhatsApp.</p>
+      <p className="small">Este link es solo tuyo: quien lo tenga puede cambiar el aviso. Para volver a entrar, tocalo donde lo guardaste.</p>
     </div>
   );
 }

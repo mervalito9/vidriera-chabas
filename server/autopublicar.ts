@@ -23,6 +23,7 @@ import { dolar } from "./dolar.ts";
 import { motivoDePrecio, motivosDeIA, motivosDeTexto, textoDe, textoSeguro, tituloParecido } from "./filtroAuto.ts";
 import { FOTOS_PARA_IA } from "./mejorar.ts";
 import { cargarSharp } from "./mini.ts";
+import { crearLinkDueno } from "./mio.ts";
 import { notificar, textoPrecio, type Boton, type Notificador } from "./notificar.ts";
 
 const VENCE_MS = 7 * 864e5;
@@ -41,7 +42,8 @@ const ajuste = (clave: string): string => String(db.prepare("SELECT valor FROM a
 const ponerAjuste = (clave: string, valor: string) => db.prepare("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").run(clave, valor);
 export const modo = (): ModoAuto => MODOS.find((m) => m === ajuste("autopublicar")) ?? "apagado";
 const topeDia = (): number => Number(ajuste("autopublicar_tope")) || TOPE_DIA;
-const automatico = (): boolean => modo() === "encendido" && entorno.waListo;
+/** ¿Puede salir un aviso sin que Felipe lo mire? */
+export const automatico = (): boolean => modo() === "encendido" && entorno.waListo;
 
 /** Guarda lo que eligió Felipe. false si no es válido. */
 export function configurar(c: { modo?: unknown; topeDia?: unknown }): boolean {
@@ -92,6 +94,15 @@ export function estadoDe(seguimiento: string): EstadoPublicacion | null {
   const enCamino = f.estado === "pendiente" && automatico() && f.codigo && !f.decidido && !f.nota;
   if (!enCamino || (!f.verificado && Number(f.vence) < entorno.ahora())) return { estado: "a_mano", id };
   return { estado: f.verificado ? "revisando" : "esperando", id };
+}
+
+/** El link privado del dueño, para quien mandó el aviso: una sola vez, ya publicado y solo si nunca tuvo uno (crear otro anularía
+ * el que ya tiene, y si Felipe lo anuló no vuelve solo). Tampoco si Felipe le cambió el teléfono: puede ser de otra persona. */
+export function entregarLinkDueno(seguimiento: string, sitio: string): { link: string | null } | null {
+  const f = db.prepare("SELECT v.codigo, v.telefono AS mando, v.link_dueno, a.id, a.estado, a.telefono FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.seguimiento = ?").get(seguimiento);
+  if (!f) return null;
+  const va = modo() !== "apagado" && f.codigo && !f.link_dueno && f.estado === "publicado" && f.mando === numeroWA(String(f.telefono));
+  return { link: va ? crearLinkDueno(Number(f.id), sitio) : null };
 }
 
 // ---------- Del WhatsApp ----------

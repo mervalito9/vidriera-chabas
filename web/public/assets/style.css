@@ -1541,6 +1541,7 @@ html:not([data-nav]) .pantalla { animation: none; }
 .cv-codigo { padding: 10px; border-radius: 12px; background: #E3EEDD; font-size: 1.7rem; letter-spacing: .06em; text-align: center; user-select: all; -webkit-user-select: all; }
 .cv-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; } .cv-caja .cv-btns { margin: 0; }
 .cv-btns .btn { flex: 1 1 130px; min-height: 48px; padding: 8px 12px; font-size: 1rem; }
+.cv-link { font-size: .85rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .cv-sin-ico::before { display: none; }
 .cv-espera { display: flex; align-items: center; gap: 12px; font-weight: 600; }
 .cv-espera i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #C9D8C0; border-top-color: #1F7A45; animation: cv-gira 1s linear infinite; }

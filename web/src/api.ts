@@ -7,7 +7,7 @@ import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza, Autopublicar, ModoAuto, RespuestaPublicacion, EstadoPublicacion, AccionDueno, MiAviso, PanelDuenos } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza, Autopublicar, ModoAuto, RespuestaPublicacion, EstadoPublicacion, EntregaLink, ComoSePublica, AccionDueno, MiAviso, PanelDuenos } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -185,6 +185,9 @@ export async function publicar(a: NuevoAviso, aceptaConfirmacionWA = false): Pro
 
 /** Cómo va un aviso recién mandado (con el token que dio el servidor al recibirlo). */
 export const estadoPublicacion = (seguimiento: string) => pedir<EstadoPublicacion>("GET", `publicaciones/${encodeURIComponent(seguimiento)}`);
+/** El link privado del dueño, cuando ya salió. El servidor lo entrega una sola vez. */
+export const pedirLinkDueno = (seguimiento: string) => pedir<EntregaLink>("POST", `publicaciones/${encodeURIComponent(seguimiento)}/link`);
+export const comoSePublica = async (): Promise<ComoSePublica> => (await conServidor()) ? pedir<ComoSePublica>("GET", "publicaciones") : { automatica: false };
 
 export async function guardarBusqueda(b: NuevaBusqueda): Promise<{ id: number }> {
   if (!(await conServidor())) throw new SinServidor();

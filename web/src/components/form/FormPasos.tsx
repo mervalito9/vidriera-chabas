@@ -33,6 +33,8 @@ interface Props {
   onEnviar: (a: NuevoAviso) => void;
   exigirFotos: boolean;
   enviando: boolean;
+  /** Hoy los avisos pueden salir solos (cambia lo que se promete). */
+  automatica: boolean;
   erroresServidor: ErrorCampo[];
   demanda: Demanda;
   /** Con qué se entró: "alquiler" o un rubro (de un link). Con "inmuebles" se pregunta si alquila o vende. */
@@ -68,7 +70,7 @@ export function Buscan({ demanda, clave }: { demanda: Demanda; clave: ClaveDeman
 
 const estadoHistorial = () => (window.history.state ?? {}) as { paso?: number; hondo?: number };
 
-export function FormPasos({ valores: v, onCambio, onEnviar, exigirFotos, enviando, erroresServidor, demanda, entrada, retoma, aviso, pie }: Props) {
+export function FormPasos({ valores: v, onCambio, onEnviar, exigirFotos, enviando, automatica, erroresServidor, demanda, entrada, retoma, aviso, pie }: Props) {
   const [paso, setPaso] = useState(() => {
     const p = retoma ? (estadoHistorial().paso ?? Math.min(leerPaso(), Math.max(primerPaso(v, false), 1))) : 0;
     window.history.replaceState({ ...estadoHistorial(), paso: p, hondo: retoma ? (estadoHistorial().hondo ?? 0) : 0 }, "");
@@ -161,7 +163,7 @@ export function FormPasos({ valores: v, onCambio, onEnviar, exigirFotos, enviand
         <p className="pp-paso">Paso {paso + 1} de {PASOS.length}{paso > 0 && v.tipo && <span> · {v.tipo}{v.rubro === "inmuebles" ? (v.operacion === "alquiler" ? " en alquiler" : " en venta") : ""}</span>}</p>
         <div className="pp-barra" aria-hidden="true"><i style={{ width: `${((paso + 1) / PASOS.length) * 100}%` }} /></div>
         <h1 ref={cabeza} tabIndex={-1}>{TITULOS[paso]}</h1>
-        {paso === 0 && <p>Lo completás en unos minutos, casi todo tocando. Pasa una revisión y, cuando sale, tenés el link para compartirlo. Te escriben directo a vos.</p>}
+        {paso === 0 && <p>Lo completás en unos minutos, casi todo tocando. {automatica ? "Pasa una revisión y, cuando sale, tenés el link para compartirlo." : "Lo reviso y te aviso por WhatsApp cuando sale."} Te escriben directo a vos.</p>}
         {PASOS[paso] === "datos" && <p>Lo que no sepas, dejalo sin completar.</p>}
       </div>
 

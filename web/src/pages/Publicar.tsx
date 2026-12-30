@@ -3,7 +3,7 @@ import { borrarBorrador, guardarFotosBorrador, guardarTexto, leerFotosBorrador, 
 import { RUBROS, WA_NUMERO, diasDeVigencia } from "../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso, RubroId } from "../../../shared/tipos.ts";
 import { linkWA, numeroWA } from "../../../shared/whatsapp.ts";
-import { ErrorApi, SinServidor, conServidor, pedirDemanda, publicar } from "../api.ts";
+import { ErrorApi, SinServidor, comoSePublica, conServidor, pedirDemanda, publicar } from "../api.ts";
 import { claveDemanda } from "../../../shared/demanda.ts";
 import { formatearTelefono } from "../../../shared/whatsapp.ts";
 import { conTitulo, mensajeParaFelipe } from "../components/form/asistente.ts";
@@ -20,6 +20,9 @@ import { armarSeguimiento, guardarSeguimiento, leerSeguimiento, vuelveDeWhatsApp
 export function Publicar({ rubro }: { rubro: string }) {
   useTitulo("Publicar gratis");
   const servidor = useCarga(() => conServidor(), []);
+  // Lo que promete el formulario depende de si hoy los avisos pueden salir solos. Sin respuesta: el texto de siempre.
+  const comoSale = useCarga(comoSePublica, []);
+  const automatica = comoSale.estado === "listo" && comoSale.datos.automatica;
   const hayServidor = servidor.estado === "listo" && servidor.datos;
   // #publicar--alquiler: link directo para quien alquila su casa.
   const alquiler = rubro === "alquiler";
@@ -140,12 +143,12 @@ export function Publicar({ rubro }: { rubro: string }) {
       </div>
     );
 
-  const terminos = <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia(v.rubro)} días y pasa una revisión antes de publicarse.</p>;
+  const terminos = <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia(v.rubro)} días y {automatica ? "pasa una revisión antes de publicarse" : "lo reviso antes de publicarlo"}.</p>;
   if (NUEVO && v.rubro !== "usados" && resultado?.tipo !== "whatsapp")
     return (
       <div className="wrap">
         <RetomarAviso />
-        <FormPasos key={vuelta} valores={v} onCambio={cambiar} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
+        <FormPasos automatica={automatica} key={vuelta} valores={v} onCambio={cambiar} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
           demanda={hayDemanda} entrada={alquiler ? "alquiler" : rubroInicial} retoma={!!previo || tieneAlgo(v)}
           aviso={previo && <p className="borrador-aviso" role="status"><span>Seguís con el aviso que habías empezado.</span><button type="button" className="linkbtn" onClick={() => vaciar(false)}>Empezar de cero</button></p>}
           pie={<>
@@ -159,7 +162,7 @@ export function Publicar({ rubro }: { rubro: string }) {
     <div className="wrap">
       <div className="page-h">
         <h1>{v.rubro === "usados" ? <>Vendé lo que <em>no usás.</em></> : <>Publicá tu aviso <em>gratis.</em></>}</h1>
-        <p>{hayServidor ? "Completá estos datos, agregá las fotos y listo: pasa una revisión y queda publicado. Sin comisión." : "Completá estos datos y tocá el botón: se abre WhatsApp con el mensaje listo. Después mandás las fotos por ahí mismo. Sin comisión."}</p>
+        <p>{hayServidor ? `Completá estos datos, agregá las fotos y listo: ${automatica ? "pasa una revisión" : "lo revisamos"} y queda publicado. Sin comisión.` : "Completá estos datos y tocá el botón: se abre WhatsApp con el mensaje listo. Después mandás las fotos por ahí mismo. Sin comisión."}</p>
       </div>
       {!resultado && <RetomarAviso />}
       {previo && !resultado && (
@@ -169,7 +172,7 @@ export function Publicar({ rubro }: { rubro: string }) {
         <div className="como-publicar">
           <ol>
             <li><b>Completás esto</b> desde el celular: qué es, fotos, precio y tu WhatsApp. Son 2 minutos.</li>
-            <li><b>Pasa una revisión y sale</b>, normalmente en el día. Ahí tenés el link para compartirlo.</li>
+            {automatica ? <li><b>Pasa una revisión y sale</b>, normalmente en el día. Ahí tenés el link para compartirlo.</li> : <li><b>Lo reviso y lo publico</b>, normalmente en el día. Te aviso por WhatsApp.</li>}
             <li><b>Te escriben directo a vos.</b> Sin comisión.</li>
           </ol>
           {numeroWA(WA_NUMERO) && (
@@ -189,7 +192,7 @@ export function Publicar({ rubro }: { rubro: string }) {
         <FormUsado valores={v} onCambio={cambiar} onEnviar={(a) => void enviar(a)} exigirFotos={!!hayServidor} enviando={enviando} erroresServidor={errores}
           pie={<>
             {error && <p className="form-err" role="alert">{error}</p>}
-            <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia("usados")} días y pasa una revisión antes de publicarse.</p>
+            <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia("usados")} días y {automatica ? "pasa una revisión antes de publicarse" : "lo reviso antes de publicarlo"}.</p>
             <button type="button" className="linkbtn" onClick={() => setV((x) => ({ ...valoresIniciales(""), titulo: x.titulo, precio: x.precio, descripcion: x.descripcion, fotos: x.fotos, nombre: x.nombre, telefono: x.telefono, pueblo: x.pueblo, puebloOtro: x.puebloOtro }))}>¿Es un auto, una casa o maquinaria? Publicalo acá</button>
           </>} />
       ) : (
@@ -207,7 +210,7 @@ export function Publicar({ rubro }: { rubro: string }) {
               {hayServidor && numeroWA(WA_NUMERO) && (
                 <p className="ayuda">¿Te cuesta cargarlo? <a href={linkMensaje} target="_blank" rel="noopener noreferrer">Mandanos los datos por WhatsApp</a> y lo armamos nosotros.</p>
               )}
-              <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia(v.rubro)} días y pasa una revisión antes de publicarse.</p>
+              <p className="small">Al publicar aceptás los <a href={ir("terminos")} target="_blank" rel="noopener">Términos</a> y la <a href={ir("privacidad")} target="_blank" rel="noopener">Privacidad</a>, confirmás que podés vender o alquilar lo que ofrecés y que te escriba por WhatsApp por este aviso. Es gratis, dura {diasDeVigencia(v.rubro)} días y {automatica ? "pasa una revisión antes de publicarse" : "lo reviso antes de publicarlo"}.</p>
             </>
           }
         />
