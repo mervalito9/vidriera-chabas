@@ -26,7 +26,9 @@ function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
     ultima.current = Date.now();
     setPreguntando(true);
     try {
-      const n = await estadoPublicacion(s.seguimiento);
+      let n = await estadoPublicacion(s.seguimiento);
+      // Si el sitio no puede confirmar solo, el servidor dice «a mano» desde el principio: todavía hay que preguntarle si lo mandó.
+      if (!s.verificar.automatico && n.estado === "a_mano") n = { ...n, estado: "esperando" };
       if (!viva.current) return;
       setFallo(false);
       setR(n);
@@ -40,7 +42,7 @@ function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
       enCurso.current = false;
       if (viva.current) setPreguntando(false);
     }
-  }, [s.id, s.seguimiento]);
+  }, [s.id, s.seguimiento, s.verificar.automatico]);
 
   const programar = useCallback(() => {
     window.clearTimeout(reloj.current);
@@ -178,17 +180,18 @@ function Codigo({ s, quien }: { s: Seguimiento; quien: ReactNode }) {
 
 function Publicado({ s, telefono, ruta, cabeza, pie }: { s: Seguimiento; telefono: string; ruta: string; cabeza: RefObject<HTMLHeadingElement | null>; pie: ReactNode }) {
   const url = `${window.location.origin}${ruta}?de=wa`;
-  const [mio, setMio] = useState<string | null | "falla" | undefined>(s.link); // undefined = pidiéndolo; null = no hay
+  const [mio, setMio] = useState<string | null | "falla" | "perdido" | undefined>(s.link); // undefined = pidiéndolo; null = no hay
   const pidiendo = useRef(false);
   const traer = useCallback(async () => {
     if (pidiendo.current) return;
     pidiendo.current = true;
+    const g = leerSeguimiento(), propio = g?.id === s.id ? g : null;
+    if (propio) guardarSeguimiento({ ...propio, pidio: true });
     try {
       const { link } = await pedirLinkDueno(s.seguimiento);
-      const g = leerSeguimiento(), propio = g?.id === s.id ? g : null;
       // Queda en este celular (3 días) por si toca «Ver mi aviso» antes de guardarlo.
       if (esLinkDueno(link)) { if (propio) guardarSeguimiento({ ...propio, estado: "publicado", link }); setMio(link); }
-      else { if (propio) borrarSeguimiento(); setMio(null); }
+      else { if (propio) borrarSeguimiento(); setMio(propio?.pidio ? "perdido" : null); }
     } catch (e) { setMio(e instanceof ErrorApi && e.status === 404 ? null : "falla"); }
     pidiendo.current = false;
   }, [s.id, s.seguimiento]);
@@ -206,6 +209,7 @@ function Publicado({ s, telefono, ruta, cabeza, pie }: { s: Seguimiento; telefon
       <div className="cv-btns"><a className="btn btn-main" href={ruta}>Ver mi aviso</a><a className="btn btn-line" href={hrefWA(waCompartir)} onClick={compartir}>Compartirlo</a></div>
       {esLinkDueno(mio) && <LinkDueno link={mio} titulo={s.titulo} telefono={telefono} />}
       {mio === "falla" && <div className="cv-caja"><span>No pude traer el link para manejar tu aviso. Fijate la conexión.</span><button type="button" className="btn btn-line" onClick={() => void traer()}>Probar de nuevo</button></div>}
+      {mio === "perdido" && <div className="cv-caja"><span>El link para manejar tu aviso se entrega una sola vez y puede no haber llegado.</span><a className="btn btn-wa" href={linkWA(WA_NUMERO, `Hola Felipe! Necesito el link para manejar mi aviso n.º ${s.id} en Vidriera Chabás.`)} target="_blank" rel="noopener noreferrer">Pedírmelo</a></div>}
       <p>Te escriben directo a tu WhatsApp.{!esLinkDueno(mio) && " Si se vende o se alquila, avisame y lo bajo. Guardate el link para compartirlo cuando quieras."}</p>
       {pie}
     </div>

@@ -20,6 +20,8 @@ export interface Seguimiento {
   salio?: number;
   /** El link privado del dueño, ya entregado: el servidor no lo repite. */
   link?: string;
+  /** Ya se pidió ese link: si no hay respuesta y después no viene, se perdió en el camino. */
+  pidio?: boolean;
 }
 
 /** ¿Lo que contestó el servidor alcanza para mostrar la confirmación? Si no, se ve la pantalla de siempre. */
@@ -38,7 +40,7 @@ export function leerSeguimiento(): Seguimiento | null {
     if (!s) return null;
     const bien = Date.now() - s.hora < DIAS * 864e5 && s.hora <= Date.now() + 60_000 && typeof s.titulo === "string" ? armarSeguimiento(s, s.titulo, String(s.fin)) : null;
     if (!bien) { borrarSeguimiento(); return null; }
-    return { ...bien, hora: s.hora, estado: s.estado, mando: s.mando, salio: s.salio, ...(esLinkDueno(s.link) ? { link: s.link } : {}) };
+    return { ...bien, hora: s.hora, estado: s.estado, mando: s.mando, salio: s.salio, pidio: s.pidio, ...(esLinkDueno(s.link) ? { link: s.link } : {}) };
   } catch { return null; }
 }
 /** Vuelta de WhatsApp con la página arrancada de nuevo: se retoma una sola vez, y solo si pasó hace poco. */
