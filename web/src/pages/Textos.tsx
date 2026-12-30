@@ -38,7 +38,7 @@ export function Terminos() {
       <h2>1. Qué es Vidriera Chabás</h2>
       <p>Un tablón de avisos clasificados donde dueños, inmobiliarias y agencias publican casas, alquileres, vehículos y maquinaria, y los interesados los contactan directo. Vidriera Chabás no es una inmobiliaria ni una concesionaria: no intermedia en las operaciones, no tasa, no participa en las negociaciones y no cobra comisión sobre ventas o alquileres.</p>
       <h2>2. Responsabilidad de cada aviso</h2>
-      <p>Cada aviso es responsabilidad de quien lo publica, que declara que la información es verdadera y que tiene derecho a vender o alquilar lo que ofrece. Vidriera Chabás revisa los avisos antes de publicarlos, pero no verifica la titularidad ni garantiza las operaciones. Lo que dice cada aviso sobre quién publica lo declara esa persona. Antes de pagar, cada persona debe verificar la titularidad y los papeles.</p>
+      <p>Cada aviso es responsabilidad de quien lo publica, que declara que la información es verdadera y que tiene derecho a vender o alquilar lo que ofrece. Antes de publicarse, cada aviso pasa una revisión, que puede ser automática o a mano. Vidriera Chabás no verifica la titularidad ni garantiza las operaciones. Lo que dice cada aviso sobre quién publica lo declara esa persona. Antes de pagar, cada persona debe verificar la titularidad y los papeles.</p>
       <h2>3. Qué no se puede publicar</h2>
       <p>Cosas robadas o que no tenés derecho a vender, armas, animales protegidos, medicamentos, documentos, copias falsas de marcas, y avisos engañosos o que discriminen. Las inmobiliarias, con su corredor matriculado.</p>
       <h2>4. Avisos con problemas</h2>
@@ -60,13 +60,13 @@ export function Privacidad() {
       <h2>Qué datos guardamos</h2>
       <p>Si publicás: tu nombre, tu WhatsApp, lo que escribís del aviso, las fotos y, si la marcás, la ubicación. Si dejás un pedido: tu nombre, tu WhatsApp, qué buscás y tu presupuesto. Sin nombre y WhatsApp no podemos publicar ni avisarte; lo demás es opcional.</p>
       <h2>Para qué</h2>
-      <p>Para revisar y mostrar tu aviso, para que los interesados te escriban y para avisarte cuando aparezca lo que buscás. También guardamos los cambios de precio de cada aviso. Podemos mostrar tu aviso en nuestras redes.</p>
+      <p>Para revisar y mostrar tu aviso, para que los interesados te escriban y para avisarte cuando aparezca lo que buscás. La revisión puede ser automática: si algo no queda claro, el aviso no se rechaza solo, lo mira una persona. También guardamos los cambios de precio de cada aviso. Podemos mostrar tu aviso en nuestras redes.</p>
       <h2>Qué se ve en tu aviso</h2>
       <p>Tu primer nombre o el de tu negocio, como «Publica: …». Tu WhatsApp no aparece escrito en la página, pero lo recibe quien toca «Consultar por WhatsApp». Lo que escribas en la descripción lo ve todo el mundo.</p>
       <h2>Quién más los recibe</h2>
-      <p>No vendemos tus datos. Para funcionar usamos servicios de otras empresas, que pueden estar en otros países: el servidor donde está la página (Railway); Telegram, por donde nos llega cada aviso o pedido con tu nombre y tu número; y herramientas de inteligencia artificial que nos ayudan a ordenar los avisos, que pueden recibir los datos del aviso, lo que escribiste y las fotos.</p>
+      <p>No vendemos tus datos. Para funcionar usamos servicios de otras empresas, que pueden estar en otros países: el servidor donde está la página (Railway); WhatsApp, si confirmás tu aviso con un mensaje; Telegram, por donde nos llega cada aviso o pedido con tu nombre y tu número; y herramientas de inteligencia artificial que nos ayudan a ordenar y revisar los avisos, que pueden recibir los datos del aviso, lo que escribiste y las fotos.</p>
       <h2>En tu celular</h2>
-      <p>Los favoritos, los avisos que viste, los que consultaste y el aviso que estés cargando quedan guardados en tu navegador, solo en ese celular. El aviso a medio cargar se borra cuando lo mandás o a los 7 días.</p>
+      <p>Los favoritos, los avisos que viste, los que consultaste y el aviso que estés cargando quedan guardados en tu navegador, solo en ese celular. El aviso a medio cargar se borra cuando lo mandás o a los 7 días. Si te pedimos confirmarlo por WhatsApp, queda guardado cómo seguirlo hasta que se publica o pasan 3 días.</p>
       <h2>Cookies y estadísticas</h2>
       {CLARITY_ID ? (
         <p>Para mejorar el sitio usamos <a href="https://clarity.microsoft.com" target="_blank" rel="noopener noreferrer">Microsoft Clarity</a>, que registra de forma anónima cómo se usa la página: por dónde se mueve la gente, hasta dónde baja y qué toca. Usa cookies propias de Clarity. Lo que se escribe en los formularios no se graba, y no lo usamos para publicidad. Podés ver cómo trata los datos en la <a href="https://privacy.microsoft.com/es-es/privacystatement" target="_blank" rel="noopener noreferrer">declaración de privacidad de Microsoft</a>. Fuera de eso, el sitio no usa publicidad de terceros; la otra cookie es la del panel de administración.</p>

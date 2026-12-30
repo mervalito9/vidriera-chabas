@@ -3,6 +3,7 @@ import { CLAVE_MATERIAL, PUEBLOS, RUBROS } from "../../shared/config.ts";
 import { slug } from "../../shared/texto.ts";
 import type { RubroId } from "../../shared/tipos.ts";
 import { listarAvisos } from "./api.ts";
+import { RetomarAviso } from "./components/ConfirmarAviso.tsx";
 import { Marco } from "./components/Marco.tsx";
 import { SeBuscanPagina } from "./components/SeBuscan.tsx";
 import { Aviso } from "./pages/Aviso.tsx";
@@ -105,6 +106,7 @@ export function App() {
       {/* Cada pantalla nueva entra con un fundido corto (la clave cambia → se vuelve a animar).
           Un listado mantiene su clave al cambiar de atajo, para no perder los filtros. */}
       <div className="pantalla" key={claveDePantalla(ruta)}>
+        {ruta.nombre === "inicio" && <RetomarAviso enPortada />}
         <Pagina ruta={ruta} />
       </div>
     </Marco>

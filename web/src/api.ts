@@ -7,7 +7,7 @@ import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza, Autopublicar, ModoAuto, RespuestaPublicacion, EstadoPublicacion } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -178,10 +178,13 @@ export async function queEra(id: number): Promise<QueEra | null> {
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */
 export const linkContacto = (id: number, pregunta = "", de = "") => pedir<{ url: string }>("POST", `avisos/${id}/contacto${de ? `?de=${encodeURIComponent(de)}` : ""}`, { p: pregunta });
 
-export async function publicar(a: NuevoAviso, aceptaConfirmacionWA = false): Promise<{ id: number; confirmarWA?: boolean }> {
+export async function publicar(a: NuevoAviso, aceptaConfirmacionWA = false): Promise<RespuestaPublicacion> {
   if (!(await conServidor())) throw new SinServidor();
   return pedir("POST", "publicaciones", { ...a, aceptaConfirmacionWA });
 }
+
+/** Cómo va un aviso recién mandado (con el token que dio el servidor al recibirlo). */
+export const estadoPublicacion = (seguimiento: string) => pedir<EstadoPublicacion>("GET", `publicaciones/${encodeURIComponent(seguimiento)}`);
 
 export async function guardarBusqueda(b: NuevaBusqueda): Promise<{ id: number }> {
   if (!(await conServidor())) throw new SinServidor();
@@ -229,6 +232,8 @@ export const admin = {
   porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
   marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
+  autopublicar: () => pedir<Autopublicar>("GET", "admin/autopublicar"),
+  guardarAutopublicar: (c: { modo: ModoAuto; topeDia: number }) => pedir<unknown>("PUT", "admin/autopublicar", c),
   copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
   copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),
   simularLimpieza: (r: string, t: string, p: string) => pedir<PlanLimpieza>("GET", `admin/respaldo/limpieza?rechazados=${r}&terminados=${t}&pedidos=${p}`),
