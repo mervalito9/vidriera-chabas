@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RUBROS } from "../../../shared/config.ts";
 import { fmtFecha, soloDigitos } from "../../../shared/texto.ts";
-import type { AvisoAdmin, RubroId } from "../../../shared/tipos.ts";
+import type { AvisoAdmin, RubroId, DecisionAuto } from "../../../shared/tipos.ts";
+import { PorQue } from "./PublicarSolo.tsx";
 import { formatearTelefono, linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
 import { mini, fotoSegura, precioTexto } from "../formato.ts";
@@ -22,6 +23,12 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
   const [menu, setMenu] = useState<number | null>(null);
 
   const pend = avisos.filter((a) => a.estado === "pendiente");
+  // Por qué quedó a mano: la última decisión de «Publicar solo» sobre cada pendiente. Si no se puede saber, no se muestra nada.
+  const hayPend = pend.length > 0;
+  const [decisiones, setDecisiones] = useState<Map<number, DecisionAuto>>(new Map());
+  useEffect(() => {
+    if (hayPend) admin.autopublicar().then((x) => setDecisiones(new Map([...x.ultimas].sort((p, q) => Date.parse(p.cuando) - Date.parse(q.cuando)).map((d) => [d.id, d]))), () => {});
+  }, [avisos, hayPend]);
   const grupos: Record<Vista, AvisoAdmin[]> = {
     publicado: avisos.filter((a) => a.estado === "publicado"),
     reservado: avisos.filter((a) => a.estado === "publicado" && a.reservado),
@@ -68,6 +75,7 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
                     <b>{a.titulo}</b>
                     <span>{precioTexto(a)} · {a.pueblo} · {a.fotos.length} {a.fotos.length === 1 ? "foto" : "fotos"}</span>
                     <small>{a.nombre || "Sin nombre"} · {a.telefono ? formatearTelefono(a.telefono) : "sin WhatsApp"} · {fmtFecha(new Date(a.creadoEn))}</small>
+                    <PorQue a={a} d={decisiones.get(a.id)} />
                     {a.mejora?.estado === "lista" && a.mejora.propuesta && (
                       <span className="pn-chip pn-chip-mejora">✨ Ordenado{a.mejora.propuesta.faltan.length ? ` · falta ${a.mejora.propuesta.faltan.map((f) => f.que.toLowerCase()).join(", ")}` : ""}</span>
                     )}

@@ -1532,3 +1532,19 @@ html:not([data-nav]) .pantalla { animation: none; }
 @media (min-width: 900px) and (max-width: 1160px) { .top .firma, .nav a[href$="#como-funciona"] { display: none; } .top .logo { justify-content: center; } .nav { margin-left: 0; gap: 0; } .nav a { padding-inline: 11px; } }
 @media (min-width: 900px) and (max-width: 959px) { .nav a { padding-inline: 8px; } .top .menu-etq { display: none; } }
 .pagina-cat .pb-card { animation: none; }
+
+/* Publicar: «Confirmá que sos vos» (solo aparece con la publicación automática en prueba o encendida) */
+.cv h1:focus { outline: none; }
+.cv .btn { max-width: 100%; }
+.cv-num { white-space: nowrap; }
+.cv-caja { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--papel); border: 1.5px solid #1F7A45; }
+.cv-codigo { padding: 10px; border-radius: 12px; background: #E3EEDD; font-size: 1.7rem; letter-spacing: .06em; text-align: center; user-select: all; -webkit-user-select: all; }
+.cv-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; } .cv-caja .cv-btns { margin: 0; }
+.cv-btns .btn { flex: 1 1 130px; min-height: 48px; padding: 8px 12px; font-size: 1rem; }
+.cv-sin-ico::before { display: none; }
+.cv-espera { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.cv-espera i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #C9D8C0; border-top-color: #1F7A45; animation: cv-gira 1s linear infinite; }
+@keyframes cv-gira { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .cv-espera i { animation: none; } }
+.cv-retomar { padding-top: 12px; } .cv-retomar .borrador-aviso { margin-bottom: 4px; }
+.cv-acc { display: flex; gap: 16px; align-items: center; } .cv-acc .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; margin: 0; }

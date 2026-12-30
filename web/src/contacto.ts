@@ -48,11 +48,9 @@ const guardarPendiente = (p: { id: number; url: string; hora: number } | null): 
 /** El link para un toque de verdad: en el navegador de Instagram o Facebook, directo a la aplicación. */
 export const hrefWA = (url: string): string => (INTERNO === "ios" ? linkAppWA(url) || url : url);
 
-export function useContactoFicha(a: AvisoPublico) {
-  // Si WhatsApp se cargó encima de la ficha y la persona tocó «atrás», la página arranca de nuevo: acá se retoma.
-  const [url, setUrl] = useState(() => leerPendiente(a.id));
-  const [fase, setFase] = useState<FaseWA>(url ? "volvio" : "");
-  const [error, setError] = useState("");
+/** Sigue la salida a WhatsApp: ¿se fue de la página?, ¿volvió?, ¿no se abrió nada? La usan la ficha y la confirmación del aviso. */
+export function useSalidaWA(inicial: FaseWA, sinAbrir?: () => void) {
+  const [fase, setFase] = useState<FaseWA>(inicial);
   const espera = useRef(0);
   const salio = useRef(false);
   const activa = fase === "abriendo" || fase === "no-abrio";
@@ -67,6 +65,21 @@ export function useContactoFicha(a: AvisoPublico) {
     return () => { document.removeEventListener("visibilitychange", visible); window.removeEventListener("pagehide", seFue); window.removeEventListener("pageshow", volvio); };
   }, [activa]);
   useEffect(() => () => window.clearTimeout(espera.current), []);
+  /** Se llama justo al abrir WhatsApp. */
+  const salir = () => {
+    salio.current = false;
+    setFase("abriendo");
+    window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(() => { sinAbrir?.(); setFase("no-abrio"); }, INTERNO === "ios" ? 2500 : 6000);
+  };
+  return { fase, setFase, salir };
+}
+
+export function useContactoFicha(a: AvisoPublico) {
+  // Si WhatsApp se cargó encima de la ficha y la persona tocó «atrás», la página arranca de nuevo: acá se retoma.
+  const [url, setUrl] = useState(() => leerPendiente(a.id));
+  const { fase, setFase, salir } = useSalidaWA(url ? "volvio" : "", () => medirEvento("menu:wa-sin-abrir"));
+  const [error, setError] = useState("");
 
   const pedir = async (pregunta: Pregunta | "" = "") => {
     if (fase === "pidiendo") return;
@@ -78,10 +91,7 @@ export function useContactoFicha(a: AvisoPublico) {
       setUrl(r.url);
       guardarPendiente({ id: a.id, url: r.url, hora: Date.now() });
       marcarContactado(a.id);
-      salio.current = false;
-      setFase("abriendo");
-      window.clearTimeout(espera.current);
-      espera.current = window.setTimeout(() => { medirEvento("menu:wa-sin-abrir"); setFase("no-abrio"); }, INTERNO === "ios" ? 2500 : 6000);
+      salir();
       window.location.assign(hrefWA(r.url));
     } catch (e) {
       setFase("");

@@ -132,6 +132,8 @@ export interface Mejora {
 
 export interface AvisoAdmin extends AvisoPublico {
   confirmacionWA?: string;
+  /** Confirmó por WhatsApp que el número del aviso es suyo (ver server/autopublicar.ts). Sin dato = no se sabe. */
+  telefonoVerificado?: boolean;
   /** Propuesta del asistente para los avisos que mandan los vecinos (null = no hay). */
   mejora: Mejora | null;
   estado: Estado;
@@ -360,3 +362,37 @@ export interface EstadoCopias {
 /** Limpieza de datos viejos: días de cada plazo (null = no tocar) y qué se borraría. */
 export interface PlazosLimpieza { rechazados: number | null; terminados: number | null; pedidos: number | null }
 export type PlanLimpieza = Record<keyof PlazosLimpieza, { id: number; titulo: string; fecha: string }[]>;
+
+// ---------- Autopublicación (server/autopublicar.ts) ----------
+export type ModoAuto = "apagado" | "prueba" | "encendido";
+export interface DecisionAuto {
+  id: number;
+  titulo: string;
+  /** ISO 8601 */
+  cuando: string;
+  decision: "publicado" | "hubiera publicado" | "a mano";
+  motivos: string[];
+}
+/** GET y PUT /api/admin/autopublicar (al cambiarlo se manda solo modo y topeDia, de 1 a 50). */
+export interface Autopublicar {
+  modo: ModoAuto;
+  topeDia: number;
+  /** Están las variables para recibir mensajes de WhatsApp. */
+  whatsappListo: boolean;
+  /** Cuántos salieron solos hoy (en prueba, cuántos hubieran salido). */
+  hoy: number;
+  ultimas: DecisionAuto[];
+}
+/** GET /api/publicaciones/<seguimiento>: en qué está, para quien lo mandó. */
+export interface EstadoPublicacion {
+  estado: "esperando" | "revisando" | "publicado" | "a_mano";
+  id: number;
+  link?: string;
+}
+/** Lo que contesta POST /api/publicaciones. */
+export interface RespuestaPublicacion {
+  id: number;
+  confirmarWA: boolean;
+  seguimiento: string;
+  verificar: { codigo: string; link: string; automatico: boolean } | null;
+}
