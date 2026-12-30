@@ -14,13 +14,14 @@ import { Feria } from "./pages/Feria.tsx";
 import { Actividad } from "./pages/Actividad.tsx";
 import { Publicar } from "./pages/Publicar.tsx";
 import { ComoFunciona, NoEncontrado, PreguntasFrecuentes, Privacidad, Terminos } from "./pages/Textos.tsx";
-import { leerRuta, salirDePantalla, useRuta, type Ruta } from "./router.ts";
+import { leerRuta, llaveDueno, salirDePantalla, useRuta, type Ruta } from "./router.ts";
 import { medirPagina } from "./medir.ts";
 import { Cargando } from "./components/Tarjeta.tsx";
 import { SE_BUSCAN_ACTIVO } from "./seBuscan.ts";
 import { MEJORAS, USADOS_VISIBLE } from "./pruebas.ts";
 
 declare const __PANEL_CSS__: string;
+declare const __MIO_CSS__: string;
 
 /** Agrega una hoja de estilos y espera a que esté lista (así el panel no aparece un instante sin diseño). */
 function cargarEstilos(href: string): Promise<void> {
@@ -47,6 +48,9 @@ const Admin = lazy(() =>
 // La página del equipo de anuncios usa piezas del panel ("Para redes"): se baja aparte, igual que el panel.
 const Material = lazy(() => Promise.all([import("./panel/Material.tsx"), cargarEstilos(__PANEL_CSS__)]).then(([m]) => ({ default: m.Material })));
 
+// El link privado del dueño de un aviso: lo abren pocos, se baja aparte.
+const MiAviso = lazy(() => Promise.all([import("./pages/MiAviso.tsx"), cargarEstilos(__MIO_CSS__)]).then(([m]) => ({ default: m.MiAviso })));
+
 function Pagina({ ruta }: { ruta: Ruta }) {
   const { nombre, param } = ruta;
   if (nombre === "inicio") return <Inicio />;
@@ -68,6 +72,7 @@ function Pagina({ ruta }: { ruta: Ruta }) {
     const p = param === "otro" ? "otro" : (PUEBLOS.find((x) => slug(x) === param) ?? "");
     return <Listado key={`pueblo-${p}`} rubro="" atajo="" pueblo={p} />;
   }
+  if (nombre === "mi-aviso") return <Suspense fallback={<Cargando />}><MiAviso key={llaveDueno()} /></Suspense>;
   if (nombre === "material" && param === CLAVE_MATERIAL) return <Suspense fallback={<Cargando />}><Material /></Suspense>;
   if (nombre === "admin") return <Suspense fallback={<div className="pn-centro"><Cargando /></div>}><Admin param={param} /></Suspense>;
   return <NoEncontrado />;

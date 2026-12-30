@@ -103,8 +103,33 @@ export interface AvisoAdmin extends AvisoPublico {
   telefono: string;
   vistas: number;
   contactos: number;
+  /** Lo pausó el dueño desde su link: sigue publicado pero no se ve. */
+  pausado?: boolean;
   creadoEn: string;
 }
+
+/** Lo que ve el dueño con su link privado (server/mio.ts). Sin nombre, teléfono ni nada interno. */
+export interface MiAviso {
+  id: number; titulo: string; rubro: RubroId; operacion: "venta" | "alquiler"; foto: string;
+  precio: number | null; moneda: "USD" | "ARS";
+  estado: "publicado" | "vendido" | "revision";
+  reservado: boolean; pausado: boolean; vencido: boolean;
+  /** null si no está publicado */
+  venceEn: string | null;
+  puedeRenovar: boolean;
+  /** Solo si el «vendido» lo marcó el dueño */
+  puedeVolver: boolean;
+  vistas: number; contactos: number;
+  semana: { vistas: number; contactos: number };
+  precios: { precio: number | null; moneda: "USD" | "ARS"; fecha: string }[];
+  /** Cambios de precio y pedidos que le quedan por hoy */
+  quedanPrecios: number; quedanPedidos: number;
+  pedidos: { texto: string; fecha: string }[];
+}
+export type AccionDueno = "precio" | "reservado" | "pausado" | "vendido" | "volver" | "renovar" | "pedido";
+/** Un cambio o un pedido del dueño, como lo ve Felipe. */
+export interface CambioDueno { id: number; avisoId: number; titulo: string; accion: AccionDueno; antes: string; ahora: string; fecha: string; deshecho: boolean; pendiente: boolean }
+export interface PanelDuenos { links: Record<number, { creado: string; usado: string | null }>; cambios: CambioDueno[] }
 
 export interface ListaAvisos {
   avisos: AvisoPublico[];

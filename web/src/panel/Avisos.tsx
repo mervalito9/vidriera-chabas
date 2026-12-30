@@ -8,6 +8,7 @@ import { admin } from "../api.ts";
 import { mini, fotoSegura, precioTexto } from "../formato.ts";
 import { ir } from "../router.ts";
 import { Confirmar, I, Ico, Titulo, diasHasta, type Accion } from "./comunes.tsx";
+import { LinkDueno } from "./Dueno.tsx";
 import { RedesDialogo } from "./Redes.tsx";
 
 export type Vista = "publicado" | "reservado" | "vendido" | "rechazado";
@@ -196,7 +197,7 @@ export function FilaAviso({ a, elegido, onElegir, menuAbierto, onMenu, accion }:
 }) {
   const foto = fotoSegura(a.fotos[0] ?? "");
   const dias = diasHasta(a.venceEn);
-  const estado = a.estado === "publicado" ? (a.reservado ? ["Reservado", "res"] : ["Publicado", "pub"]) : a.estado === "vendido" ? ["Vendido", "ven"] : a.estado === "rechazado" ? ["Rechazado", "rec"] : ["Pendiente", "pen"];
+  const estado = a.estado === "publicado" ? (a.pausado ? ["Pausado por el dueño", "ven"] : a.reservado ? ["Reservado", "res"] : ["Publicado", "pub"]) : a.estado === "vendido" ? ["Vendido", "ven"] : a.estado === "rechazado" ? ["Rechazado", "rec"] : ["Pendiente", "pen"];
   const meta = [a.datos.slice(0, 2).join(" · "), a.pueblo, a.anunciante].filter(Boolean).join(" · ");
   return (
     <div className={`pn-fila${elegido ? " elegida" : ""}`} role="row">
@@ -224,6 +225,7 @@ export function MenuAviso({ a, abierto, onAbrir, accion }: { a: AvisoAdmin; abie
   const [aviso, setAviso] = useState("");
   const [borrar, setBorrar] = useState(false);
   const [redes, setRedes] = useState(false);
+  const [dueno, setDueno] = useState(false);
   useEffect(() => {
     if (!abierto) { setBorrar(false); return; }
     const fuera = (e: PointerEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) onAbrir(false); };
@@ -245,6 +247,7 @@ export function MenuAviso({ a, abierto, onAbrir, accion }: { a: AvisoAdmin; abie
       <button type="button" className="pn-puntos" aria-label={`Más acciones de ${a.titulo}`} aria-expanded={abierto} aria-haspopup="menu" onClick={() => onAbrir(!abierto)}><Ico d={I.puntos} size={20} /></button>
       {aviso && <span className="pn-toast" role="status">{aviso}</span>}
       {redes && <RedesDialogo a={a} onCerrar={() => setRedes(false)} />}
+      {dueno && <LinkDueno a={a} onCerrar={() => setDueno(false)} />}
       {abierto && (
         <div className="pn-pop" role="menu" aria-label={`Acciones de ${a.titulo}`}>
           <p className="pn-pop-titulo">{a.titulo}</p>
@@ -253,6 +256,7 @@ export function MenuAviso({ a, abierto, onAbrir, accion }: { a: AvisoAdmin; abie
           {pub && <button role="menuitem" type="button" onClick={() => hacer({ reservado: !a.reservado })}>{a.reservado ? "Sacar «Reservado»" : "Marcar reservado"}</button>}
           {pub && <button role="menuitem" type="button" onClick={() => hacer({ estado: "vendido" })}>Marcar vendido</button>}
           {pub && <button role="menuitem" type="button" onClick={() => hacer({ renovar: true })}>Renovar 90 días</button>}
+          {a.pausado && <button role="menuitem" type="button" onClick={() => hacer({ estado: "publicado" })}>Sacar la pausa del dueño</button>}
           {!pub && a.estado !== "pendiente" && <button role="menuitem" type="button" onClick={() => hacer({ estado: "publicado" })}>Volver a publicar</button>}
           <button role="menuitem" type="button" onClick={() => { onAbrir(false); setRedes(true); }}>Para redes (historia y posteo)</button>
           {pub && <button role="menuitem" type="button" onClick={() => void copiarLink()}>Copiar link del aviso</button>}
@@ -261,6 +265,7 @@ export function MenuAviso({ a, abierto, onAbrir, accion }: { a: AvisoAdmin; abie
             <a role="menuitem" target="_blank" rel="noopener noreferrer" href={linkWA(a.telefono, a.mejora.propuesta.mensajeDueno)}>✨ Pedirle lo que falta ({a.mejora.propuesta.faltan.map((f) => f.que.toLowerCase()).join(", ") || "fotos"})</a>
           )}
           {a.telefono && <a role="menuitem" target="_blank" rel="noopener noreferrer" href={linkWA(a.telefono, `Hola ${a.nombre}! Te escribo de Vidriera Chabás por tu aviso «${a.titulo}».`)}>Escribirle al vendedor</a>}
+          {a.telefono && !a.ejemplo && a.estado !== "rechazado" && <button role="menuitem" type="button" onClick={() => { onAbrir(false); setDueno(true); }}>Pasarle su link al dueño</button>}
           <hr />
           {borrar ? (
             <div className="pn-pop-confirma">¿Borrar para siempre?

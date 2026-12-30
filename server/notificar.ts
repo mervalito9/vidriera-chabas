@@ -13,6 +13,8 @@ export interface Notificador {
   avisoNuevo(a: Pick<NuevoAviso, "rubro" | "operacion" | "titulo" | "precio" | "moneda" | "pueblo" | "nombre" | "telefono">, id: number, sitio: string): void;
   busquedaNueva(b: NuevaBusqueda, sitio: string, id?: number): void;
   mejoraLista(a: AvisoAdmin, p: PropuestaMejora, sitio: string): void;
+  /** El dueño cambió o pidió algo con su link privado (mio.ts). */
+  cambioDueno(texto: string): void;
 }
 
 const corto = (s: string, n = 120): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -104,10 +106,11 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
     avisoNuevo: (a, id, sitio) => mandar(textoAvisoNuevo(a, id, sitio)),
     busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), id, b.permiso ? undefined : "Me dijo que sí · Publicar"),
     mejoraLista: (a, p, sitio) => mandar(textoMejoraLista(a, p, sitio)),
+    cambioDueno: (texto) => mandar(texto),
   };
 }
 
-const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {} };
+const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {}, cambioDueno: () => {} };
 
 /** Saca el token aunque la variable traiga texto de más (por ejemplo, si se pegó "TELEGRAM_BOT_TOKEN=..." con otras líneas). */
 export function tokenDe(valor: string): string {

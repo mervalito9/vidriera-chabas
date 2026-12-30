@@ -22,6 +22,24 @@ export function leerRuta(hash: string): Ruta {
   return { nombre: nombre || "inicio", param };
 }
 
+/**
+ * El link privado del dueño (#mi-aviso--<llave>): apenas se abre, la llave sale de la dirección y queda solo en esta pestaña.
+ * Así no se copia ni se comparte sin querer, y ninguna medición la ve: se escucha antes que nadie (captura, al cargar app.js).
+ */
+const LLAVE = "vidriera-llave-aviso";
+let llave = "";
+export const llaveDueno = (): string => { if (!llave) try { llave = sessionStorage.getItem(LLAVE) ?? ""; } catch { /* sin almacenamiento */ } return llave; };
+function guardarLlave(): void {
+  const m = /^#mi-aviso--([^#]*)$/.exec(window.location.hash);
+  if (!m) return;
+  llave = m[1] ?? "";
+  try { sessionStorage.setItem(LLAVE, llave); } catch { /* queda en memoria */ }
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#mi-aviso`);
+}
+guardarLlave();
+window.addEventListener("popstate", guardarLlave, true);
+window.addEventListener("hashchange", guardarLlave, true);
+
 /** La ruta de la dirección actual: el "#" manda; sin "#", /a/12 es el aviso 12 (así lo comparte la gente y lo lee Google). */
 const DE_SERVIDOR = /^\/a\/(\d{1,9})\/?$/;
 export function rutaActual(): Ruta {

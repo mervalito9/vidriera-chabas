@@ -7,7 +7,7 @@ import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, AccionDueno, MiAviso, PanelDuenos, PedidoPorAvisar, EstadoCopias, PlanLimpieza } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -22,7 +22,7 @@ export class ErrorApi extends Error {
 /** Se lanza cuando no hay backend: la página ofrece mandar los datos por WhatsApp. */
 export class SinServidor extends Error { constructor() { super("El sitio no respondió. Probá de nuevo en un momento."); } }
 
-async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}): Promise<T> {
   let res: Response;
   const rapido = metodo === "GET" || ruta.includes("/contacto");
   const llamar = () => fetch(`/api/${ruta}`, {
@@ -30,7 +30,7 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
       // Con señal muy mala no queda esperando para siempre (publicar no: sube fotos y puede tardar).
       ...(rapido && "timeout" in AbortSignal ? { signal: AbortSignal.timeout(20_000) } : {}),
       credentials: "same-origin",
-      headers: cuerpo === undefined ? { "x-vidriera": "1" } : { "x-vidriera": "1", "content-type": "application/json" },
+      headers: cuerpo === undefined ? { "x-vidriera": "1", ...extra } : { "x-vidriera": "1", "content-type": "application/json", ...extra },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     });
   try {
@@ -208,6 +208,13 @@ export async function pedirDemanda(): Promise<Demanda> {
   return (await conServidor()) ? pedir<Demanda>("GET", "demanda").catch(() => ({})) : {};
 }
 
+// ---------- el dueño, con su link privado ----------
+/** La llave va en una cabecera: nunca en la dirección (quedaría en los registros). */
+export const mio = {
+  ver: (llave: string) => pedir<MiAviso>("GET", "mio", undefined, { "x-llave": llave }),
+  cambiar: (llave: string, accion: AccionDueno, valor?: unknown, confirmo = false) => pedir<MiAviso>("POST", "mio", { accion, valor, confirmo }, { "x-llave": llave }),
+};
+
 // ---------- panel ----------
 export const admin = {
   entrar: (clave: string) => pedir<{ ok: boolean }>("POST", "admin/login", { clave }),
@@ -228,6 +235,10 @@ export const admin = {
   cambiarBusqueda: (id: number, c: { publica?: boolean; titulo?: string; detalle?: string; directo?: boolean; conPermiso?: boolean }) => pedir<{ ok: boolean }>("PATCH", `admin/busquedas/${id}`, c),
   porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
   marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
+  duenos: () => pedir<PanelDuenos>("GET", "admin/dueno"),
+  crearLinkDueno: (id: number, vence: boolean) => pedir<{ url: string; wa: string }>("POST", `admin/dueno/${id}`, { vence }),
+  anularLinkDueno: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/dueno/${id}`),
+  resolverDueno: (cambio: number, accion: "deshacer" | "listo") => pedir<{ ok: boolean }>("PATCH", `admin/dueno/${cambio}`, { accion }),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
   copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
   copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),
