@@ -64,7 +64,7 @@ export function Privacidad() {
       <h2>Qué se ve en tu aviso</h2>
       <p>Tu primer nombre o el de tu negocio, como «Publica: …». Tu WhatsApp no aparece escrito en la página, pero lo recibe quien toca «Consultar por WhatsApp». Lo que escribas en la descripción lo ve todo el mundo.</p>
       <h2>Quién más los recibe</h2>
-      <p>No vendemos tus datos. Para funcionar usamos servicios de otras empresas, que pueden estar en otros países: el servidor donde está la página (Railway); Telegram, por donde nos llega cada aviso o pedido con tu nombre y tu número, y los cambios que hagas con tu link privado; y herramientas de inteligencia artificial que nos ayudan a ordenar y revisar los avisos, que pueden recibir los datos del aviso, lo que escribiste y las fotos.</p>
+      <p>No vendemos tus datos. Para funcionar usamos servicios de otras empresas, que pueden estar en otros países: el servidor donde está la página (Railway); WhatsApp, cuando te escribimos por tu aviso o tu pedido; Telegram, por donde nos llega cada aviso o pedido con tu nombre y tu número, y los cambios que hagas con tu link privado; y herramientas de inteligencia artificial que nos ayudan a ordenar y revisar los avisos, que pueden recibir los datos del aviso, lo que escribiste y las fotos.</p>
       <h2>En tu celular</h2>
       <p>Los favoritos, los avisos que viste, los que consultaste y el aviso que estés cargando quedan guardados en tu navegador, solo en ese celular. El aviso a medio cargar se borra cuando lo mandás o a los 7 días.</p>
       <h2>Cookies y estadísticas</h2>

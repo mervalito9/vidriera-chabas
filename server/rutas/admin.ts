@@ -9,6 +9,7 @@ import { validarAviso, validarBusquedaPublica } from "../../shared/validar.ts";
 import * as actividad from "../actividad.ts";
 import { claveCorrecta, cerrarSesion, esAdmin, exigirAdmin, iniciarSesion } from "../auth.ts";
 import { MAX_CON_FOTOS, MAX_JSON } from "../config.ts";
+import { marcar } from "../avisarDueno.ts";
 import * as datos from "../db.ts";
 import { FOTOS_DIR } from "../db.ts";
 import * as estad from "../estad.ts";
@@ -153,11 +154,25 @@ async function avisos(p: Pedido): Promise<boolean> {
     json(res, metodo === "POST" ? 202 : 200, { revision: datos.obtenerAdmin(id)?.revision ?? null });
     return true;
   }
+  // Felipe ya le avisó al dueño que está publicado (o no hace falta).
+  if (resto[3] === "avisado" && resto.length === 4 && metodo === "POST") {
+    const { accion } = (await leerJson(req, MAX_JSON)) as { accion?: unknown };
+    if (accion !== "avisado" && accion !== "descartado") throw new ErrorHttp(400, "Pedido inválido.");
+    if (!marcar(id, accion)) throw new ErrorHttp(404, "No encontrado.");
+    json(res, 200, { ok: true });
+    return true;
+  }
   if (resto.length > 3) return false;
   if (metodo === "PATCH") {
     const c = (await leerJson(req, MAX_JSON)) as Record<string, unknown>;
     // Un aviso al que la limpieza (limpieza.ts) le sacó los datos no puede volver a salir: nadie podría contactar.
     if ((c.renovar === true || c.estado === "publicado") && datos.obtenerAdmin(id)?.telefono === "") throw new ErrorHttp(409, "Este aviso no tiene WhatsApp. Cargáselo con Editar antes de publicarlo.");
+    // `desde`: el estado que Felipe tenía en pantalla. Una lista vieja no puede volver a publicar algo que ya se vendió o se ocultó.
+    if (typeof c.desde === "string") {
+      const a = datos.obtenerAdmin(id);
+      if (a && a.estado === c.estado) { json(res, 200, a); return true; } // tocó dos veces
+      if (a && a.estado !== c.desde) throw new ErrorHttp(409, "Este aviso cambió mientras lo mirabas. Ya actualicé la lista: fijate cómo quedó.");
+    }
     const aviso = datos.actualizarAviso(id, {
       estado: ESTADOS.includes(c.estado as Estado) ? (c.estado as Estado) : undefined,
       renovar: c.renovar === true,

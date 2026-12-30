@@ -74,7 +74,7 @@ function primeraVez(fecha: string, marca: string): boolean {
 const sumarSt = db.prepare("INSERT INTO estad (fecha, clave, valor) VALUES (?, ?, 1) ON CONFLICT (fecha, clave) DO UPDATE SET valor = valor + 1");
 const sumar = (fecha: string, ...claves: string[]) => { for (const c of claves) sumarSt.run(fecha, c.slice(0, 80)); };
 
-const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio", pedido: "Pedido avisado",
+const ORIGENES: Record<string, string> = { wa: "WhatsApp", ig: "Instagram", fb: "Facebook", redes: "Redes (tarjeta)", qr: "Cartel / QR", tg: "Telegram", estado: "Estado de WhatsApp", canal: "Canal de WhatsApp", grupo: "Grupos de Facebook", radio: "Radio", pedido: "Pedido avisado", dueno: "Compartido por el dueño",
   // utm_source de los asistentes, ya sin puntos (limpiarMarca)
   chatgpt: "ChatGPT", chatgptcom: "ChatGPT", openai: "ChatGPT", openaicom: "ChatGPT", perplexity: "Perplexity", perplexityai: "Perplexity", gemini: "Gemini", copilot: "Copilot", claude: "Claude", claudeai: "Claude" };
 /** Buscadores y asistentes por la página anterior. Los asistentes van antes: gemini.google.com y copilot.microsoft.com no son el buscador. */

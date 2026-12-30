@@ -512,3 +512,8 @@ input[type=password] { width: 100%; min-height: 52px; padding: 12px 14px; border
 .pn-dueno[open] { display: grid; gap: 12px; }
 .pn-dueno p, .pn-dueno h2 { margin: 0; overflow-wrap: anywhere; }
 .pn-dueno::backdrop { background: rgba(23,21,15,.5); }
+
+/* «Avisarle a Laura» que su aviso ya está publicado */
+.pn-avisarle { display: grid; gap: 4px; justify-items: start; }
+.pn-avisarle p { margin: 0; }
+.pn-avisarle .pn-linkbtn { min-height: 44px; }

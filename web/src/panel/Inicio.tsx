@@ -10,7 +10,7 @@ import { mini, fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { DIAS_SE_BUSCAN } from "../../../shared/config.ts";
-import { CambiosDuenos, LinkDueno } from "./Dueno.tsx";
+import { CambiosDuenos, FaltaAvisarles, LinkDueno } from "./Dueno.tsx";
 import { PorAvisar } from "./PorAvisar.tsx";
 import { Confirmar, I, Ico, LoQueVeo, diasHasta, esNueva, type Accion } from "./comunes.tsx";
 
@@ -87,6 +87,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
       </section>
 
       {paraDueno && <LinkDueno a={paraDueno} vence onCerrar={() => setParaDueno(null)} />}
+      {avisos && <FaltaAvisarles avisos={avisos} accion={accion} />}
       <CambiosDuenos accion={accion} />
 
       <PorAvisar />

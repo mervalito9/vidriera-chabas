@@ -84,6 +84,7 @@ export async function servirSitio(req: IncomingMessage, res: ServerResponse, url
   if (paginaCategoria(req, res, ruta, marcaDeEntrada(url.searchParams))) return;
   if (ruta === "/material.json" && feedMaterial(req, res, url.searchParams.get("k") ?? "", url.searchParams.get("publica") ?? "")) return;
   if (/^\/material\/\d{1,9}-(posteo|historia)\.jpg$/.test(ruta) && servirArchivo(res, MATERIAL_DIR, ruta.slice("/material".length), "public, max-age=300")) return;
+  if (ruta.startsWith("/fotos/") && url.searchParams.has("og") && await servirMini(res, ruta.slice("/fotos/".length), "og")) return;
   if (ruta.startsWith("/fotos/") && url.searchParams.has("w") && await servirMini(res, ruta.slice("/fotos/".length), Number(url.searchParams.get("w")))) return;
   if (ruta.startsWith("/fotos/") && servirArchivo(res, FOTOS_DIR, ruta.slice("/fotos".length), "public, max-age=31536000, immutable")) return;
   if (ruta === "/" || ruta === "/index.html") {

@@ -8,6 +8,8 @@ import type { AvisoAdmin, NuevoAviso } from "../../shared/tipos.ts";
 import { validarAviso } from "../../shared/validar.ts";
 import * as datos from "../db.ts";
 import { FOTOS_DIR } from "../db.ts";
+import { botonesDe } from "../autopublicar.ts";
+import { notificar } from "../notificar.ts";
 import { borrarFotos, sinMetadatosJpeg } from "../imagenes.ts";
 import { leerFotos } from "../mejorar.ts";
 import type { AccesoSitio, CambiosAviso } from "./agente.ts";
@@ -98,8 +100,15 @@ export function crearAccesoSitio(urlSitio: string): AccesoSitio {
         if (!r.ok) return `error: ${r.errores.map((x) => x.msg).join("; ")}`;
         datos.editarAviso(id, r.valor, datos.archivosDe(id));
       }
-      if (reservado !== undefined || estado !== undefined) datos.actualizarAviso(id, { reservado, estado });
+      // Lo que manda la gente lo lee este asistente, y un texto tramposo podría pedirle que lo publique: la primera vez lo publica Felipe, con un botón.
+      const conBoton = estado === "publicado" && (a.estado === "pendiente" || a.estado === "rechazado") && !datos.fuePublicado(id);
+      const estadoNuevo = conBoton ? undefined : estado;
+      if (reservado !== undefined || estadoNuevo !== undefined) datos.actualizarAviso(id, { reservado, estado: estadoNuevo });
       const nuevo = datos.obtenerAdmin(id);
+      if (conBoton) {
+        if (a.estado === "pendiente") void notificar.decision(`Para publicar el n.° ${id}, «${nuevo?.titulo ?? a.titulo}», tocá el botón.`, botonesDe(id));
+        return a.estado === "rechazado" ? "falta: está rechazado. Para publicarlo, Felipe tiene que hacerlo desde el panel." : "falta: NO está publicado. Los avisos que manda la gente salen solo si Felipe toca el botón «Publicar», que ya le mandé en otro mensaje. Decíselo.";
+      }
       return `ok: ${JSON.stringify(nuevo ? resumen(nuevo, urlSitio) : { id })}`;
     },
 

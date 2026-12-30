@@ -12,9 +12,11 @@
 //   db.ts            SQLite · estad.ts y actividad.ts: mediciones · auth.ts: sesión del panel
 //   revision.ts      revisa cada aviso que manda la gente (reglas, fotos e IA) y le aconseja a Felipe; él decide
 //   autopublicar.ts  botones de Telegram, y la publicación automática, apagada (solo con AUTOPUBLICAR=1); filtroAuto.ts: las reglas
+//   avisarDueno.ts   le avisa a quien lo mandó que ya está publicado: con un toque de Felipe, o solo (AVISAR_PUBLICADO=1)
 //   dolar.ts         dólar de referencia para comparar precios en USD y en $
 import "./rescate.ts"; // va primero: puede cambiar la base antes de que se abra
 import { iniciarConfirmaciones, webhookWA } from "./confirmacionWA.ts";
+import { entregas, iniciarAvisarDueno } from "./avisarDueno.ts";
 import { iniciarAutopublicar, recibirMensajes } from "./autopublicar.ts";
 import { db } from "./db.ts";
 import { createServer } from "node:http";
@@ -51,7 +53,7 @@ const servidor = createServer(async (req, res) => {
   actividad.medirPedido(req, res, url.pathname);
   try {
     const metodo = req.method ?? "GET";
-    if (url.pathname === "/api/whatsapp/webhook") return await webhookWA(db, req, res, url, recibirMensajes);
+    if (url.pathname === "/api/whatsapp/webhook") return await webhookWA(db, req, res, url, recibirMensajes, entregas);
     if (url.pathname.startsWith("/api/")) {
       if (metodo !== "GET") exigirMismoOrigen(req);
       const resto = url.pathname.split("/").filter(Boolean).slice(1); // sin "api"
@@ -85,6 +87,7 @@ servidor.listen(PUERTO, () => {
   retomarMejoras();
   iniciarAutopublicar();
   iniciarRevision();
+  iniciarAvisarDueno();
   cargarBusquedasIniciales();
   if (process.env.NODE_ENV !== "test") setTimeout(() => void prepararMinis().catch((e) => console.error("minis:", e)), 5_000).unref();
   iniciarConfirmaciones(db);

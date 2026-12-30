@@ -176,6 +176,25 @@ CREATE TABLE IF NOT EXISTS revisiones (
   listo     INTEGER,
   avisado   INTEGER                        -- cuándo salió el Telegram: uno solo por aviso
 );
+-- Avisarle a quien lo mandó que ya está publicado (avisarDueno.ts). Una fila por aviso, y no se vuelve a crear: se avisa una vez.
+-- Sin clave foránea, como mio_links: así se puede restaurar una copia vieja.
+CREATE TABLE IF NOT EXISTS avisar_dueno (
+  aviso     INTEGER PRIMARY KEY,
+  estado    TEXT NOT NULL,                 -- 'falta' | 'enviando' | 'enviado' (la API) | 'avisado' (Felipe) | 'descartado'
+  creado    INTEGER NOT NULL,              -- cuándo se publicó por primera vez
+  hecho     INTEGER,
+  intentos  INTEGER NOT NULL DEFAULT 0,
+  proximo   INTEGER NOT NULL DEFAULT 0,
+  mensaje   TEXT NOT NULL DEFAULT '',      -- el id que da WhatsApp, para saber si se entregó
+  detalle   TEXT NOT NULL DEFAULT '',      -- por qué no salió solo
+  contado   INTEGER NOT NULL DEFAULT 0     -- 1 = Felipe ya sabe que no salió
+);
+-- Con un disparador vale para todos los caminos por los que Felipe publica. Solo los del formulario público (tienen «verificaciones»).
+CREATE TRIGGER IF NOT EXISTS avisar_publicado AFTER UPDATE OF estado ON avisos
+WHEN NEW.estado = 'publicado' AND OLD.estado IN ('pendiente', 'rechazado') AND NEW.ejemplo = 0 AND NEW.telefono <> '' AND EXISTS (SELECT 1 FROM verificaciones WHERE aviso = NEW.id) BEGIN
+  INSERT OR IGNORE INTO avisar_dueno (aviso, estado, creado) VALUES (NEW.id, 'falta', CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+CREATE TRIGGER IF NOT EXISTS avisar_borrado AFTER DELETE ON avisos BEGIN DELETE FROM avisar_dueno WHERE aviso = OLD.id; END;
 `);
 
 type Fila = Record<string, unknown>;
@@ -322,6 +341,16 @@ function leerRevision(id: number): Revision | null {
   } catch { return null; }
 }
 
+/** ¿El sitio le va a avisar solo? Lo pone avisarDueno.ts. */
+export const alDueno: { saleSolo: (id: number) => boolean } = { saleSolo: () => false };
+function leerAlDueno(id: number): AvisoAdmin["alDueno"] {
+  const f = db.prepare("SELECT estado, hecho, detalle FROM avisar_dueno WHERE aviso = ?").get(id) as Fila | undefined;
+  if (!f) return null;
+  return { estado: alDueno.saleSolo(id) ? "saliendo" : (f.estado === "enviando" ? "falta" : f.estado) as NonNullable<AvisoAdmin["alDueno"]>["estado"], cuando: f.hecho ? new Date(num(f.hecho)).toISOString() : null, detalle: str(f.detalle) };
+}
+/** ¿Felipe ya lo publicó alguna vez? */
+export const fuePublicado = (id: number): boolean => !!db.prepare("SELECT 1 FROM avisos WHERE id = ? AND publicado_en IS NOT NULL").get(id);
+
 function aAdmin(f: Fila): AvisoAdmin {
   const verificado = confirmoPorCodigo(num(f.id), str(f.telefono));
   return {
@@ -331,6 +360,7 @@ function aAdmin(f: Fila): AvisoAdmin {
     ...(verificado === undefined ? {} : { telefonoVerificado: verificado }),
     mejora: leerMejora(f.mejora),
     revision: leerRevision(num(f.id)),
+    alDueno: leerAlDueno(num(f.id)),
     nombre: str(f.nombre),
     telefono: str(f.telefono),
     vistas: num(f.vistas),

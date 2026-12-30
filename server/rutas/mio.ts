@@ -1,10 +1,11 @@
 // El link privado del dueño (/api/mio, con la llave en la cabecera x-llave) y su parte en el panel (/api/admin/dueno).
+import { mensajePrivado } from "../../shared/avisoPublicado.ts";
 import { linkWA } from "../../shared/whatsapp.ts";
 import { exigirAdmin } from "../auth.ts";
 import { sitioDe } from "../config.ts";
 import { obtenerAdmin } from "../db.ts";
 import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
-import { anularLinkDueno, avisoDeLlave, cambiarMio, crearLinkDueno, deshacerCambio, marcarListo, mensajePublicado, panelDuenos, verMiAviso } from "../mio.ts";
+import { anularLinkDueno, avisoDeLlave, cambiarMio, crearLinkDueno, deshacerCambio, marcarListo, panelDuenos, verMiAviso } from "../mio.ts";
 import { notificar } from "../notificar.ts";
 import { idDe, type Rutas } from "./comun.ts";
 
@@ -42,14 +43,13 @@ export const rutasMio: Rutas = async (p) => {
   if (!a2) return false;
   const id = idDe(a2);
   if (metodo === "POST") {
-    const { vence, nuevo } = (await leerJson(req, MAX)) as { vence?: unknown; nuevo?: unknown };
+    const { vence } = (await leerJson(req, MAX)) as { vence?: unknown };
     const url = crearLinkDueno(id, sitioDe(req));
     const a = obtenerAdmin(id)!;
-    const nombre = a.nombre.trim().split(/\s+/)[0] ?? "";
-    const sigue = a.operacion === "alquiler" ? "sigue en alquiler" : "sigue en venta";
-    const mensaje = nuevo === true ? mensajePublicado(a, `${sitioDe(req)}/a/${id}`, url) : `Hola${nombre ? ` ${nombre}` : ""}! Soy Felipe, de Vidriera Chabás. ${vence === true
-      ? `Tu aviso «${a.titulo}» está por vencer. Si ${sigue}, renovalo desde este link. Si no, marcalo ahí mismo:`
-      : `Con este link manejás vos tu aviso «${a.titulo}»: ves cuántos lo miraron, cambiás el precio o lo marcás ${a.operacion === "alquiler" ? "alquilado" : "vendido"}.`}\n${url}\nEs solo tuyo: no lo reenvíes, porque quien lo tenga puede cambiar el aviso.`;
+    const nombre = a.nombre.trim().split(/\s+/)[0] ?? "", hola = `Hola${nombre ? ` ${nombre}` : ""}! Soy Felipe, de Vidriera Chabás. `;
+    const mensaje = hola + (vence === true
+      ? `Tu aviso «${a.titulo}» está por vencer. Si ${a.operacion === "alquiler" ? "sigue en alquiler" : "sigue en venta"}, renovalo desde este link. Si no, marcalo ahí mismo:\n${url}\nEs solo tuyo: no lo reenvíes, porque quien lo tenga puede cambiar el aviso.`
+      : mensajePrivado(a, url));
     json(res, 201, { url, wa: linkWA(a.telefono, mensaje) });
     return true;
   }

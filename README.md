@@ -117,6 +117,23 @@ Los textos están en `shared/guias.ts` y las dibuja `server/guias.ts`. Cada dato
 
 `server/autopublicar.ts`. Solo existe si el servidor tiene `AUTOPUBLICAR=1`; el panel no lo puede prender. La persona manda un código por WhatsApp desde el número del aviso y, si no hay dudas y la revisión dio verde, sale solo. Para recibir alcanza con `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_WEBHOOK_VERIFY`. No manda ningún WhatsApp. Antes de prenderlo hay que cambiar los textos legales, que dicen que decide una persona.
 
+### Avisarle a quien lo mandó que ya está publicado
+
+`server/avisarDueno.ts` y `shared/avisoPublicado.ts`. Al publicar, Telegram y el panel ofrecen «Avisarle a {nombre}»: abre WhatsApp con el mensaje escrito y Felipe lo manda. Lleva solo el link público (`/a/N?de=dueno`, se ve en Estadísticas como «Compartido por el dueño»). El link privado va siempre en otro mensaje. Inicio del panel muestra a quién falta avisarle.
+
+**Automático (apagado).** Con `AVISAR_PUBLICADO=1` y las variables de `.env.example` sale por la API oficial de WhatsApp, a los dos minutos de publicarse, una sola vez por aviso y solo a los del formulario. Si Meta lo rechaza o no contesta, no se repite: le toca a Felipe y se lo dice por Telegram. El número de la API no puede ser el mismo que Felipe usa en su app de WhatsApp sin configurarlo aparte, y las respuestas que lleguen ahí no las lee nadie: por eso la plantilla da el número de Felipe.
+
+Plantilla para cargar en Meta (WhatsApp Manager → Plantillas). Nombre: `aviso_publicado`. Categoría: **Utilidad**. Idioma: Español (ARG), `es_AR`. Sin encabezado, pie ni botones. Cuerpo:
+
+```
+Hola {{1}}! Soy Felipe, de Vidriera Chabás. Tu aviso «{{2}}» ya está publicado:
+{{3}}
+
+Compartí ese link en tu estado de WhatsApp y en tus grupos. Si hay que corregir algo o ya no está disponible, escribime al 3464 62-6380.
+```
+
+Ejemplos que pide Meta: `Laura` · `Volkswagen Gol Trend 2015` · `https://vidrierachabas.ar/a/12?de=dueno`. Meta puede pasarla a Marketing, que cuesta más: si pasa, sacá «Compartí ese link en tu estado de WhatsApp y en tus grupos.» y cargala de nuevo. Webhook: el mismo `/api/whatsapp/webhook`, campo `messages`.
+
 ### Confirmación automática de avisos por WhatsApp
 
 En Meta, registrar el número emisor en WhatsApp Business Platform y aprobar una plantilla con un parámetro en el cuerpo (título del aviso) y dos respuestas rápidas en este orden:

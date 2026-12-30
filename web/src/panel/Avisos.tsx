@@ -154,7 +154,7 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
 
 /** En rojo pregunta antes de publicar. */
 function Aprobar({ a, texto, clase, accion }: { a: AvisoAdmin; texto: string; clase: string; accion: Accion }) {
-  const publicar = () => void accion(() => admin.cambiar(a.id, { estado: "publicado" }));
+  const publicar = () => void accion(() => admin.cambiar(a.id, { estado: "publicado", desde: "pendiente" }));
   return a.revision?.estado === "lista" && a.revision.color === "rojo"
     ? <Confirmar texto={texto} clase={clase} pregunta="¿Publicarlo igual?" onSi={publicar} />
     : <button type="button" className={clase} onClick={publicar}>{texto}</button>;

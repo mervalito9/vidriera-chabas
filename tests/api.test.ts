@@ -274,6 +274,12 @@ test("estadísticas: cuenta una vez por persona y día, sin robots ni el panel",
   assert.deepEqual([adm.vistas, adm.contactos], [2, 1]);
   // Sin sesión, no se ven
   assert.equal((await fetch(`${URL_BASE}/api/admin/estadisticas`)).status, 401);
+  // Una lista vieja del panel no vuelve a publicar algo que ya se vendió, y tocar dos veces no molesta.
+  const cambiar = async (c: object) => (await fetch(`${URL_BASE}/api/admin/avisos/${id}`, { method: "PATCH", headers: { ...H, cookie }, body: JSON.stringify(c) })).status;
+  assert.equal(await cambiar({ estado: "publicado", desde: "pendiente" }), 200);
+  assert.equal(await cambiar({ estado: "vendido" }), 200);
+  assert.equal(await cambiar({ estado: "publicado", desde: "pendiente" }), 409);
+  assert.equal(await cambiar({ estado: "publicado", desde: "vendido" }), 200);
 });
 
 test("sitio: comprime, 404 con diseño y vista previa de WhatsApp con links completos", async () => {
@@ -287,6 +293,12 @@ test("sitio: comprime, 404 con diseño y vista previa de WhatsApp con links comp
   const id = lista.avisos[0].id;
   const html = await (await fetch(`${URL_BASE}/a/${id}?de=wa`, { headers: { "x-forwarded-proto": "https", "x-forwarded-host": "vidrierachabas.ar" } })).text();
   assert.match(html, /og:image" content="https:\/\/vidrierachabas\.ar\//);
+  const og = /og:image" content="https:\/\/vidrierachabas\.ar(\/fotos\/[^"]+\?og=1)"/.exec(html)?.[1];
+  if (og) {
+    const f = await fetch(URL_BASE + og);
+    assert.equal(f.headers.get("content-type"), "image/jpeg");
+    assert.ok((await f.arrayBuffer()).byteLength < 300_000);
+  }
   // La misma página para personas y para Google: con el contenido adentro, sin saltar a otra y sin noindex en los avisos reales.
   assert.doesNotMatch(html, /http-equiv="refresh"/);
   assert.match(html, /<h1>[^<]+<\/h1>/);

@@ -1,5 +1,5 @@
 // Bloque "Para redes" de cada aviso: vista previa de la historia y el posteo, botones para bajarlos y los textos.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AvisoPublico } from "../../../shared/tipos.ts";
 import { mensajeError } from "./comunes.tsx";
 import { guardarImagen, imagenRedes, motivoSinRedes, textoAnuncio, textoHistoria, textoPosteo, type Formato, type ImagenRedes } from "./redes.ts";
@@ -7,7 +7,7 @@ import { guardarImagen, imagenRedes, motivoSinRedes, textoAnuncio, textoHistoria
 type Estado = { tipo: "armando" } | { tipo: "listo"; imagenes: Record<Formato, ImagenRedes & { url: string }> } | { tipo: "error"; mensaje: string };
 
 /** `link`: el que va en la historia (por defecto, el del aviso marcado como Instagram). */
-export function RedesDialogo({ a, onCerrar, recienPublicado, onAvisar, link: linkDado }: { a: AvisoPublico & { estado?: string }; onCerrar: () => void; recienPublicado?: boolean; onAvisar?: () => void; link?: string }) {
+export function RedesDialogo({ a, onCerrar, recienPublicado, avisar: avisarle, link: linkDado }: { a: AvisoPublico & { estado?: string }; onCerrar: () => void; recienPublicado?: boolean; avisar?: ReactNode; link?: string }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const motivo = motivoSinRedes(a);
   const [estado, setEstado] = useState<Estado>({ tipo: "armando" });
@@ -51,7 +51,7 @@ export function RedesDialogo({ a, onCerrar, recienPublicado, onAvisar, link: lin
         </div>
         {motivo && <p className="pn-redes-motivo" role="alert">{motivo} Las imágenes no se pueden bajar.</p>}
         {estado.tipo === "error" && <p className="pn-redes-motivo" role="alert">{estado.mensaje}</p>}
-        {onAvisar && <button type="button" className="pn-btn pn-btn-line" onClick={onAvisar}>Avisarle al dueño que ya salió</button>}
+        {avisarle}
         <div className="pn-redes-previas">
           {(["historia", "posteo"] as const).map((f) => (
             <figure key={f} className={`pn-redes-previa ${f}`}>

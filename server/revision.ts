@@ -215,12 +215,31 @@ async function revisarCoherencia(a: AvisoAdmin, preguntar: Preguntar): Promise<P
   if (archivos.length && !imagenes.length) return paso("coherencia", [p("no se pudo", "No pude abrir las fotos para compararlas con el texto")]);
   const r = await preguntar({ sistema: SISTEMA_COHERENCIA, nombre: "revisar_aviso", descripcion: "Devuelve lo que no cierra del aviso.", esquema: ESQUEMA_COHERENCIA, maxTokens: 1500, contenido: [armarPedido(a), ...imagenes] });
   if (!Array.isArray(r.puntos)) throw new Invalida("la respuesta no se entiende");
-  return paso("coherencia", r.puntos.slice(0, 6).map((x) => {
+  const rotas = archivos.length - imagenes.length / 2;
+  return paso("coherencia", [...(rotas ? [p("no se pudo", `No pude abrir ${rotas} de las fotos para compararlas con el texto`)] : []), ...r.puntos.slice(0, 6).map((x) => {
     const h = obj(x), c = EN_CONJUNTO[String(h?.que)], s = String(h?.seguridad);
     if (!h || !c || !SEGURO.has(s)) throw new Invalida("la respuesta no se entiende");
     const nombre = { no_coincide: "Algo no coincide", estafa: "Tiene señales de estafa", prohibido: "Parece algo que no se puede publicar", discrimina: "Puede discriminar a alguien", terceros: "Tiene datos de otra persona", ordenes: "Intenta darle órdenes a la IA", otro: "Para mirar" }[String(h.que)];
     return p(nivelDe(c[0], s), `${nombre}${dudas(s)}${frase(h.detalle) ? `: ${frase(h.detalle)}` : ""}`);
-  }));
+  })]);
+}
+
+/** Lo que le llamó la atención a la IA que ordena el texto entra como «mirar»: nunca queda verde con una alerta sin contar. */
+function conAlertas(a: AvisoAdmin, pasos: Partial<Record<Clave, PasoRevision>>): boolean {
+  const c = pasos.coherencia, m = a.mejora;
+  if (!c || m?.estado !== "lista" || !m.propuesta) return false;
+  const l = m.propuesta.alertas, nuevos = (l ? l.map((x) => p("mirar", `Al ordenarlo, la IA avisó: ${frase(x) || "algo que no supo explicar"}`)) : [p("no se pudo", "La IA que ordena no dijo si vio algo raro")]).filter((x) => !c.puntos.some((y) => y.texto === x.texto));
+  if (nuevos.length) pasos.coherencia = paso("coherencia", [...c.puntos, ...nuevos]);
+  return nuevos.length > 0;
+}
+/** El texto ordenado llegó cuando la revisión ya estaba cerrada (tardó, o Felipe pidió ordenarlo de nuevo). */
+export function sumarAlertas(id: number): void {
+  const f = db.prepare("SELECT * FROM revisiones WHERE aviso = ?").get(id), a = datos.obtenerAdmin(id);
+  if (!f || f.estado !== "lista" || !a || a.estado !== "pendiente") return;
+  const pasos = JSON.parse(String(f.pasos)) as Partial<Record<Clave, PasoRevision>>, era = a.revision?.color;
+  if (!conAlertas(a, pasos)) return;
+  // Si el Telegram ya había dicho «Listo para publicar», eso dejó de ser cierto: se manda de nuevo. Es el único caso.
+  db.prepare("UPDATE revisiones SET pasos = ?, listo = CASE WHEN ? THEN ? ELSE listo END, avisado = CASE WHEN ? THEN NULL ELSE avisado END WHERE aviso = ?").run(JSON.stringify(pasos), era === "verde" && !f.pedida ? 1 : 0, entorno.ahora(), era === "verde" && !f.pedida ? 1 : 0, id);
 }
 
 // ---------- El recorrido ----------
@@ -290,6 +309,8 @@ async function avanzar(id: number): Promise<void> {
   // El mensaje lleva el texto ordenado: se lo espera un poco. Cuando termina, avisa mejoras.ts.
   const m = datos.obtenerAdmin(id)?.mejora, ordenando = !!entorno.preguntar && !f.pedida && (!m || m.estado === "trabajando"); // null = todavía en la fila
   if (ordenando && entorno.ahora() - Math.max(Number(f.creado), arranque) < ESPERA_TEXTO_MS) return;
+  const ahora = datos.obtenerAdmin(id);
+  if (ahora && conAlertas(ahora, hechos) && !vigente("pasos", JSON.stringify(hechos))) return;
   if (db.prepare("UPDATE revisiones SET estado = 'lista', listo = ? WHERE aviso = ? AND creado = ? AND estado = 'en curso'").run(entorno.ahora(), id, Number(f.creado)).changes) void auto.revisar(id);
 }
 

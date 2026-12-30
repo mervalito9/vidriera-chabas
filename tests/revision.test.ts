@@ -99,10 +99,12 @@ test("todo bien: verde, un solo Telegram con foto y botones, y no se publica has
   await tocar(m.botones[0]!.callback_data!);
   assert.equal(estado(id), "publicado");
   assert.equal(datos.obtenerAdmin(id)!.descripcion, "Anda bien, 120.000 km. No tiene deudas.");
-  // Al publicarse queda listo el mensaje para el dueño, con su link, que anda.
+  // Al publicarse queda listo el mensaje para el dueño, con el link público.
   const wa = decodeURIComponent(enviados.at(-1)!.botones[0]!.url!);
   assert.match(wa, new RegExp(`https://x\\.ar/a/${id}`));
-  assert.equal(mio.avisoDeLlave(/#mi-aviso--([0-9a-f]{48})/.exec(wa)![1]), id);
+  assert.doesNotMatch(wa, /mi-aviso/, "el privado va en otro mensaje");
+  await tocar(enviados.at(-1)!.botones.find((b) => b.callback_data?.startsWith("aviso:link:"))!.callback_data!);
+  assert.equal(mio.avisoDeLlave(/#mi-aviso--([0-9a-f]{48})/.exec(decodeURIComponent(enviados.at(-1)!.botones[0]!.url!))![1]), id);
 });
 
 test("las dos preguntas a la IA son independientes: ninguna ve lo que contestó la otra", async () => {

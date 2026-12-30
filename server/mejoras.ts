@@ -34,9 +34,9 @@ const cola = ASISTENTE_ACTIVO
       gastar,
       leer: (id) => {
         const aviso = datos.obtenerAdmin(id);
-        return aviso ? { aviso, fotos: leerFotos(FOTOS_DIR, datos.archivosDe(id)) } : null;
+        return aviso ? { aviso, fotos: leerFotos(FOTOS_DIR, datos.archivosDe(id).slice(0, 12)) } : null;
       },
-      guardar: (id, m) => { datos.guardarMejora(id, m); if (m.estado !== "trabajando") { void auto.revisar(id); void revision.seguir(id); } },
+      guardar: (id, m) => { datos.guardarMejora(id, m); if (m.estado !== "trabajando") { revision.sumarAlertas(id); void auto.revisar(id); void revision.seguir(id); } },
       // Los del formulario ya llegan en el mensaje de la revisión.
       avisar: (a, p) => { if (!auto.porDecidir(a.id) && !datos.obtenerAdmin(a.id)?.revision) notificar.mejoraLista(a, p, SITE_URL, auto.botonesDe(a.id)); },
     })

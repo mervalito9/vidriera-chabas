@@ -1,4 +1,5 @@
 // «Mi aviso»: lo que ve el dueño con su link privado (server/mio.ts). Sin cuenta ni clave; la llave no queda en la dirección (router.ts).
+import { linkParaCompartir } from "../../../shared/avisoPublicado.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WA_NUMERO, diasDeVigencia } from "../../../shared/config.ts";
 import { fmtFecha, fmtNum, soloDigitos } from "../../../shared/texto.ts";
@@ -64,7 +65,7 @@ function Manejar({ llave, inicial, wa }: { llave: string; inicial: Datos; wa: (t
       <section>
         <div className={`mio-cabeza${foto ? "" : " sin-foto"}`}>
           {foto && <img src={mini(foto, 200)} alt="" width={104} height={84} />}
-          <div><p><b>{a.titulo}</b></p><p className="mio-precio">{precioTexto(a)}</p>{visible && <a href={irAviso(a.id)}>Ver cómo se ve</a>}</div>
+          <div><p><b>{a.titulo}</b></p><p className="mio-precio">{precioTexto(a)}</p>{visible && <><a href={irAviso(a.id)}>Ver cómo se ve</a><br /><a href={`https://wa.me/?text=${encodeURIComponent(linkParaCompartir(window.location.origin, a.id))}`} target="_blank" rel="noopener noreferrer">Compartirlo por WhatsApp</a></>}</div>
         </div>
         <p className={`mio-estado${ojo ? " ojo" : ""}`}>{texto}</p>
         {a.puedeRenovar && <button type="button" className="btn btn-main" disabled={ocupado} onClick={() => void cambiar("renovar", undefined, "Listo, renovado.")}>{alq ? "Sigue en alquiler" : "Sigue en venta"}: renovar {diasDeVigencia(a.rubro)} días</button>}
@@ -108,7 +109,7 @@ function Manejar({ llave, inicial, wa }: { llave: string; inicial: Datos; wa: (t
       )}
 
       <Pedido a={a} ocupado={ocupado} cambiar={cambiar} wa={wa} />
-      <p className="small">Este link es solo tuyo: quien lo tenga puede cambiar el aviso. Para volver a entrar, tocalo donde lo guardaste.</p>
+      <p className="small">Este link es solo tuyo: quien lo tenga puede cambiar el aviso. Para que otros lo vean, usá «Compartirlo por WhatsApp». Para volver a entrar, tocalo donde lo guardaste.</p>
     </div>
   );
 }

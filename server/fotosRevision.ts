@@ -10,7 +10,11 @@ import { cargarSharp } from "./mini.ts";
 
 /** Se puede imitar en las pruebas (null = no está sharp). */
 export const herramientas = { sharp: cargarSharp };
-const LIMITE = { limitInputPixels: 40_000_000 };
+/** Las del formulario ya llegan achicadas. Una enorme abierta entera ocupa cientos de MB: esa queda como «no se pudo». */
+const LIMITE = { limitInputPixels: 25_000_000 };
+// Una foto por vez entre el que ordena y el que revisa, que andan a la par: el servidor es chico.
+let ultima: Promise<unknown> = Promise.resolve();
+const deAUna = <T>(f: () => Promise<T>): Promise<T> => { const r = ultima.then(f, f); ultima = r.catch(() => {}); return r; };
 
 /** PNG o WebP con varios cuadros: el segundo puede mostrar cualquier cosa. */
 export function animada(archivo: string): boolean {
@@ -23,7 +27,8 @@ export function animada(archivo: string): boolean {
 const LADO = 48, N = 20, IGUALES = 0.965;
 const RECORTES = [1, 0.95, 0.9, 0.85, 0.8];
 
-async function huella(archivo: string): Promise<string> {
+const huella = (archivo: string): Promise<string> => deAUna(() => sacarHuella(archivo));
+async function sacarHuella(archivo: string): Promise<string> {
   let b: Buffer;
   try { b = await readFile(join(FOTOS_DIR, archivo)); } catch { return ""; }
   const s = await herramientas.sharp();
@@ -136,7 +141,8 @@ export async function repetidas(id: number, archivos: string[]): Promise<Repetid
 // ---------- Calidad ----------
 export interface Calidad { chica: boolean; oscura: boolean; movida: boolean }
 /** null = no se pudo leer. Los límites son flojos a propósito: solo marca lo que se nota a simple vista. */
-export async function calidad(archivo: string): Promise<Calidad | null> {
+export const calidad = (archivo: string): Promise<Calidad | null> => deAUna(() => medir(archivo));
+async function medir(archivo: string): Promise<Calidad | null> {
   const s = await herramientas.sharp();
   if (!s) return null;
   try {
@@ -168,7 +174,8 @@ export async function paraIA(archivo: string, lado: number): Promise<FotoParaCla
     return !(await herramientas.sharp()) && tipo && b.length < 4_500_000 ? { media_type: tipo, data: b.toString("base64") } : null;
   } catch { return null; }
 }
-export async function achicar(b: Buffer, lado: number): Promise<Buffer | null> {
+export const achicar = (b: Buffer, lado: number): Promise<Buffer | null> => deAUna(() => hacerChica(b, lado));
+async function hacerChica(b: Buffer, lado: number): Promise<Buffer | null> {
   const s = await herramientas.sharp();
   if (!s) return null;
   try { return await s(b, LIMITE).rotate().flatten({ background: "#fff" }).resize(lado, lado, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 76 }).toBuffer(); } catch { return null; }

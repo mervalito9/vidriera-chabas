@@ -79,12 +79,6 @@ export function crearLinkDueno(avisoId: number, sitio = SITE_URL): string {
 
 /** ¿Ya se le hizo un link alguna vez? (Aunque Felipe lo haya anulado: no se crea otro solo.) */
 export const tuvoLink = (avisoId: number): boolean => !!db.prepare("SELECT 1 FROM mio_links WHERE aviso_id = ? UNION SELECT 1 FROM verificaciones WHERE aviso = ? AND link_dueno = 1").get(avisoId, avisoId);
-/** El «ya salió» que Felipe le manda al dueño. */
-export function mensajePublicado(a: { nombre: string; titulo: string; operacion: string }, aviso: string, link: string): string {
-  const nombre = a.nombre.trim().split(/\s+/)[0] ?? "";
-  return `Hola${nombre ? ` ${nombre}` : ""}! Soy Felipe, de Vidriera Chabás. Ya salió tu aviso «${a.titulo}»:\n${aviso}${link ? `\n\nCon este otro link lo manejás vos: cambiás el precio o lo marcás ${a.operacion === "alquiler" ? "alquilado" : "vendido"}.\n${link}\nEs solo tuyo: no lo reenvíes, porque quien lo tenga puede cambiar el aviso.` : ""}`;
-}
-
 export const anularLinkDueno = (avisoId: number): boolean => db.prepare("DELETE FROM mio_links WHERE aviso_id = ?").run(avisoId).changes > 0;
 
 /** De quién es la llave. null si no sirve (mal escrita, anulada, de un aviso rechazado o que el contacto desconoció): no se dice por qué. */

@@ -43,7 +43,7 @@ function indice(): string {
 
 interface Pagina { titulo: string; desc: string; canonica: string; imagen?: string; cabeza?: string; cuerpo: string; indexar?: boolean; estado?: number; cache?: string; datosWeb?: unknown; /** Página que no necesita la app (categorías): sin JavaScript, solo HTML y estilos. */ sinApp?: boolean }
 function mandar(res: ServerResponse, sitio: string, p: Pagina): void {
-  const imagen = p.imagen ?? `${sitio}/assets/img/og-vidriera-chabas.png`;
+  const imagen = p.imagen?.includes("/fotos/") ? `${p.imagen}?og=1` : p.imagen ?? `${sitio}/assets/img/og-vidriera-chabas.png`;
   const cabeza = [
     p.indexar === false ? `<meta name="robots" content="noindex,follow">` : "",
     `<meta name="twitter:card" content="summary_large_image">`, p.cabeza ?? "",

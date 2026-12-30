@@ -17,7 +17,7 @@ import { CargarSeccion, Editor } from "./Editor.tsx";
 import { Estadisticas } from "./Estadisticas.tsx";
 import { Inicio } from "./Inicio.tsx";
 import { RevisionAutomatica } from "./Revision.tsx";
-import { LinkDueno } from "./Dueno.tsx";
+import { AvisarDueno, LinkDueno } from "./Dueno.tsx";
 import { AlertaRespaldo, Respaldo } from "./Respaldo.tsx";
 
 // ---------- Armazón: menú + contenido ----------
@@ -62,17 +62,18 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
   // Apenas Felipe publica un aviso (aprobar, «Guardar y publicar» o cargar uno nuevo), se abren la historia y el posteo
   // listos para Instagram y Facebook. Si publica varios juntos (.zip), no: se hacen desde el menú de cada uno.
   const antes = useRef<Map<number, string> | null>(null);
-  const [paraRedes, setParaRedes] = useState<number | null>(null);
+  const [paraRedes, setParaRedes] = useState<AvisoAdmin | null>(null);
   useEffect(() => {
     if (!avisos) return;
     const previo = antes.current;
     antes.current = new Map(avisos.map((a) => [a.id, a.estado]));
     if (!previo) return;
     const nuevos = avisos.filter((a) => a.estado === "publicado" && previo.get(a.id) !== "publicado" && !a.ejemplo);
-    if (nuevos.length === 1 && nuevos[0]) setParaRedes(nuevos[0].id);
+    if (nuevos.length === 1 && nuevos[0]) setParaRedes(nuevos[0]);
   }, [avisos]);
   const [alDueno, setAlDueno] = useState<AvisoAdmin | null>(null);
-  const avisoRedes = paraRedes !== null ? avisos?.find((a) => a.id === paraRedes) : undefined;
+  // Las imágenes se arman una sola vez, con el aviso como salió; lo de avisarle al dueño sigue al día.
+  const alDia = avisos?.find((a) => a.id === paraRedes?.id);
 
   // Clientes guardados: salen de los avisos ya cargados (se eligen de una lista al cargar uno nuevo).
   const clientes = useMemo(() => clientesDe(avisos ?? []), [avisos]);
@@ -148,8 +149,8 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         <a href={ir("admin", "estad")} aria-current={seccion === "estad" ? "page" : undefined}><Ico d={I.estad} size={22} />Números</a>
         <a href={ir("admin", "mas")} aria-current={["mas", "busquedas", "actividad", "respaldo", "auto"].includes(seccion) ? "page" : undefined}><Ico d={I.puntos} size={22} />Más{nuevas > 0 && <span className="pn-num">{nuevas}</span>}</a>
       </nav>
-      {avisoRedes && <RedesDialogo key={avisoRedes.id} a={avisoRedes} recienPublicado onAvisar={avisoRedes.telefono ? () => { setAlDueno(avisoRedes); setParaRedes(null); } : undefined} onCerrar={() => setParaRedes(null)} />}
-      {alDueno && <LinkDueno a={alDueno} nuevo onCerrar={() => setAlDueno(null)} />}
+      {paraRedes && <RedesDialogo key={paraRedes.id} a={paraRedes} recienPublicado avisar={alDia && <AvisarDueno a={alDia} accion={accion} onLink={() => { setAlDueno(alDia); setParaRedes(null); }} />} onCerrar={() => setParaRedes(null)} />}
+      {alDueno && <LinkDueno a={alDueno} onCerrar={() => setAlDueno(null)} />}
     </div>
   );
 }

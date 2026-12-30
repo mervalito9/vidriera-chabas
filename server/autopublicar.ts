@@ -19,6 +19,8 @@ import type { Autopublicar, AvisoAdmin, DecisionAuto, EstadoPublicacion, ModoAut
 import { principales } from "../shared/revision.ts";
 import { slug } from "../shared/texto.ts";
 import { linkWA, numeroWA } from "../shared/whatsapp.ts";
+import { mensajePrivado, primerNombre } from "../shared/avisoPublicado.ts";
+import { despuesDePublicar, marcar } from "./avisarDueno.ts";
 import { SITE_URL } from "./config.ts";
 import { waRecepcion, type MensajeWA } from "./confirmacionWA.ts";
 import * as datos from "./db.ts";
@@ -27,7 +29,7 @@ import { dolar } from "./dolar.ts";
 import { motivoDePrecio, motivosDeIA, motivosDeTexto, textoDe, textoSeguro, tituloParecido } from "./filtroAuto.ts";
 import { animada } from "./fotosRevision.ts";
 import { FOTOS_PARA_IA } from "./mejorar.ts";
-import { crearLinkDueno, mensajePublicado, tuvoLink } from "./mio.ts";
+import { crearLinkDueno, tuvoLink } from "./mio.ts";
 import { notificar, textoPrecio, type Boton, type Notificador } from "./notificar.ts";
 
 const VENCE_MS = 7 * 864e5;
@@ -273,7 +275,7 @@ export function botonesDe(id: number): Boton[] {
 
 /** Lo que hizo Felipe con un botón. Tocar dos veces no cambia nada. En rojo, «Publicar» pregunta primero (`si-…` es la respuesta). */
 export function accionBoton(dato: string): string | { texto: string; botones: Boton[] } {
-  const x = /^aviso:((?:si-)?(?:publicar|prolijo)|ocultar):([1-9]\d{0,14})(?::([0-9a-z]+))?$/.exec(dato);
+  const x = /^aviso:((?:si-)?(?:publicar|prolijo)|ocultar|avisado|link):([1-9]\d{0,14})(?::([0-9a-z]+))?$/.exec(dato);
   if (!x) return "No entendí ese botón. Entrá al panel.";
   const id = Number(x[2]), a = datos.obtenerAdmin(id), link = `${SITE_URL || ""}/a/${id}`;
   if (!a) return `El aviso n.° ${id} ya no está.`;
@@ -283,7 +285,16 @@ export function accionBoton(dato: string): string | { texto: string; botones: Bo
     datos.actualizarAviso(id, { estado: "pendiente" });
     return `Oculté el aviso n.° ${id}. Quedó en pendientes, y los próximos de ese teléfono no salen solos.`;
   }
-  if (a.estado === "publicado") return `El aviso n.° ${id} ya está publicado: ${link}`;
+  if (x[1] === "avisado") return marcar(id, "avisado") ? `Anotado: a ${primerNombre(a.nombre) || "quien mandó"} ya le avisaste (n.° ${id}).` : "No lo pude anotar.";
+  if (x[1] === "link") {
+    if (!a.telefono || !SITE_URL) return `El aviso n.° ${id} no tiene WhatsApp. Cargáselo en el panel.`;
+    // Hacer otro anula el anterior, que puede estar en uso.
+    if (tuvoLink(id)) return `El dueño del n.° ${id} ya tuvo su link. Si lo perdió, hacé uno nuevo en el panel: «⋯» → «Pasarle su link al dueño».`;
+    const wa = linkWA(a.telefono, mensajePrivado(a, crearLinkDueno(id)));
+    return { texto: `Link privado del n.° ${id}: es solo para ${primerNombre(a.nombre) || "el dueño"}. Va en un mensaje aparte del que se comparte.`, botones: [{ text: "Mandárselo por WhatsApp", url: wa }] };
+  }
+  const publicado = (t: string) => { const d = despuesDePublicar(id), texto = [t, d.texto].filter(Boolean).join("\n\n"); return d.botones.length ? { texto, botones: d.botones } : texto; };
+  if (a.estado === "publicado") return publicado(`El aviso n.° ${id} ya está publicado: ${link}`);
   if (a.estado !== "pendiente") return `El aviso n.° ${id} ya no está pendiente. Miralo en el panel.`;
   const que = x[1]!.replace("si-", ""), v = version(id);
   if (x[3] !== (que === "prolijo" ? versionTexto(a, v) : v)) return `El aviso n.° ${id} cambió después de este mensaje. Revisalo en el panel.`;
@@ -295,10 +306,7 @@ export function accionBoton(dato: string): string | { texto: string; botones: Bo
   } catch (err) {
     return `No pude publicar el n.° ${id}: ${err instanceof Error ? err.message : "error"}`;
   }
-  // Ya salió: queda listo el mensaje para el dueño, con su link privado si nunca tuvo uno. Lo manda Felipe desde su WhatsApp.
-  let wa = "";
-  try { wa = linkWA(a.telefono, mensajePublicado(datos.obtenerAdmin(id)!, link, SITE_URL && !tuvoLink(id) ? crearLinkDueno(id) : "")); } catch { /* sin link: ya está publicado igual */ }
-  return wa ? { texto: `Publicado: ${link}`, botones: [{ text: "Avisarle al dueño por WhatsApp", url: wa }] } : `Publicado: ${link}`;
+  return publicado(`Publicado: ${link}`);
 }
 
 export function textoDecision(a: AvisoAdmin, decision: DecisionAuto["decision"], motivos: string[], conTextoIA: boolean, sitio: string): string {

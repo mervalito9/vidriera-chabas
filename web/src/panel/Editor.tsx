@@ -76,6 +76,9 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
   const [errores, setErrores] = useState<ErrorCampo[]>([]);
   const [error, setError] = useState("");
   const aprobar = useRef(false);
+  // En rojo, publicar se confirma, igual que en la lista y en Telegram.
+  const [seguro, setSeguro] = useState(false);
+  const frena = !seguro && a.revision?.estado === "lista" && a.revision.color === "rojo";
   const guardar = (n: NuevoAviso) => {
     setEnviando(true);
     setErrores([]);
@@ -83,7 +86,7 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
     admin.editar(a.id, n).then(
       async () => {
         if (m.mejora?.estado === "lista") void admin.marcarMejora(a.id, usando ? "usada" : "descartada").catch(() => {});
-        if (aprobar.current) await accion(() => admin.cambiar(a.id, { estado: "publicado" }));
+        if (aprobar.current) await accion(() => admin.cambiar(a.id, { estado: "publicado", desde: a.estado }));
         onListo();
       },
       (e: unknown) => { if (e instanceof ErrorApi) { setErrores(e.campos); setError(e.campos.length ? "Revisá los datos marcados." : e.message); } else setError(mensajeError(e)); },
@@ -112,7 +115,9 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
             textoBoton={a.estado === "pendiente" ? "Guardar sin publicar" : "Guardar cambios"}
             pie={<>
               {error && <p className="form-err" role="alert">{error}</p>}
-              {a.estado === "pendiente" && <button type="submit" className="pn-btn pn-btn-ok pn-btn-xl" disabled={enviando} onClick={() => { aprobar.current = true; }}>Guardar y publicar</button>}
+              {a.estado === "pendiente" && (frena
+                ? <button key="frena" type="button" className="pn-btn pn-btn-ok pn-btn-xl" onClick={() => setSeguro(true)}>Guardar y publicar</button>
+                : <button key="va" type="submit" className="pn-btn pn-btn-ok pn-btn-xl" disabled={enviando} onClick={() => { aprobar.current = true; }}>{seguro ? "La revisión no lo publicaría. Publicar igual" : "Guardar y publicar"}</button>)}
               <a className="pn-btn pn-btn-line" href={ir("admin", "avisos")}>Cancelar</a>
             </>}
             onEnviar={guardar}

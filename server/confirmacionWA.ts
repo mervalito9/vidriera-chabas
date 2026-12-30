@@ -13,6 +13,25 @@ const cfg = {
 export const waActivo = Object.values(cfg).every(Boolean);
 /** Para RECIBIR alcanza con esto: sin plantilla ni clave de envío (autopublicar.ts). */
 export const waRecepcion = !!(cfg.numero && cfg.secreto && cfg.verificacion);
+/** Lo que falta para MANDAR una plantilla que no es la de confirmar (avisarDueno.ts tiene la suya). El webhook cuenta las entregas. */
+export const faltanParaMandar = ([["token", "WA_CLOUD_TOKEN"], ["numero", "WA_PHONE_ID"], ["idioma", "WA_IDIOMA"], ["version", "WA_GRAPH_VERSION"], ["secreto", "WA_APP_SECRET"], ["verificacion", "WA_WEBHOOK_VERIFY"]] as const).filter(([k]) => !cfg[k]).map(([, v]) => v);
+/** Códigos de Meta para «vas muy rápido»: no tomó el mensaje y se puede probar más tarde. */
+const MUY_RAPIDO = new Set([4, 80007, 130429, 131056]);
+export interface Envio { id: string; reintentar: boolean; motivo: string }
+/** Manda una plantilla por la API oficial. Sin `id` no salió, o no se sabe; se puede repetir solo si `reintentar`. */
+export async function mandarPlantilla(enviar: typeof fetch, para: string, nombre: string, components: object[]): Promise<Envio> {
+  const no = (motivo: string, reintentar = false): Envio => ({ id: "", reintentar, motivo });
+  try {
+    const res = await enviar(`https://graph.facebook.com/${cfg.version}/${cfg.numero}/messages`, {
+      method: "POST", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: para, type: "template", template: { name: nombre, language: { code: cfg.idioma }, components } }), signal: AbortSignal.timeout(12000),
+    });
+    const r = await res.json().catch(() => null) as { messages?: { id: string }[]; error?: { code?: number } } | null;
+    if (res.ok) return r?.messages?.[0]?.id ? { id: r.messages[0].id, reintentar: false, motivo: "" } : no("WhatsApp contestó algo raro y puede que le haya llegado");
+    if (res.status === 429 || MUY_RAPIDO.has(Number(r?.error?.code))) return no("WhatsApp frenó los envíos por un rato", true);
+    return no(res.status >= 500 ? "WhatsApp falló y puede que le haya llegado" : `WhatsApp no lo aceptó (error ${Number(r?.error?.code) || res.status})`);
+  } catch { return no("WhatsApp no contestó y puede que le haya llegado"); } // Si Meta lo recibió y se perdió la respuesta, repetirlo sería un segundo mensaje.
+}
 export function prepararConfirmaciones(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS confirmaciones_wa (
     aviso INTEGER PRIMARY KEY REFERENCES avisos(id) ON DELETE CASCADE,
@@ -35,27 +54,17 @@ export async function enviarSiguiente(db: DatabaseSync, enviar: typeof fetch = f
   if (!fila) return;
   const referencia = String(fila.referencia);
   db.prepare("UPDATE confirmaciones_wa SET estado='en proceso', intentos=intentos+1 WHERE referencia=?").run(referencia);
-  const body = { messaging_product: "whatsapp", to: fila.telefono, type: "template",
-    template: { name: cfg.plantilla, language: { code: cfg.idioma }, components: [
+  const r = await mandarPlantilla(enviar, String(fila.telefono), cfg.plantilla ?? "", [
       { type: "body", parameters: [{ type: "text", text: String(fila.titulo).replace(/\s+/g, " ").trim() }] },
       ...["si","no"].map((opcion,index) => ({ type: "button", sub_type: "quick_reply", index: String(index),
         parameters: [{ type: "payload", payload: opcion + ":" + referencia }] })),
-    ] } };
-  let estado = "revisar envío", mensaje = "";
-  try {
-    const res = await enviar(`https://graph.facebook.com/${cfg.version}/${cfg.numero}/messages`, {
-      method: "POST", headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
-    });
-    if (res.ok) {
-      const datos = await res.json() as { messages?: {id:string}[] };
-      mensaje = datos.messages?.[0]?.id || "";
-      if (mensaje) estado = "esperando respuesta";
-    } else if (res.status === 429 && Number(fila.intentos)<2) estado = "por enviar";
-  } catch { /* Si Meta recibió el envío y se perdió la respuesta, evitar un segundo mensaje. */ }
+    ]);
+  // «revisar envío»: no se sabe si salió, no se repite.
+  const estado = r.id ? "esperando respuesta" : r.reintentar && Number(fila.intentos) < 2 ? "por enviar" : "revisar envío", mensaje = r.id;
   db.prepare("UPDATE confirmaciones_wa SET estado=?, mensaje=?, proximo=unixepoch()+300 WHERE referencia=? AND estado='en proceso'").run(estado,mensaje,referencia);
 }
 
+export interface EstadoEntrega { id: string; status: string }
 interface Evento { object?: string; entry?: { changes?: { value?: {
   metadata?: {phone_number_id?:string}; statuses?: {id:string;status:string}[];
   messages?: {type:string;from:string;id?:string;text?:{body?:string};button?:{payload?:string}}[];
@@ -76,6 +85,9 @@ export function aplicarEvento(db: DatabaseSync, evento: Evento, numeroServicio: 
     }
   }
 }
+/** Qué pasó con los mensajes que mandamos (entregado, falló…). */
+export const entregasDe = (evento: Evento, numeroServicio: string): EstadoEntrega[] =>
+  evento?.object !== "whatsapp_business_account" || !Array.isArray(evento.entry) ? [] : evento.entry.flatMap((e) => e.changes ?? []).flatMap(({ value: v }) => (v?.metadata?.phone_number_id === numeroServicio ? (v.statuses ?? []) : []));
 export interface MensajeWA { id: string; de: string; texto: string }
 /** Los mensajes de texto que le llegaron a nuestro número. */
 export function mensajesDe(evento: Evento, numeroServicio: string): MensajeWA[] {
@@ -86,7 +98,7 @@ export function mensajesDe(evento: Evento, numeroServicio: string): MensajeWA[] 
     return v.messages.filter((m) => m.type === "text").map((m) => ({ id: String(m.id ?? ""), de: String(m.from ?? ""), texto: String(m.text?.body ?? "").slice(0, 4096) }));
   });
 }
-export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, url: URL, recibir: (m: MensajeWA[]) => void = () => {}) {
+export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, url: URL, recibir: (m: MensajeWA[]) => void = () => {}, entregas: (l: EstadoEntrega[]) => void = () => {}) {
   if (!waRecepcion) throw new ErrorHttp(404,"No disponible.");
   res.setHeader("Cache-Control","no-store");
   if (req.method === "GET") {
@@ -108,6 +120,7 @@ export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: Ser
   let evento: Evento;
   try { evento = JSON.parse(raw.toString()); } catch { throw new ErrorHttp(400,"JSON inválido."); }
   if (waActivo) aplicarEvento(db, evento, cfg.numero!);
+  entregas(entregasDe(evento, cfg.numero!));
   recibir(mensajesDe(evento, cfg.numero!));
   json(res,200,{ok:true});
 }

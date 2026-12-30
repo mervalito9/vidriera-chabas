@@ -174,6 +174,8 @@ export interface AvisoAdmin extends AvisoPublico {
   telefonoVerificado?: boolean;
   /** Propuesta del asistente para los avisos que mandan los vecinos (null = no hay). */
   mejora: Mejora | null;
+  /** Si ya se le avisó a quien lo mandó que está publicado (server/avisarDueno.ts). null = no entró por el formulario, o no salió todavía. */
+  alDueno: { estado: "falta" | "saliendo" | "enviado" | "avisado" | "descartado"; cuando: string | null; detalle: string } | null;
   /** null = no se revisó (lo cargó Felipe o es de antes). */
   revision: Revision | null;
   estado: Estado;
