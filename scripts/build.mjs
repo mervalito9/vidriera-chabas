@@ -34,6 +34,7 @@ const opciones = {
   define: { "process.env.NODE_ENV": JSON.stringify(mirar ? "development" : "production"), __VISTA_PREVIA__: String(vistaPrevia),
     // Los estilos del panel van aparte: solo los baja quien entra al panel.
     __DISENO_CSS__: JSON.stringify(`assets/diseno.css?v=${huella(`${raiz}web/public/assets/diseno.css`)}`),
+    __MIO_CSS__: JSON.stringify(`assets/mio.css?v=${huella(`${raiz}web/public/assets/mio.css`)}`),
     __PANEL_CSS__: JSON.stringify(`assets/panel.css?v=${huella(`${raiz}web/public/assets/panel.css`)}`),
   },
   logLevel: "info",
@@ -47,7 +48,7 @@ if (mirar) {
   const version = (archivo) => huella(`${dist}/assets/${archivo}`);
   if (!vistaPrevia) {
     // La página puede estar en /a/12: las imágenes van desde la raíz.
-    for (const f of Object.keys(armado.metafile.outputs)) { const r = `${raiz}${f}`.replace(/^.*?web\//, `${raiz}web/`); writeFileSync(r, readFileSync(r, "utf8").replace(/(["'`])assets\/(img|panel|diseno)/g, "$1/assets/$2")); }
+    for (const f of Object.keys(armado.metafile.outputs)) { const r = `${raiz}${f}`.replace(/^.*?web\//, `${raiz}web/`); writeFileSync(r, readFileSync(r, "utf8").replace(/(["'`])assets\/(img|panel|diseno|mio)/g, "$1/assets/$2")); }
   }
   // Los pedazos que app.js necesita sí o sí se avisan de entrada: si no, el celular recién los descubre después de leer app.js.
   const principal = Object.entries(armado.metafile.outputs).find(([n]) => n.endsWith("assets/app.js"))[1];

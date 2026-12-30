@@ -5,6 +5,7 @@
 //   config.ts        variables de entorno y topes
 //   rutas/publicas   avisos, contacto, publicar, búsquedas          (/api/…)
 //   rutas/medicion   estadísticas propias y "en vivo"               (/api/m, /api/latido)
+//   rutas/mio        link privado del dueño de cada aviso          (/api/mio, /api/admin/dueno)
 //   rutas/admin      panel                                          (/api/admin/…)
 //   estaticos.ts     web, fotos, /a/:id para compartir, 404
 //   indexnow.ts      le avisa a Bing qué páginas cambiaron (apagado sin INDEXNOW_CLAVE)
@@ -24,6 +25,7 @@ import { servirSitio } from "./estaticos.ts";
 import { ErrorHttp, cabecerasSeguridad, exigirMismoOrigen, ipDe, json } from "./http.ts";
 import { rutasAdmin } from "./rutas/admin.ts";
 import type { Pedido, Rutas } from "./rutas/comun.ts";
+import { rutasMio } from "./rutas/mio.ts";
 import { rutasMedicion } from "./rutas/medicion.ts";
 import { rutasPublicas } from "./rutas/publicas.ts";
 import { iniciarBot } from "./bot/index.ts";
@@ -33,7 +35,7 @@ import { iniciarIndexNow } from "./indexnow.ts";
 import { iniciarRespaldo } from "./respaldo.ts";
 import { cargarBusquedasIniciales } from "./semillas.ts";
 
-const RUTAS: Rutas[] = [rutasPublicas, rutasMedicion, rutasAdmin];
+const RUTAS: Rutas[] = [rutasPublicas, rutasMedicion, rutasMio, rutasAdmin];
 
 const servidor = createServer(async (req, res) => {
   cabecerasSeguridad(res);

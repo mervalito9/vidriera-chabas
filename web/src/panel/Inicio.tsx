@@ -10,6 +10,7 @@ import { mini, fotoSegura, precioTexto } from "../formato.ts";
 import { useCarga } from "../hooks.ts";
 import { ir } from "../router.ts";
 import { DIAS_SE_BUSCAN } from "../../../shared/config.ts";
+import { CambiosDuenos, LinkDueno } from "./Dueno.tsx";
 import { PorAvisar } from "./PorAvisar.tsx";
 import { Confirmar, I, Ico, LoQueVeo, diasHasta, esNueva, type Accion } from "./comunes.tsx";
 
@@ -22,6 +23,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
     const t = window.setInterval(traer, 15_000);
     return () => window.clearInterval(t);
   }, []);
+  const [paraDueno, setParaDueno] = useState<AvisoAdmin | null>(null);
   const hoy = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   const pend = avisos?.filter((a) => a.estado === "pendiente") ?? [];
   const publicados = avisos?.filter((a) => a.estado === "publicado") ?? [];
@@ -72,12 +74,20 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
               </div>
             ))}
             {vencen.slice(0, 3).map((a) => (
-              <button key={a.id} type="button" className="pn-tarea" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>
-                <b>!</b><span>{Date.parse(a.venceEn) < Date.now() ? "vencido, ya no se ve" : diasHasta(a.venceEn) <= 1 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span><em>Renovar →</em></button>
+              <div key={a.id} className="pn-tarea pn-tarea-vence">
+                <b>!</b><span>{Date.parse(a.venceEn) < Date.now() ? "vencido, ya no se ve" : diasHasta(a.venceEn) <= 1 ? "vence hoy" : `vence en ${diasHasta(a.venceEn)} días`}: <strong>{a.titulo}</strong></span>
+                <span className="pn-tarea-acc">
+                  <button type="button" className="pn-btn pn-btn-main pn-btn-chico" onClick={() => void accion(() => admin.cambiar(a.id, { renovar: true }))}>Renovar</button>
+                  {a.telefono && !a.ejemplo && <button type="button" className="pn-btn pn-btn-chico" onClick={() => setParaDueno(a)}>Que lo renueve el dueño</button>}
+                </span>
+              </div>
             ))}
           </div>
         )}
       </section>
+
+      {paraDueno && <LinkDueno a={paraDueno} vence onCerrar={() => setParaDueno(null)} />}
+      <CambiosDuenos accion={accion} />
 
       <PorAvisar />
 

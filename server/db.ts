@@ -107,6 +107,7 @@ for (const [col, def] of [
   ["lng", "REAL"],
   ["usuario_id", "INTEGER REFERENCES usuarios(id) ON DELETE SET NULL"],
   ["mejora", "TEXT NOT NULL DEFAULT ''"],
+  ["pausado", "INTEGER NOT NULL DEFAULT 0"], // lo pausó el dueño desde su link privado (mio.ts): publicado, pero no se ve
   ["primera_publicacion", "TEXT"], // no cambia al renovar: para medir los primeros 7 días de cada aviso
 ] as const) {
   const hay = (db.prepare("PRAGMA table_info(avisos)").all() as { name: string }[]).some((c) => c.name === col);
@@ -166,7 +167,7 @@ const str = (v: unknown): string => (v === null || v === undefined ? "" : String
 const num = (v: unknown): number => Number(v ?? 0);
 
 // Los usados vencen antes que el resto (ver DIAS_VIGENCIA_USADOS).
-const VIGENTE = `estado = 'publicado' AND publicado_en >= strftime('%Y-%m-%dT%H:%M:%fZ','now', CASE WHEN rubro = 'usados' THEN '-${DIAS_VIGENCIA_USADOS} days' ELSE '-${DIAS_VIGENCIA} days' END)`;
+const VIGENTE = `estado = 'publicado' AND pausado = 0 AND publicado_en >= strftime('%Y-%m-%dT%H:%M:%fZ','now', CASE WHEN rubro = 'usados' THEN '-${DIAS_VIGENCIA_USADOS} days' ELSE '-${DIAS_VIGENCIA} days' END)`;
 
 function fotosDe(id: number): string[] {
   return db.prepare("SELECT archivo FROM fotos WHERE aviso_id = ? ORDER BY orden, id").all(id).map((f) => `/fotos/${str((f as Fila).archivo)}`);
@@ -298,6 +299,7 @@ function aAdmin(f: Fila): AvisoAdmin {
     telefono: str(f.telefono),
     vistas: num(f.vistas),
     contactos: num(f.contactos),
+    pausado: num(f.pausado) === 1,
     creadoEn: str(f.creado_en),
   };
 }
@@ -455,7 +457,7 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
   if (c.moneda !== undefined) { sets.push("moneda = ?"); args.push(c.moneda); }
   if (c.estado === "publicado" && actual.confirmacionWA === "desconocido por el contacto") throw new ErrorHttp(409,"El contacto desconoció este aviso.");
   if (c.estado !== undefined) {
-    sets.push("estado = ?");
+    sets.push("estado = ?", "pausado = 0");
     args.push(c.estado);
     if (c.estado === "vendido" && c.reservado === undefined) sets.push("reservado = 0");
     if (c.estado === "publicado" && actual.estado !== "publicado") sets.push("publicado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now')");

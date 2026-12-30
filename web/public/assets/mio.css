@@ -1,0 +1,21 @@
+/* «Mi aviso»: la página del link privado del dueño. Se baja solo al abrirla. */
+.mio { max-width: 620px; padding-block: 8px 48px; display: grid; gap: 16px; }
+.mio p, .mio h1, .mio h2 { margin: 0; overflow-wrap: anywhere; }
+.mio h1 { font-size: 1.6rem; }
+.mio h2 { font-size: 1.15rem; }
+.mio section { background: var(--papel); border-radius: var(--r); padding: 18px; display: grid; gap: 12px; }
+.mio-cabeza { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; }
+.mio-cabeza img { width: 104px; height: 84px; object-fit: cover; border-radius: 12px; }
+.mio-cabeza.sin-foto { grid-template-columns: 1fr; }
+.mio-precio { font-weight: 800; font-size: 1.25rem; }
+.mio-estado { font-weight: 700; padding: 10px 14px; border-radius: 12px; background: var(--oliva-claro); }
+.mio-estado.ojo { background: var(--terra-claro); }
+.mio-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mio-nums b { display: block; font-size: 1.9rem; line-height: 1.1; }
+.mio-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mio-fila .btn { flex: 1 1 180px; }
+.mio label { font-weight: 700; display: grid; gap: 6px; }
+.mio input, .mio textarea { width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid #8A8272; border-radius: 12px; background: #fff; color: var(--tinta); font: 400 1.05rem/1.4 var(--sans); }
+.mio textarea { min-height: 110px; resize: vertical; }
+.mio ul { margin: 0; padding-left: 1.1em; }
+.mio-ok { background: var(--oliva-claro); border-radius: 12px; padding: 12px 14px; font-weight: 700; }

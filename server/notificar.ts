@@ -18,6 +18,8 @@ export interface Notificador {
   mejoraLista(a: AvisoAdmin, p: PropuestaMejora, sitio: string, botones?: Boton[]): void;
   /** Lo que decidió la autopublicación. No entra en el tope por hora. false = no le llegó a nadie. */
   decision(texto: string, botones: Boton[]): Promise<boolean>;
+  /** El dueño cambió o pidió algo con su link privado (mio.ts). */
+  cambioDueno(texto: string): void;
 }
 
 const corto = (s: string, n = 120): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -109,6 +111,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
     avisoNuevo: (a, id, sitio, botones, nota) => mandar(textoAvisoNuevo(a, id, sitio) + (nota ? `\n\n${nota}` : ""), undefined, undefined, botones),
     busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), id, b.permiso ? undefined : "Me dijo que sí · Publicar"),
     mejoraLista: (a, p, sitio, botones) => mandar(textoMejoraLista(a, p, sitio), undefined, undefined, botones),
+    cambioDueno: (texto) => mandar(texto),
     async decision(texto, botones) {
       const r = await Promise.allSettled(destinos.map((chat) => tg.sendMessage(chat, texto, undefined, undefined, botones)));
       for (const x of r) if (x.status === "rejected") console.error(new Date().toISOString(), "decisión por Telegram:", x.reason instanceof Error ? x.reason.message : "error");
@@ -117,7 +120,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
   };
 }
 
-const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {}, decision: async () => true };
+const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {}, cambioDueno: () => {}, decision: async () => true };
 
 /** Saca el token aunque la variable traiga texto de más (por ejemplo, si se pegó "TELEGRAM_BOT_TOKEN=..." con otras líneas). */
 export function tokenDe(valor: string): string {
