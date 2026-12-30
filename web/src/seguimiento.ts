@@ -18,6 +18,8 @@ export interface Seguimiento {
   mando?: boolean;
   /** Cuándo tocó el botón de WhatsApp: si la página arranca de nuevo enseguida, es que volvió de ahí. */
   salio?: number;
+  /** El link privado del dueño, ya entregado: el servidor no lo repite. */
+  link?: string;
 }
 
 /** ¿Lo que contestó el servidor alcanza para mostrar la confirmación? Si no, se ve la pantalla de siempre. */
@@ -27,6 +29,7 @@ export function armarSeguimiento(r: { id: number; seguimiento?: string; verifica
   return { id: r.id, titulo, fin: telefono.replace(/\D/g, "").slice(-4), seguimiento: r.seguimiento, verificar: { codigo: v.codigo, link: v.link, automatico: v.automatico === true }, hora: Date.now(), estado: "esperando" };
 }
 
+export const esLinkDueno = (x: unknown): x is string => typeof x === "string" && /^https?:\/\/[^/\s]+\/#mi-aviso--[0-9a-f]{48}$/.test(x);
 export function guardarSeguimiento(s: Seguimiento): void { try { localStorage.setItem(CLAVE, JSON.stringify(s)); } catch { /* sin almacenamiento */ } }
 export function borrarSeguimiento(): void { try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ } }
 export function leerSeguimiento(): Seguimiento | null {
@@ -35,7 +38,7 @@ export function leerSeguimiento(): Seguimiento | null {
     if (!s) return null;
     const bien = Date.now() - s.hora < DIAS * 864e5 && s.hora <= Date.now() + 60_000 && typeof s.titulo === "string" ? armarSeguimiento(s, s.titulo, String(s.fin)) : null;
     if (!bien) { borrarSeguimiento(); return null; }
-    return { ...bien, hora: s.hora, estado: s.estado, mando: s.mando, salio: s.salio };
+    return { ...bien, hora: s.hora, estado: s.estado, mando: s.mando, salio: s.salio, ...(esLinkDueno(s.link) ? { link: s.link } : {}) };
   } catch { return null; }
 }
 /** Vuelta de WhatsApp con la página arrancada de nuevo: se retoma una sola vez, y solo si pasó hace poco. */

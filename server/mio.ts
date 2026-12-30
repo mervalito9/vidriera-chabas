@@ -71,6 +71,7 @@ export function crearLinkDueno(avisoId: number, sitio = SITE_URL): string {
   // En hexadecimal: el router corta la dirección en «--».
   const llave = randomBytes(24).toString("hex");
   db.prepare("INSERT INTO mio_links (aviso_id, huella, creado) VALUES (?,?,?) ON CONFLICT (aviso_id) DO UPDATE SET huella = excluded.huella, creado = excluded.creado, usado = NULL").run(avisoId, huella(llave), ahoraIso());
+  db.prepare("UPDATE verificaciones SET link_dueno = 1 WHERE aviso = ?").run(avisoId); // desde ahora, otro solo lo hace Felipe
   return `${sitio}/#mi-aviso--${llave}`;
 }
 

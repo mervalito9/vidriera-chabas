@@ -145,6 +145,7 @@ CREATE TABLE IF NOT EXISTS verificaciones (
   vence        INTEGER NOT NULL,
   verificado   INTEGER,
   decidido     INTEGER,
+  link_dueno   INTEGER NOT NULL DEFAULT 0, -- 1 = el aviso ya tuvo un link de dueño (mio.ts): no se entrega otro solo
   nota         TEXT NOT NULL DEFAULT ''    -- por qué no sirvió un código que llegó
 );
 CREATE UNIQUE INDEX IF NOT EXISTS verificaciones_codigo ON verificaciones (codigo) WHERE codigo <> '';
@@ -285,15 +286,19 @@ export function pendientesSinMejora(): number[] {
   return (db.prepare("SELECT id FROM avisos WHERE estado = 'pendiente' AND ejemplo = 0 AND (mejora = '' OR mejora LIKE '{\"estado\":\"trabajando\"%') ORDER BY id").all() as Fila[]).map((f) => num(f.id));
 }
 
-/** ¿Mandó el código desde el teléfono que tiene ahora el aviso? */
-const confirmoPorCodigo = (id: number, telefono: string): boolean =>
-  !!db.prepare("SELECT 1 FROM verificaciones WHERE aviso = ? AND verificado IS NOT NULL AND telefono = ?").get(id, numeroWA(telefono));
+/** ¿Mandó el código desde el teléfono que tiene ahora el aviso? undefined = nunca se le pidió. */
+function confirmoPorCodigo(id: number, telefono: string): boolean | undefined {
+  const v = db.prepare("SELECT codigo, verificado, telefono FROM verificaciones WHERE aviso = ?").get(id) as Fila | undefined;
+  return v?.codigo ? !!v.verificado && v.telefono === numeroWA(telefono) : undefined;
+}
 
 function aAdmin(f: Fila): AvisoAdmin {
+  const verificado = confirmoPorCodigo(num(f.id), str(f.telefono));
   return {
     ...aPublico(f),
     estado: str(f.estado) as Estado,
-    confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? "") || (confirmoPorCodigo(num(f.id), str(f.telefono)) ? "confirmado" : ""),
+    confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? "") || (verificado ? "confirmado" : ""),
+    ...(verificado === undefined ? {} : { telefonoVerificado: verificado }),
     mejora: leerMejora(f.mejora),
     nombre: str(f.nombre),
     telefono: str(f.telefono),

@@ -23,6 +23,7 @@ const { crearNotificador } = await import("../server/notificar.ts");
 const { manejarBotonAviso } = await import("../server/bot/aprobarAviso.ts");
 const { crearTelegram } = await import("../server/bot/telegram.ts");
 const filtro = await import("../server/filtroAuto.ts");
+const mio = await import("../server/mio.ts");
 const { db } = datos;
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -269,6 +270,49 @@ test("botones: solo Felipe, en privado, un aviso concreto, una vez y no si cambi
   await tocar("aviso:publicar:99999:0"); assert.match(enviados.at(-1)!.texto, /ya no está/);
 });
 
+test("link del dueño: una sola vez, publicado solo o a mano, sin anular el que ya tiene ni con el modo apagado", async () => {
+  const pedir = (seg: string) => auto.entregarLinkDueno(seg, "https://x.ar"), llaveDe = (l: string | null | undefined) => /^https:\/\/x\.ar\/#mi-aviso--([0-9a-f]{48})$/.exec(l ?? "")?.[1];
+  assert.equal(pedir("a".repeat(24)), null); // nadie
+  const x = await mandar(); ia(x.id);
+  assert.deepEqual(pedir(x.seguimiento), { link: null }); // todavía no salió, y preguntar no lo gasta
+  wa(x.codigo, x.telefono); await calma();
+  const llave = llaveDe(pedir(x.seguimiento)?.link);
+  assert.ok(llave);
+  assert.equal(mio.avisoDeLlave(llave), x.id);
+  assert.deepEqual(pedir(x.seguimiento), { link: null });
+  assert.equal(mio.avisoDeLlave(llave), x.id, "pedirlo de nuevo no anula el entregado");
+  mio.anularLinkDueno(x.id);
+  assert.deepEqual(pedir(x.seguimiento), { link: null }, "si Felipe lo anuló, no vuelve solo");
+
+  const m = await mandar(); datos.actualizarAviso(m.id, { estado: "publicado" }); // a mano, sin confirmar
+  assert.equal(mio.avisoDeLlave(llaveDe(pedir(m.seguimiento)?.link)), m.id);
+  const f = await mandar(); datos.actualizarAviso(f.id, { estado: "publicado" });
+  const deFelipe = llaveDe(mio.crearLinkDueno(f.id, "https://x.ar")); // ya se lo pasó Felipe
+  assert.deepEqual(pedir(f.seguimiento), { link: null });
+  assert.equal(mio.avisoDeLlave(deFelipe), f.id);
+  const c = await mandar(); datos.actualizarAviso(c.id, { estado: "publicado" }); db.prepare("UPDATE avisos SET telefono = '3464000000' WHERE id = ?").run(c.id);
+  assert.deepEqual(pedir(c.seguimiento), { link: null }, "otro teléfono: puede ser de otra persona");
+
+  const a = await mandar(); datos.actualizarAviso(a.id, { estado: "publicado" });
+  auto.configurar({ modo: "apagado" });
+  assert.deepEqual(pedir(a.seguimiento), { link: null });
+  const b = await mandar(); datos.actualizarAviso(b.id, { estado: "publicado" });
+  auto.configurar({ modo: "prueba" });
+  assert.deepEqual(pedir(b.seguimiento), { link: null }, "se mandó con todo apagado");
+  assert.ok(pedir(a.seguimiento)?.link);
+});
+
+test("el panel sabe si confirmó su número; sin código pedido, no dice nada", async () => {
+  const x = await mandar();
+  assert.equal(datos.obtenerAdmin(x.id)!.telefonoVerificado, false);
+  wa(x.codigo, x.telefono);
+  assert.equal(datos.obtenerAdmin(x.id)!.telefonoVerificado, true);
+  db.prepare("UPDATE avisos SET telefono = '3464000001' WHERE id = ?").run(x.id);
+  assert.equal(datos.obtenerAdmin(x.id)!.telefonoVerificado, false);
+  auto.configurar({ modo: "apagado" });
+  assert.equal("telefonoVerificado" in datos.obtenerAdmin((await mandar()).id)!, false);
+});
+
 test("Telegram recibe los botones, uno por renglón", async () => {
   const cuerpos: { reply_markup?: unknown }[] = [];
   const t = crearTelegram("1:x", (async (_u: unknown, c: RequestInit) => { cuerpos.push(JSON.parse(String(c.body))); return Response.json({ ok: true, result: {} }); }) as typeof fetch);
@@ -359,6 +403,13 @@ test("servidor entero: formulario, webhook firmado e IA imitada, con las tres va
     assert.deepEqual((await Promise.all([webhook(x.verificar.codigo, "543464555002"), webhook(x.verificar.codigo, "543464555002")])).map((r) => r.status), [200, 200]);
     assert.deepEqual(await hasta(x.seguimiento, "publicado"), { estado: "publicado", id: x.id, link: `/a/${x.id}` });
     assert.equal((await fetch(`${base}/api/avisos/${x.id}`)).status, 200);
+    assert.deepEqual(await (await fetch(`${base}/api/publicaciones`)).json(), { automatica: true });
+    const link = (seg: string, h: Record<string, string> = H) => fetch(`${base}/api/publicaciones/${seg}/link`, { method: "POST", headers: h });
+    assert.equal((await link(x.seguimiento, {})).status, 403); // desde otra página
+    assert.equal((await link("a".repeat(24))).status, 404);
+    const dos = await Promise.all((await Promise.all([link(x.seguimiento), link(x.seguimiento)])).map((r) => r.json())) as { link: string | null }[];
+    assert.equal(dos.filter((r) => r.link).length, 1, "dos pestañas a la vez: uno solo");
+    assert.equal((await fetch(`${base}/api/mio`, { headers: { "x-llave": dos.find((r) => r.link)!.link!.split("--")[1]! } })).status, 200);
     assert.equal(llamadas, 2); // una por aviso, ninguna de más
 
     // Se corta la luz con el código ya recibido y la IA pensando: al volver, termina.

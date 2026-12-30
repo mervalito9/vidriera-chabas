@@ -3,16 +3,16 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNo
 import { WA_NUMERO } from "../../../shared/config.ts";
 import type { EstadoPublicacion } from "../../../shared/tipos.ts";
 import { formatearTelefono, linkAppWA, linkWA } from "../../../shared/whatsapp.ts";
-import { ErrorApi, estadoPublicacion } from "../api.ts";
+import { ErrorApi, estadoPublicacion, pedirLinkDueno } from "../api.ts";
 import { hrefWA, useSalidaWA } from "../contacto.ts";
 import { ir } from "../router.ts";
-import { borrarSeguimiento, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, type Seguimiento } from "../seguimiento.ts";
+import { borrarSeguimiento, esLinkDueno, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, type Seguimiento } from "../seguimiento.ts";
 
 const EN_COMPU = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !("ontouchstart" in window && window.innerWidth < 800);
 
 /** Pregunta cómo va: al volver a la página y, mientras `seguido`, cada vez más espaciado hasta cortar. */
 function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
-  const [r, setR] = useState<EstadoPublicacion>({ estado: s.estado === "publicado" ? "esperando" : s.estado, id: s.id });
+  const [r, setR] = useState<EstadoPublicacion>({ estado: s.estado === "publicado" && !s.link ? "esperando" : s.estado, id: s.id });
   const [cortado, setCortado] = useState(false);
   const [fallo, setFallo] = useState(false);
   const [preguntando, setPreguntando] = useState(false);
@@ -30,8 +30,8 @@ function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
       if (!viva.current) return;
       setFallo(false);
       setR(n);
-      if (n.estado === "publicado") borrarSeguimiento();
-      else { const g = leerSeguimiento(); if (g?.id === s.id) guardarSeguimiento({ ...g, estado: n.estado }); }
+      const g = leerSeguimiento();
+      if (g?.id === s.id) guardarSeguimiento({ ...g, estado: n.estado, ...(n.estado === "publicado" ? { salio: undefined } : {}) });
     } catch (e) {
       if (!viva.current) return;
       // El servidor ya no lo sigue (venció o no lo conoce): el aviso queda en manos de Felipe.
@@ -97,7 +97,7 @@ export function ConfirmarAviso({ s, telefono, retomado, onOtro }: { s: Seguimien
     <p><a className="linkbtn" href={ir("inicio")}>Volver al inicio</a></p>
   </>;
 
-  if (estado === "publicado") return <Publicado s={s} ruta={rutaPublicada(e.r.link, s.id)} cabeza={cabeza} pie={pie} />;
+  if (estado === "publicado") return <Publicado s={s} telefono={telefono} ruta={rutaPublicada(e.r.link, s.id)} cabeza={cabeza} pie={pie} />;
   if (estado === "revisando")
     return (
       <div className="wrap prose listo cv" aria-live="polite">
@@ -176,8 +176,23 @@ function Codigo({ s, quien }: { s: Seguimiento; quien: ReactNode }) {
   );
 }
 
-function Publicado({ s, ruta, cabeza, pie }: { s: Seguimiento; ruta: string; cabeza: RefObject<HTMLHeadingElement | null>; pie: ReactNode }) {
+function Publicado({ s, telefono, ruta, cabeza, pie }: { s: Seguimiento; telefono: string; ruta: string; cabeza: RefObject<HTMLHeadingElement | null>; pie: ReactNode }) {
   const url = `${window.location.origin}${ruta}?de=wa`;
+  const [mio, setMio] = useState<string | null | "falla" | undefined>(s.link); // undefined = pidiéndolo; null = no hay
+  const pidiendo = useRef(false);
+  const traer = useCallback(async () => {
+    if (pidiendo.current) return;
+    pidiendo.current = true;
+    try {
+      const { link } = await pedirLinkDueno(s.seguimiento);
+      const g = leerSeguimiento(), propio = g?.id === s.id ? g : null;
+      // Queda en este celular (3 días) por si toca «Ver mi aviso» antes de guardarlo.
+      if (esLinkDueno(link)) { if (propio) guardarSeguimiento({ ...propio, estado: "publicado", link }); setMio(link); }
+      else { if (propio) borrarSeguimiento(); setMio(null); }
+    } catch (e) { setMio(e instanceof ErrorApi && e.status === 404 ? null : "falla"); }
+    pidiendo.current = false;
+  }, [s.id, s.seguimiento]);
+  useEffect(() => { if (!s.link) void traer(); }, []);
   const compartir = (e: MouseEvent) => {
     if (typeof navigator.share !== "function") return; // sigue el link a WhatsApp
     e.preventDefault();
@@ -189,8 +204,31 @@ function Publicado({ s, ruta, cabeza, pie }: { s: Seguimiento; ruta: string; cab
       <h1 ref={cabeza} tabIndex={-1}>Tu aviso <em>ya está publicado.</em></h1>
       <p className="listo-aviso"><b>{s.titulo}</b><span>Aviso n.º {s.id} · {window.location.host}{ruta}</span></p>
       <div className="cv-btns"><a className="btn btn-main" href={ruta}>Ver mi aviso</a><a className="btn btn-line" href={hrefWA(waCompartir)} onClick={compartir}>Compartirlo</a></div>
-      <p>Te escriben directo a tu WhatsApp. Si se vende o se alquila, avisame y lo bajo. Guardate el link para compartirlo cuando quieras.</p>
+      {esLinkDueno(mio) && <LinkDueno link={mio} titulo={s.titulo} telefono={telefono} />}
+      {mio === "falla" && <div className="cv-caja"><span>No pude traer el link para manejar tu aviso. Fijate la conexión.</span><button type="button" className="btn btn-line" onClick={() => void traer()}>Probar de nuevo</button></div>}
+      <p>Te escriben directo a tu WhatsApp.{!esLinkDueno(mio) && " Si se vende o se alquila, avisame y lo bajo. Guardate el link para compartirlo cuando quieras."}</p>
       {pie}
+    </div>
+  );
+}
+
+/** El link privado, para que se lo guarde. Con su número a mano, WhatsApp abre el chat con uno mismo. */
+function LinkDueno({ link, titulo, telefono }: { link: string; titulo: string; telefono: string }) {
+  const [dice, setDice] = useState("");
+  const texto = `Mi link privado para manejar «${titulo}» en Vidriera Chabás (no reenviar):\n${link}`;
+  const wa = linkWA(telefono, texto) || `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  const copiar = async () => setDice((await navigator.clipboard?.writeText(link).then(() => true, () => false)) ? "Listo, copiado." : "No se pudo copiar solo: mantené el dedo sobre el link.");
+  return (
+    <div className="cv-caja">
+      <b>Tu link privado</b>
+      <span>Guardalo: con este link cambiás el precio o avisás que lo vendiste.</span>
+      <a className="cv-link" href={link}>{link.replace(/^https?:\/\//, "")}</a>
+      <div className="cv-btns">
+        <a className="btn btn-wa" href={hrefWA(wa)} {...(EN_COMPU ? { target: "_blank", rel: "noopener noreferrer" } : {})}>Mandármelo</a>
+        <button type="button" className="btn btn-line" onClick={() => void copiar()}>Copiar link</button>
+      </div>
+      {dice && <span className="small" role="status">{dice}</span>}
+      <span className="small">No lo reenvíes: quien lo tenga puede cambiar tu aviso.</span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // «Confirmá que sos vos» del lado del celular: qué se guarda, cuándo vence, cuándo se retoma y cada cuánto se pregunta.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { armarSeguimiento, borrarSeguimiento, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, vuelveDeWhatsApp } from "../web/src/seguimiento.ts";
+import { armarSeguimiento, borrarSeguimiento, esLinkDueno, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, vuelveDeWhatsApp } from "../web/src/seguimiento.ts";
 
 const caja = new Map<string, string>();
 const bueno = { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => void caja.set(k, v), removeItem: (k: string) => void caja.delete(k) };
@@ -64,4 +64,16 @@ test("el link publicado solo puede ser de este sitio", () => {
   assert.equal(rutaPublicada("/a/7", 7), "/a/7");
   assert.equal(rutaPublicada("https://otro.com/a/7", 7), "/a/7");
   assert.equal(rutaPublicada(undefined, 7), "/a/7");
+});
+
+test("el link del dueño queda guardado solo si tiene la forma justa", () => {
+  const link = `https://vidrierachabas.ar/#mi-aviso--${"a1".repeat(24)}`;
+  assert.ok(esLinkDueno(link));
+  for (const malo of [undefined, null, "", "javascript:alert(1)//#mi-aviso--" + "a1".repeat(24), link + "x", link.slice(0, -1)]) assert.equal(esLinkDueno(malo), false);
+  guardarSeguimiento({ ...nuevo(), estado: "publicado", link });
+  assert.equal(leerSeguimiento()?.link, link);
+  assert.equal(faltaConfirmar(leerSeguimiento()), false);
+  guardarSeguimiento({ ...nuevo(), link: "https://otro.com/" });
+  assert.equal(leerSeguimiento()?.link, undefined);
+  borrarSeguimiento();
 });

@@ -120,6 +120,16 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
     }
   }
 
+  if (recurso === "publicaciones" && metodo === "GET" && !a1) { json(res, 200, { automatica: auto.automatico() }); return true; }
+  // Por POST: se entrega una sola vez, y un GET se puede repetir solo.
+  if (recurso === "publicaciones" && metodo === "POST" && a1 && a2 === "link") {
+    limiteSeguimiento(ip);
+    const r = /^[\w-]{22,64}$/.test(a1) ? auto.entregarLinkDueno(a1, sitioDe(req)) : null;
+    if (!r) throw new ErrorHttp(404, "No encontrado.");
+    json(res, 200, r);
+    return true;
+  }
+
   // Quien mandó un aviso mira en qué está (la pantalla final pregunta cada pocos segundos).
   if (recurso === "publicaciones" && metodo === "GET" && a1 && !a2) {
     limiteSeguimiento(ip);
