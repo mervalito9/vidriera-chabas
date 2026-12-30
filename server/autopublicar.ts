@@ -8,11 +8,12 @@
 // Carreras: la decisión es una sola transacción sin esperas en el medio, y arranca releyendo el aviso. Lo que quede a mitad por un
 // reinicio lo retoma la pasada de cada 30 segundos, que también reintenta los Telegram que no salieron.
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { RUBROS, USADOS_PUBLICO, WA_NUMERO } from "../shared/config.ts";
 import type { Autopublicar, AvisoAdmin, DecisionAuto, EstadoPublicacion, ModoAuto } from "../shared/tipos.ts";
+import { slug } from "../shared/texto.ts";
 import { linkWA, numeroWA } from "../shared/whatsapp.ts";
 import { SITE_URL } from "./config.ts";
 import { waRecepcion, type MensajeWA } from "./confirmacionWA.ts";
@@ -214,7 +215,7 @@ function publicar(a: AvisoAdmin, prolijo: boolean): void {
 /** Las reglas que no dependen de la IA ni de la verificación. */
 function motivosFijos(a: AvisoAdmin): string[] {
   const m: string[] = [], tel = numeroWA(a.telefono), archivos = datos.archivosDe(a.id);
-  const otros = (db.prepare("SELECT id, titulo, estado, telefono, creado_en, publicado_en FROM avisos WHERE ejemplo = 0").all() as Fila[]).filter((x) => numeroWA(String(x.telefono)) === tel);
+  const otros = (db.prepare("SELECT id, titulo, estado, telefono, anunciante, creado_en, publicado_en FROM avisos WHERE ejemplo = 0").all() as Fila[]).filter((x) => numeroWA(String(x.telefono)) === tel);
   if (hoy() >= topeDia()) m.push(`Ya salieron ${topeDia()} solos hoy (es el tope)`);
   if (otros.filter((x) => Date.parse(String(x.creado_en)) > entorno.ahora() - 864e5).length > POR_TELEFONO) m.push(`Más de ${POR_TELEFONO} avisos de ese teléfono en 24 horas`);
   // Pendiente con fecha de publicación = estuvo publicado y se ocultó.
@@ -224,6 +225,9 @@ function motivosFijos(a: AvisoAdmin): string[] {
   if (a.rubro === "usados" && !USADOS_PUBLICO) m.push("La Feria de usados todavía no está abierta");
   if (!archivos.length || archivos.some((f) => !existsSync(join(FOTOS_DIR, f)))) m.push("Falta alguna foto");
   if (archivos.length > FOTOS_PARA_IA) m.push(`Tiene ${archivos.length} fotos y la IA mira ${FOTOS_PARA_IA}`);
+  if (archivos.some(animada)) m.push("Tiene una foto animada y la IA mira solo el primer cuadro");
+  // Quien confirma el teléfono no prueba que sea de esa inmobiliaria: la primera vez lo mira Felipe.
+  if (a.anunciante && !otros.some((x) => x.id !== a.id && (x.estado === "publicado" || x.estado === "vendido") && slug(String(x.anunciante)) === slug(a.anunciante))) m.push(`Es el primer aviso a nombre de «${a.anunciante}» desde ese teléfono`);
   const igual = fotoRepetida(a.id, archivos);
   if (igual) m.push(`Una foto ya está en el aviso n.° ${igual}`);
   const precio = motivoDePrecio(a, dolar());
@@ -231,7 +235,12 @@ function motivosFijos(a: AvisoAdmin): string[] {
   return [...m, ...motivosDeTexto(textoDe(a))];
 }
 
-// ---------- Fotos repetidas ----------
+// ---------- Fotos ----------
+/** PNG o WebP con varios cuadros: el segundo puede mostrar cualquier cosa. */
+function animada(archivo: string): boolean {
+  if (/\.jpg$/.test(archivo)) return false;
+  try { const b = readFileSync(join(FOTOS_DIR, archivo)); return b.includes("acTL") || b.includes("ANIM"); } catch { return true; }
+}
 /** Huella de cómo se ve la foto (64 bits): aguanta que la hayan bajado del sitio y vuelto a subir. Sin sharp, solo detecta el archivo idéntico. */
 async function huella(archivo: string): Promise<string> {
   let b: Buffer;
@@ -279,7 +288,8 @@ export function accionBoton(dato: string): string {
   const id = Number(x[2]), a = datos.obtenerAdmin(id), link = `${SITE_URL || ""}/a/${id}`;
   if (!a) return `El aviso n.° ${id} ya no está.`;
   if (x[1] === "ocultar") {
-    if (a.estado !== "publicado") return `El aviso n.° ${id} no está publicado.`;
+    // «Vendido» también: el dueño lo puede volver a publicar con su link, y Felipe lo está frenando.
+    if (a.estado !== "publicado" && a.estado !== "vendido") return `El aviso n.° ${id} no está publicado.`;
     datos.actualizarAviso(id, { estado: "pendiente" });
     return `Oculté el aviso n.° ${id}. Quedó en pendientes, y los próximos de ese teléfono no salen solos.`;
   }

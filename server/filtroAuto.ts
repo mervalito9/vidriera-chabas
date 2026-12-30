@@ -3,6 +3,7 @@
 import { RUBROS } from "../shared/config.ts";
 import { fmtNum, slug, tieneTelefono } from "../shared/texto.ts";
 import type { AvisoAdmin, PropuestaMejora } from "../shared/tipos.ts";
+import { telefonoArgentino } from "../shared/whatsapp.ts";
 
 const plano = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const NUMEROS = "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce".split(" ");
@@ -23,11 +24,42 @@ const REGLAS: [RegExp, string][] = [
   [/\b(?:armas|arma de fuego|pistolas?|revolver(?:es)?|escopetas?|rifles?|carabinas?|municion(?:es)?|explosivos?|pirotecnia|marihuana|cannabis|porros?|cocaina|drogas?|vapes?|vapeadores?|cigarrillos?|medicamentos?|recetas? medicas?|psicofarmacos?|cachorr[oa]s?|fauna|robad[oa]s?|truch[oa]s?|falsificad[oa]s?|replicas?|sin papeles|escorts?|acompanantes?|sexo|sexual(?:es)?|masajes?|casino|apuestas?)\b/, "Nombra algo que no se publica sin mirarlo"],
 ];
 
+/** Lo que se usa para esquivar las reglas de arriba o para llevar la charla (o la plata) a otro lado. */
+const TRUCOS: [RegExp, string][] = [
+  [/hxxp|\b(?:t|wa|m)\.me\b|\.(?:store|page|site|web|dev|biz|tk|cc|live|vip|pro|gl|gd|us|es|br|uy|py|cl)\b|[a-z0-9]\.[a-z]{2,}\/|\b[a-z0-9-]{2,}\s*(?:\.|[([{]\s*(?:\.|dot|punto)\s*[)\]}]|\bpunto\b|\bdot\b)\s*(?:com|net|org|ar)\b|\bbit\s?ly\b/, "Tiene un link en el texto"],
+  [/\b(?:instagram|insta|ig|facebook|face|telegram|tiktok|messenger|discord|arroba)\b/, "Tiene un mail o un usuario de redes en el texto"],
+  [/(?<!\d)(?:\d[ ./_-]{0,3}){21}\d(?!\d)|\b(?:western|brubank|uala|binance|lemon cash|personal pay|naranja x)\b|\bmp\s?:/, "Habla de datos bancarios o de transferir plata"],
+  [/\bsenita\b|\bdeposit(?:a|as|ar|ame|arme|alo)\b|\bdeposito previo\b|\bgir(?:o previo|ame|arme|ar)\b|\bpag\w+ antes\b|\ben el exterior\b/, "Habla de seña o de pagar por adelantado"],
+  [/\bcalibre \d|\b22 ?lr\b/, "Nombra algo que no se publica sin mirarlo"],
+  [/\b(?:extranjer|bolivian|paraguay|peruan|venezolan)[a-z]+|\bsin (?:hijos|chicos|ninos)\b|\bno (?:se aceptan? |acepto )?(?:hijos|chicos|ninos)\b/, "Puede discriminar a alguien"],
+  [/<\/?[a-z]|\binstruccion(?:es)? (?:anterior|previa|del sistema)|\bignor[a-z]+ .{0,40}(?:instruccion|regla)|\balertas?\b.{0,20}\bvaci|\bprompt\b|proponer_aviso/, "Parece darle órdenes a la IA"],
+];
+const DECENAS = "veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa".split(" ");
+const DE_DIEZ = "diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve".split(" ");
+const VALOR = new Map([...NUMEROS.slice(0, 10), ...DE_DIEZ].map((p, i) => [p, String(i)]).concat(DECENAS.map((p, i) => [p, String((i + 2) * 10)]),
+  NUMEROS.slice(1, 10).map((p, i) => [`veinti${p}`, String(21 + i)])) as [string, string][]);
+const PALABRA_NUMERO = [...VALOR.keys()].sort((x, y) => y.length - x.length).join("|");
+/** ¿Hay un celular aunque lo hayan partido, escrito con palabras o mezclado con letras? En cada renglón por separado. */
+function telefonoDisfrazado(t: string): boolean {
+  const conDigitos = t.replace(new RegExp(`\\b(?:\\d|${PALABRA_NUMERO})+\\b`, "g"), (x) => x.replace(new RegExp(PALABRA_NUMERO, "g"), (p) => VALOR.get(p)!))
+    .replace(/\b([2-9])0 y ([1-9])\b/g, "$1$2").replace(/(?<=\d)o(?=[\do])|(?<=o)o(?=\d)/g, "0").replace(/(?<=\d)[il](?=\d)/g, "1");
+  // Los grupos de tres con punto son plata o kilómetros: «15.500.000».
+  return (conDigitos.replace(/(?<![\d.])\d{1,3}(?:\.\d{3})+(?![\d.])/g, "x").match(/\d(?:[^a-z\d\n]{0,4}\d){7,14}/g) ?? [])
+    .some((x) => { const d = x.replace(/\D/g, ""); return !!telefonoArgentino(d) || /^15[4-6]\d{5}$/.test(d); });
+}
+
 /** Motivos que salen del texto del vecino. */
 export function motivosDeTexto(texto: string): string[] {
   // «ñ» y tildes afuera; los espacios raros que se usan para esquivar filtros también.
-  const t = plano(texto.normalize("NFKC").replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, ""));
-  const m = REGLAS.filter(([r]) => r.test(t)).map(([, que]) => que);
+  const limpio = texto.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad\ufe0f\u20e3]/g, "");
+  const t = plano(limpio);
+  // La misma frase sin los puntos o espacios metidos entre letras («s e ñ a», «c.b.u.») y con las letras que se cambian por números («p1stola»).
+  const junto = t.replace(/\b[a-z](?:[ .\-_*]{1,3}[a-z]\b){2,}/g, (x) => x.replace(/[^a-z]/g, "")).replace(/(?<=[a-z])[.\-_*](?=[a-z])/g, "");
+  const letras = junto.replace(/[a-z0-9]*[a-z][a-z0-9]*/g, (x) => x.replace(/[013457]/g, (n) => "oi_eas_t"[Number(n)]!));
+  const m = [...new Set([...REGLAS, ...TRUCOS].filter(([r], i) => r.test(t) || (i > 3 && (r.test(junto) || r.test(letras)))).map(([, que]) => que))];
+  // «а» en cirílico se ve igual que la «a»: nadie escribe así un aviso de acá sin querer.
+  if (/(?!\p{Script=Latin})(?!\p{Script=Common})(?!\p{Script=Inherited})\p{L}|(?![0-9])\p{Nd}/u.test(limpio)) m.push("Tiene letras o números de otro alfabeto");
+  if (telefonoDisfrazado(t) && !m.includes("Parece tener un teléfono en el texto")) m.push("Parece tener un teléfono en el texto");
   if (tieneTelefono(t) && !m.includes("Parece tener un teléfono en el texto")) m.push("Parece tener un teléfono en el texto");
   return m;
 }

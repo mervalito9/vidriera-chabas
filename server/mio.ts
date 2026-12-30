@@ -11,6 +11,8 @@ import type { AccionDueno, AvisoAdmin, CambioDueno, MiAviso, PanelDuenos } from 
 import { SITE_URL } from "./config.ts";
 import { db, obtenerAdmin } from "./db.ts";
 import { hoy } from "./estad.ts";
+import { dolar } from "./dolar.ts";
+import { motivoDePrecio } from "./filtroAuto.ts";
 import { ErrorHttp } from "./http.ts";
 
 export const TOPE_PRECIOS = 3; // cambios de precio por día
@@ -143,6 +145,15 @@ function poner(id: number, c: Columnas): void {
   db.prepare(`UPDATE avisos SET ${k.map((x) => `${x} = ?`).join(", ")}, actualizado_en = ? WHERE id = ?`).run(...k.map((x) => c[x] ?? null), ahoraIso(), id);
 }
 
+/** Un aviso que salió solo no lo miró nadie: el precio no puede irse lejos del que pasó el control (publicar algo normal y
+ * convertirlo en gancho). Se compara con el de antes de los cambios que Felipe todavía no dio por vistos, así no sirve ir de a poco. */
+function precioParaFelipe(a: AvisoAdmin, n: number): boolean {
+  if (!db.prepare("SELECT 1 FROM autopub_decisiones WHERE aviso = ? AND decision = 'publicado'").get(a.id)) return false;
+  const f = db.prepare("SELECT antes FROM mio_cambios WHERE aviso_id = ? AND accion = 'precio' AND resuelto = '' ORDER BY id LIMIT 1").get(a.id) as Fila | undefined;
+  const base = f ? (JSON.parse(String(f.antes)) as Columnas).precio : a.precio;
+  return !base || n < Number(base) * 0.7 || n > Number(base) * 1.5 || motivoDePrecio({ ...a, precio: n }, dolar()) !== "";
+}
+
 /** Aplica un cambio del dueño. Devuelve el texto para avisarle a Felipe, o null si no cambió nada (tocó dos veces). */
 export function cambiarMio(id: number, c: { accion?: unknown; valor?: unknown; confirmo?: unknown }): string | null {
   const a = obtenerAdmin(id);
@@ -162,6 +173,7 @@ export function cambiarMio(id: number, c: { accion?: unknown; valor?: unknown; c
     if (typeof n !== "number" || !Number.isSafeInteger(n) || n <= 0 || n > PRECIO_MAX) throw new ErrorHttp(422, "Escribí el precio en números, sin centavos.");
     if (n === a.precio) return null;
     if (hechosHoy(id, "precio") >= TOPE_PRECIOS) throw new ErrorHttp(429, `Podés cambiar el precio hasta ${TOPE_PRECIOS} veces por día. Probá mañana o escribile a Felipe.`);
+    if (precioParaFelipe(a, n)) throw new ErrorHttp(409, "Es mucha diferencia con el precio que tenía. Pedíselo a Felipe y lo cambia él.");
     if (a.precio && (n < a.precio / 2 || n > a.precio * 2) && c.confirmo !== true) throw new ErrorHttp(422, "Es mucha diferencia con el precio de ahora. Fijate que no falte ni sobre un cero.", [{ campo: "precio", msg: "confirmar" }]);
     antes = { precio: a.precio }; ahora = { precio: n };
     titulo = a.precio === null ? "puso precio" : n < a.precio ? "bajó el precio" : "subió el precio";

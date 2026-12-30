@@ -108,7 +108,7 @@ export function normalizarPropuesta(x: unknown, a: AvisoAdmin): Propuesta {
   };
 }
 
-/** El aviso tal como lo mandó el vecino, para el asistente. */
+/** El aviso tal como lo mandó el vecino, para el asistente. Sin «<»: que nadie cierre la etiqueta y siga como si fuera el sistema. */
 export function armarPedido(a: AvisoAdmin): string {
   const original = {
     rubro: RUBROS[a.rubro as RubroId]?.nombre ?? a.rubro,
@@ -124,11 +124,13 @@ export function armarPedido(a: AvisoAdmin): string {
     datos: a.datos,
     permuta: a.permuta,
     financia: a.financia,
+    anunciante: a.anunciante,
+    requisitos: a.condiciones?.requisitos ?? "",
     nombreDelDueno: a.nombre.split(/\s+/)[0] ?? "",
     cantidadDeFotos: a.fotos.length,
   };
   const vistas = Math.min(a.fotos.length, FOTOS_PARA_IA);
-  return `Aviso que mandó el vecino (JSON):\n<aviso>\n${JSON.stringify(original, null, 1)}\n</aviso>\n\nLas fotos vienen a continuación, en el orden en que las subió (0, 1, 2…)${a.fotos.length > vistas ? `. Subió ${a.fotos.length}: te muestro las primeras ${vistas}` : ""}.`;
+  return `Aviso que mandó el vecino (JSON):\n<aviso>\n${JSON.stringify(original, null, 1).replace(/</g, "\\u003c")}\n</aviso>\n\nLas fotos vienen a continuación, en el orden en que las subió (0, 1, 2…)${a.fotos.length > vistas ? `. Subió ${a.fotos.length}: te muestro las primeras ${vistas}` : ""}.`;
 }
 
 const MEDIA: Record<string, FotoParaClaude["media_type"]> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
