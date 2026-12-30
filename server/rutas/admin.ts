@@ -10,6 +10,7 @@ import * as actividad from "../actividad.ts";
 import { claveCorrecta, cerrarSesion, esAdmin, exigirAdmin, iniciarSesion } from "../auth.ts";
 import { MAX_CON_FOTOS, MAX_JSON } from "../config.ts";
 import { marcar } from "../avisarDueno.ts";
+import * as auto from "../autopublicar.ts";
 import * as datos from "../db.ts";
 import { FOTOS_DIR } from "../db.ts";
 import * as estad from "../estad.ts";
@@ -154,6 +155,16 @@ async function avisos(p: Pedido): Promise<boolean> {
     json(res, metodo === "POST" ? 202 : 200, { revision: datos.obtenerAdmin(id)?.revision ?? null });
     return true;
   }
+  // ¿El número es de quien lo mandó? `telefono` es el que Felipe tenía en pantalla: si cambió mientras tanto, no se confirma otro.
+  if (resto[3] === "numero" && resto.length === 4 && metodo === "POST") {
+    const c = (await leerJson(req, MAX_JSON)) as { accion?: unknown; telefono?: unknown }, a = datos.obtenerAdmin(id);
+    if (!a?.confirmacion) throw new ErrorHttp(404, "Este aviso no tiene nada para confirmar.");
+    if (c.accion !== "coincide" && c.accion !== "no" && c.accion !== "recordado") throw new ErrorHttp(400, "Pedido inválido.");
+    if (c.accion === "coincide" && a.confirmacion.estado !== "confirmado" && c.telefono !== a.telefono) throw new ErrorHttp(409, "El teléfono del aviso cambió mientras lo mirabas. Compará de nuevo.");
+    if (c.accion === "coincide") auto.confirmarNumero(id); else if (c.accion === "no") auto.noCoincide(id); else auto.recordado(id);
+    json(res, 200, datos.obtenerAdmin(id));
+    return true;
+  }
   // Felipe ya le avisó al dueño que está publicado (o no hace falta).
   if (resto[3] === "avisado" && resto.length === 4 && metodo === "POST") {
     const { accion } = (await leerJson(req, MAX_JSON)) as { accion?: unknown };
@@ -173,6 +184,8 @@ async function avisos(p: Pedido): Promise<boolean> {
       if (a && a.estado === c.estado) { json(res, 200, a); return true; } // tocó dos veces
       if (a && a.estado !== c.desde) throw new ErrorHttp(409, "Este aviso cambió mientras lo mirabas. Ya actualicé la lista: fijate cómo quedó.");
     }
+    // Sin el número confirmado, solo si Felipe lo pidió sabiéndolo (`sinConfirmar`). Lo que ya estuvo publicado vuelve sin preguntar.
+    if (c.estado === "publicado" && c.sinConfirmar !== true && datos.faltaConfirmar(id) && !datos.fuePublicado(id)) throw new ErrorHttp(409, "Este aviso todavía no confirmó su número. Está en «Sin confirmar»: desde ahí lo podés publicar igual.");
     const aviso = datos.actualizarAviso(id, {
       estado: ESTADOS.includes(c.estado as Estado) ? (c.estado as Estado) : undefined,
       renovar: c.renovar === true,

@@ -82,7 +82,7 @@ test("todo en orden: sale solo, igual que a mano, y Felipe lo puede ocultar", as
   const f = db.prepare("SELECT publicado_en, primera_publicacion FROM avisos WHERE id = ?").get(x.id)!;
   assert.ok(f.publicado_en && f.primera_publicacion);
   assert.match(String(db.prepare("SELECT original FROM autopub_decisiones WHERE aviso = ?").get(x.id)?.original), /anda bien, 120\.000 km, no tiene deudas/);
-  assert.deepEqual(auto.estadoDe(x.seguimiento), { estado: "publicado", id: x.id, link: `/a/${x.id}` });
+  assert.deepEqual([auto.estadoDe(x.seguimiento)?.estado, auto.estadoDe(x.seguimiento)?.link], ["publicado", `/a/${x.id}`]);
   assert.ok(datos.fotosPublicadas().length === 1);
   assert.equal(enviados.length, 1);
   assert.deepEqual(enviados[0]!.botones.map((b) => b.text), ["Ocultar"]);
@@ -168,11 +168,11 @@ test("código vencido, de otro o sin número: a mano, un solo mensaje; el númer
   assert.equal(estado(x.id), "pendiente");
   assert.equal(enviados.length, 1);
   assert.match(enviados[0]!.texto, /otro número \(termina en 9999\)/);
-  assert.equal(auto.estadoDe(x.seguimiento)?.estado, "a_mano");
+  assert.deepEqual([auto.estadoDe(x.seguimiento)?.estado, auto.estadoDe(x.seguimiento)?.otroNumero], ["esperando", true]);
   wa(x.codigo.toLowerCase(), x.telefono); await calma();
   assert.equal(estado(x.id), "publicado");
   const v = await mandar(); ia(v.id); reloj = 7 * 864e5 + 60_000;
-  assert.equal(auto.estadoDe(v.seguimiento)?.estado, "a_mano");
+  assert.equal(auto.estadoDe(v.seguimiento)?.estado, "esperando"); // el código sigue sirviendo, pero no sale solo
   wa(v.codigo, v.telefono); await calma();
   assert.equal(estado(v.id), "pendiente");
   assert.match(ultima()!.motivos.join(), /7 días/);
@@ -214,7 +214,6 @@ test("sin la variable AUTOPUBLICAR no hay forma de prenderlo, y una revisión qu
   auto.configurar({ modo: "encendido" });
   assert.equal(auto.modo(), "apagado");
   const y = await entero();
-  assert.equal(y.codigo, "");
   assert.equal(estado(y.id), "pendiente");
 });
 
@@ -241,7 +240,6 @@ test("prueba no publica nada; sin WhatsApp configurado prueba el filtro igual; a
   const x = await entero();
   assert.equal(estado(x.id), "pendiente");
   assert.equal(ultima()!.decision, "hubiera publicado");
-  assert.equal(auto.respuestaDe(x.id).verificar?.automatico, false);
   assert.equal(auto.estadoDe(x.seguimiento)?.estado, "a_mano");
   await tocar(enviados[0]!.botones[0]!.callback_data);
   assert.equal(estado(x.id), "publicado");
@@ -255,7 +253,6 @@ test("prueba no publica nada; sin WhatsApp configurado prueba el filtro igual; a
   auto.entorno.waListo = true;
   // Se confirma con todo apagado y después se prende: no sale de golpe.
   auto.configurar({ modo: "apagado" });
-  assert.equal(auto.respuestaDe(w.id).verificar, null);
   wa(w.codigo, w.telefono); auto.configurar({ modo: "encendido" }); await auto.pasada();
   assert.equal(estado(w.id), "pendiente");
   assert.equal(datos.obtenerAdmin(w.id)!.confirmacionWA, "confirmado");
@@ -264,7 +261,7 @@ test("prueba no publica nada; sin WhatsApp configurado prueba el filtro igual; a
 });
 
 test("botones: solo Felipe, en privado, un aviso concreto, una vez y no si cambió", async () => {
-  const x = await mandar(); ia(x.id);
+  const x = await mandar(); ia(x.id); auto.entorno.permitido = false; auto.confirmarNumero(x.id);
   const [prolijo, tal] = auto.botonesDe(x.id);
   assert.deepEqual([prolijo!.text, tal!.text], ["Publicar", "Publicar como lo mandó"]);
   assert.ok(Buffer.byteLength(prolijo!.callback_data!) <= 64);
@@ -275,7 +272,7 @@ test("botones: solo Felipe, en privado, un aviso concreto, una vez y no si cambi
   assert.equal(estado(x.id), "publicado");
   assert.equal(datos.obtenerAdmin(x.id)!.descripcion, "anda bien, 120.000 km, no tiene deudas");
   assert.match(enviados.at(-1)!.texto, /ya está publicado/);
-  const y = await mandar(), viejo = auto.botonesDe(y.id)[0]!;
+  const y = await mandar(); auto.confirmarNumero(y.id); const viejo = auto.botonesDe(y.id)[0]!;
   await new Promise((r) => setTimeout(r, 5)); datos.actualizarAviso(y.id, { precio: 1 });
   await tocar(viejo.callback_data!);
   assert.equal(estado(y.id), "pendiente");
@@ -319,8 +316,9 @@ test("el panel sabe si confirmó su número; sin código pedido, no dice nada", 
   assert.equal(datos.obtenerAdmin(x.id)!.telefonoVerificado, true);
   db.prepare("UPDATE avisos SET telefono = '3464000001' WHERE id = ?").run(x.id);
   assert.equal(datos.obtenerAdmin(x.id)!.telefonoVerificado, false);
-  auto.configurar({ modo: "apagado" });
-  assert.equal("telefonoVerificado" in datos.obtenerAdmin((await mandar()).id)!, false);
+  const f = datos.crearAviso({ ...datos.obtenerAdmin(x.id)!, foco: null }, [], { estado: "pendiente" }); // lo cargó Felipe
+  assert.equal("telefonoVerificado" in datos.obtenerAdmin(f)!, false);
+  assert.equal(datos.obtenerAdmin(f)!.confirmacion, null);
 });
 
 test("Telegram recibe los botones, uno por renglón", async () => {
@@ -449,7 +447,7 @@ test("servidor entero: formulario, webhook firmado e IA imitada, con las tres va
     assert.equal((await webhook(x.verificar.codigo, "5493464555002", "mala")).status, 403);
     assert.equal((await seguir(x.seguimiento)).estado, "esperando");
     assert.deepEqual((await Promise.all([webhook(x.verificar.codigo, "543464555002"), webhook(x.verificar.codigo, "543464555002")])).map((r) => r.status), [200, 200]);
-    assert.deepEqual(await hasta(x.seguimiento, "publicado"), { estado: "publicado", id: x.id, link: `/a/${x.id}` });
+    assert.equal((await hasta(x.seguimiento, "publicado")).link, `/a/${x.id}`);
     assert.equal((await fetch(`${base}/api/avisos/${x.id}`)).status, 200);
     assert.deepEqual(await (await fetch(`${base}/api/publicaciones`)).json(), { automatica: true });
     const link = (seg: string, h: Record<string, string> = H) => fetch(`${base}/api/publicaciones/${seg}/link`, { method: "POST", headers: h });

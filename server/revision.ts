@@ -1,4 +1,4 @@
-// Revisión automática de los avisos que manda la gente: cuatro miradas y un consejo (verde, amarillo o rojo) para que Felipe
+// Revisión automática de los avisos que manda la gente, recién cuando confirmaron su número: cuatro miradas y un consejo (verde, amarillo o rojo) para que Felipe
 // tarde menos. NO publica, no rechaza, no borra y no saca fotos: la decisión es siempre de Felipe.
 //
 //   1. datos       reglas fijas: texto, teléfono y sus antecedentes, precio contra avisos parecidos
@@ -331,7 +331,7 @@ export function textoRevision(a: AvisoAdmin, r: Revision, sitio: string): string
   const abajo = [
     ordenado ? "(texto ordenado por la IA; el original está en el panel)" : m ? "(como lo mandó: el ordenado cambia datos, miralo en el panel)" : "(como lo mandó)",
     "", `Revisé: ${r.pasos.map((x) => `${NOMBRE_PASO[x.clave].toLowerCase()} ${SIGNO[x.resultado]}`).join(" · ")}`,
-    `De: ${corto(a.nombre, 40)} · https://wa.me/${numeroWA(a.telefono)}`, ...(/^https:/.test(sitio) ? [] : [`Panel: ${sitio}/#admin--editar-${a.id}`]),
+    `De: ${corto(a.nombre, 40)} · https://wa.me/${numeroWA(a.telefono)}${a.confirmacion?.estado === "confirmado" && !a.confirmacion.cambio ? " · número confirmado" : ""}`, ...(/^https:/.test(sitio) ? [] : [`Panel: ${sitio}/#admin--editar-${a.id}`]),
   ];
   const cuerpo = [t.descripcion, t.datos.join(" · ")].filter(Boolean).join("\n");
   const lugar = MAX_EPIGRAFE - [...arriba, ...abajo].join("\n").length - 2;
@@ -348,7 +348,7 @@ async function tapa(a: AvisoAdmin, r: Revision): Promise<Buffer | null> {
 }
 
 let avisando = false;
-/** Manda los mensajes que faltan. Si Telegram falla se reintenta en la próxima pasada, por un día. Nunca repite uno que ya salió. */
+/** Manda los mensajes que faltan. Si Telegram falla se reintenta en la próxima pasada, por una semana. Antes de que confirme el número, silencio. Nunca repite uno que ya salió. */
 async function avisar(): Promise<void> {
   if (avisando) return;
   avisando = true;
@@ -356,7 +356,7 @@ async function avisar(): Promise<void> {
     for (;;) {
       const t = entorno.ahora();
       if (Number(db.prepare("SELECT COUNT(*) AS n FROM revisiones WHERE avisado > ?").get(t - 36e5)?.n) >= TELEGRAM_POR_HORA) return;
-      const f = db.prepare("SELECT aviso FROM revisiones WHERE estado = 'lista' AND avisado IS NULL AND listo > ? ORDER BY listo LIMIT 1").get(t - 864e5);
+      const f = db.prepare("SELECT aviso FROM revisiones WHERE estado = 'lista' AND avisado IS NULL AND listo > ? AND aviso NOT IN (SELECT aviso FROM verificaciones WHERE codigo <> '' AND verificado IS NULL) ORDER BY listo LIMIT 1").get(t - 7 * 864e5);
       if (!f) return;
       const id = Number(f.aviso), a = datos.obtenerAdmin(id);
       // Si Felipe ya lo resolvió, o la autopublicación (variable AUTOPUBLICAR) ya le contó, no hace falta.

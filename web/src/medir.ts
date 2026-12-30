@@ -72,6 +72,7 @@ export function medirPrimero(id: number | undefined): void {
 
 /** Cada vez que cambia la página (también la primera). */
 export function medirPagina(nombre: string, param: string): void {
+  if (nombre === "confirmo" || nombre === "confirmar") param = ""; // son llaves: no se anotan en ningún lado
   clarityPantalla(nombre);
   enAdmin = nombre === "admin";
   if (enAdmin) return;

@@ -60,6 +60,7 @@ beforeEach(() => {
 async function crear(extra: Partial<NuevoAviso> = {}): Promise<number> {
   const a: NuevoAviso = { rubro: "vehiculos", tipo: "Auto", operacion: "venta", titulo: `Volkswagen Gol ${randomBytes(3).toString("hex").replace(/\d/g, "x")}`, precio: 9500, moneda: "USD", pueblo: "Chabás", anunciante: "", quien: "dueno", zona: "", descripcion: "anda bien, 120.000 km, no tiene deudas", datos: ["2015"], permuta: false, financia: false, nombre: "Laura", telefono: `3464${++tel}`, fotos: [await foto(++semilla)], condiciones: null, lat: null, lng: null, ...extra };
   const id = datos.crearAviso(a, guardarFotos(a.fotos), { estado: "pendiente", verificacion: auto.nuevaVerificacion() });
+  auto.confirmarNumero(id);
   const x = datos.obtenerAdmin(id)!;
   datos.guardarMejora(id, { estado: "lista", propuesta: { tipo: x.tipo, operacion: x.operacion, titulo: x.titulo, precio: x.precio, moneda: x.moneda, pueblo: x.pueblo, zona: "", descripcion: "Anda bien, 120.000 km. No tiene deudas.", datos: x.datos, permuta: false, financia: false, ordenFotos: x.fotos.map((_, i) => i), notasFotos: "", faltan: [], mensajeDueno: "", sugerencias: [], cambios: [], alertas: [] }, error: "", fecha: "" });
   return id;
@@ -313,7 +314,7 @@ test("Telegram: la foto va con texto y botones; si la rechaza, va solo el texto"
   assert.deepEqual(metodos, ["sendPhoto", "sendMessage"]);
 });
 
-test("servidor entero: el formulario contesta como siempre, se corta a mitad, retoma y no se publica solo", async () => {
+test("servidor entero: pide confirmar, recién ahí gasta, se corta a mitad, retoma y no se publica solo", async () => {
   const PUERTO = 3945, base = `http://127.0.0.1:${PUERTO}`, H = { "x-vidriera": "1", "content-type": "application/json" };
   let colgada = true; const llamadas: string[] = [];
   const falsa = createServer((req, res) => {
@@ -339,7 +340,15 @@ test("servidor entero: el formulario contesta como siempre, se corta a mitad, re
   try {
     const entrar = async () => ({ ...H, cookie: (await fetch(`${base}/api/admin/login`, { method: "POST", headers: H, body: JSON.stringify({ clave: "clave-larga-x" }) })).headers.get("set-cookie")!.split(";")[0]! });
     const r = await (await fetch(`${base}/api/publicaciones`, { method: "POST", headers: H, body: JSON.stringify({ rubro: "vehiculos", tipo: "Auto", titulo: "Fiat Cronos gris", precio: "9500", moneda: "USD", pueblo: "Chabás", nombre: "Laura", telefono: "3464555002", fotos: [await foto(500)] }) })).json();
-    assert.equal(r.verificar, null, "sin pantalla de código");
+    assert.match(decodeURIComponent(r.verificar.link), new RegExp(`https://x.ar/#confirmar--${r.verificar.codigo}$`));
+    await new Promise((k) => setTimeout(k, 400));
+    assert.equal(llamadas.length, 0, "sin confirmar no se gasta en IA");
+    const numero = (h: Record<string, string>, telefono = "3464555002") => fetch(`${base}/api/admin/avisos/${r.id}/numero`, { method: "POST", headers: h, body: JSON.stringify({ accion: "coincide", telefono }) });
+    assert.equal((await numero(H)).status, 401);
+    const HF = await entrar(), publicar = (extra = {}) => fetch(`${base}/api/admin/avisos/${r.id}`, { method: "PATCH", headers: HF, body: JSON.stringify({ estado: "publicado", desde: "pendiente", ...extra }) });
+    assert.equal((await publicar()).status, 409, "sin confirmar no se publica sin querer");
+    assert.equal((await numero(HF, "3464000000")).status, 409, "el teléfono cambió mientras miraba");
+    assert.deepEqual((await Promise.all([numero(HF), numero(HF)])).map((x) => x.status), [200, 200]);
     assert.deepEqual(await (await fetch(`${base}/api/publicaciones`)).json(), { automatica: false });
     for (let i = 0; i < 100 && !llamadas.includes("revisar_aviso"); i++) await new Promise((k) => setTimeout(k, 50));
     await apagar(s); colgada = false; s = await levantar();

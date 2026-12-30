@@ -1,5 +1,6 @@
-// APAGADA desde el 30/12/2026: Felipe quiere dar siempre el último OK. Hoy de acá se usan los botones de Telegram y los antecedentes
-// del teléfono; la revisión que ve Felipe está en revision.ts. Lo demás queda por si algún día se quiere, y solo se prende con la
+// APAGADA desde el 30/12/2026: Felipe quiere dar siempre el último OK. Hoy de acá se usan la confirmación del número (obligatoria para
+// lo que llega por el formulario: sin ella el aviso no se revisa ni le llega a Felipe), los botones de Telegram y los antecedentes del
+// teléfono; la revisión que ve Felipe está en revision.ts. Lo demás queda por si algún día se quiere, y solo se prende con la
 // variable AUTOPUBLICAR=1 en el servidor (el panel no puede). Aun así, sale solo lo que la revisión dio en verde.
 //
 // Autopublicación: quien manda un aviso confirma por WhatsApp que es suyo y, si no hay ninguna duda, sale solo.
@@ -11,11 +12,11 @@
 //
 // Carreras: la decisión es una sola transacción sin esperas en el medio, y arranca releyendo el aviso. Lo que quede a mitad por un
 // reinicio lo retoma la pasada de cada 30 segundos, que también reintenta los Telegram que no salieron.
-import { randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RUBROS, USADOS_PUBLICO, WA_NUMERO } from "../shared/config.ts";
-import type { Autopublicar, AvisoAdmin, DecisionAuto, EstadoPublicacion, ModoAuto } from "../shared/tipos.ts";
+import type { Autopublicar, AvisoAdmin, DecisionAuto, EstadoPublicacion, ModoAuto, RespuestaPublicacion } from "../shared/tipos.ts";
 import { principales } from "../shared/revision.ts";
 import { slug } from "../shared/texto.ts";
 import { linkWA, numeroWA } from "../shared/whatsapp.ts";
@@ -32,15 +33,19 @@ import { FOTOS_PARA_IA } from "./mejorar.ts";
 import { crearLinkDueno, tuvoLink } from "./mio.ts";
 import { notificar, textoPrecio, type Boton, type Notificador } from "./notificar.ts";
 
+/** A los 7 días sin confirmar sale de la vista de Felipe. El código sigue sirviendo: si confirma después, vuelve. */
 const VENCE_MS = 7 * 864e5;
+/** Cuánto vale haber confirmado un número desde un celular. */
+const CONFIADO_MS = 90 * 864e5;
 /** Cuánto se espera a la IA desde que la persona confirmó. Después, queda para Felipe. */
 const ESPERA_IA_MS = 15 * 60_000;
 const POR_TELEFONO = 2;
 const TOPE_DIA = 10;
 const MODOS: ModoAuto[] = ["apagado", "prueba", "encendido"];
 
-/** Lo de afuera, junto, para poder imitarlo en las pruebas. `iaActiva` la pone mejoras.ts. */
-export const entorno: { permitido: boolean; iaActiva: boolean; waListo: boolean; ahora: () => number; notificar: Pick<Notificador, "decision"> } = { permitido: process.env.AUTOPUBLICAR === "1", iaActiva: false, waListo: waRecepcion, ahora: Date.now, notificar };
+/** Lo de afuera, junto, para poder imitarlo en las pruebas. `iaActiva` la pone mejoras.ts.
+ * `alConfirmar`: pone el aviso a ordenar y a revisar (lo pone mejoras.ts). `waListo`: el sitio recibe los mensajes solo; hace falta el número que atiende Meta. */
+export const entorno: { permitido: boolean; iaActiva: boolean; waListo: boolean; ahora: () => number; notificar: Pick<Notificador, "decision">; alConfirmar: (id: number) => void } = { permitido: process.env.AUTOPUBLICAR === "1", iaActiva: false, waListo: waRecepcion && !!numeroWA(process.env.WA_VERIFICAR_NUMERO ?? ""), ahora: Date.now, notificar, alConfirmar: () => {} };
 let arranque = entorno.ahora();
 
 // ---------- Modo y tope ----------
@@ -74,33 +79,84 @@ export function estadoPanel(): Autopublicar {
 
 // ---------- Del formulario ----------
 const LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin las que se confunden (I, L, O, 0, 1)
-export const nuevaVerificacion = (): { seguimiento: string; codigo: string; vence: number } => ({
-  seguimiento: randomBytes(18).toString("base64url"),
-  codigo: modo() === "apagado" ? "" : `VC-${Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join("")}`,
+/** `equipo`: el código al azar que guarda ese celular. En la base queda solo la huella, atada al número. */
+export const nuevaVerificacion = (equipo: unknown = "", telefono = ""): { seguimiento: string; codigo: string; vence: number; equipo: string } => ({
+  seguimiento: randomBytes(16).toString("hex"),
+  codigo: `VC-${Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join("")}`,
   vence: entorno.ahora() + VENCE_MS,
+  equipo: typeof equipo === "string" && /^[0-9a-f]{32}$/.test(equipo) && numeroWA(telefono) ? createHash("sha256").update(`${equipo}|${numeroWA(telefono)}`).digest("hex") : "",
 });
 
-/** Lo que se le contesta al formulario (y al mismo aviso mandado dos veces: recibe el mismo código). */
-export function respuestaDe(id: number): { seguimiento: string; verificar: { codigo: string; link: string; automatico: boolean } | null } {
-  const f = db.prepare("SELECT seguimiento, codigo FROM verificaciones WHERE aviso = ?").get(id);
-  const codigo = String(f?.codigo ?? "");
-  const texto = `Hola! Confirmo mi aviso en Vidriera Chabás. Código: ${codigo}`;
-  return {
-    seguimiento: String(f?.seguimiento ?? randomBytes(18).toString("base64url")),
-    verificar: codigo && modo() !== "apagado" ? { codigo, link: linkWA(process.env.WA_VERIFICAR_NUMERO ?? "", texto) || linkWA(WA_NUMERO, texto), automatico: automatico() } : null,
-  };
+/** El mensaje que manda la persona. Si le llega a Felipe, lleva el link que le abre ese aviso en el panel (sin sesión no muestra nada). */
+function verificarDe(codigo: string, titulo: string, sitio: string): { codigo: string; link: string; automatico: boolean } {
+  const texto = `Hola! Confirmo mi aviso «${titulo}» en Vidriera Chabás. Código: ${codigo}`;
+  return entorno.waListo ? { codigo, link: linkWA(process.env.WA_VERIFICAR_NUMERO ?? "", texto), automatico: true }
+    : { codigo, link: linkWA(WA_NUMERO, sitio ? `${texto}\n${sitio}/#confirmar--${codigo}` : texto), automatico: false };
 }
 
-/** En qué está un aviso, para quien lo mandó. Sin datos personales ni motivos. */
-export function estadoDe(seguimiento: string): EstadoPublicacion | null {
-  const f = db.prepare("SELECT v.*, a.estado FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.seguimiento = ?").get(seguimiento);
-  if (!f) return null;
-  const id = Number(f.aviso);
-  if (f.estado === "publicado") return { estado: "publicado", id, ...(datos.obtenerPublico(id) ? { link: `/a/${id}` } : {}) };
-  const enCamino = f.estado === "pendiente" && automatico() && f.codigo && !f.decidido && !f.nota;
-  if (!enCamino || (!f.verificado && Number(f.vence) < entorno.ahora())) return { estado: "a_mano", id };
-  return { estado: f.verificado ? "revisando" : "esperando", id };
+/** Lo que se le contesta al formulario (y al mismo aviso mandado dos veces: recibe el mismo código). */
+export function respuestaDe(id: number, sitio = SITE_URL): Pick<RespuestaPublicacion, "seguimiento" | "verificar" | "confirmado"> {
+  const f = db.prepare("SELECT v.seguimiento, v.codigo, v.verificado, a.titulo FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.aviso = ?").get(id);
+  const codigo = String(f?.codigo ?? "");
+  return { seguimiento: String(f?.seguimiento ?? randomBytes(16).toString("hex")), verificar: codigo ? verificarDe(codigo, String(f?.titulo), sitio) : null, confirmado: !!f?.verificado };
 }
+
+/** En qué está un aviso, para quien lo mandó. Del teléfono, solo cómo termina; sin los motivos de la revisión. */
+export function estadoDe(seguimiento: string, sitio = SITE_URL): EstadoPublicacion | null {
+  const f = db.prepare("SELECT v.*, a.estado, a.titulo, a.telefono AS tel, a.publicado_en FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.seguimiento = ?").get(seguimiento);
+  if (!f) return null;
+  const id = Number(f.aviso), codigo = String(f.codigo), r = { id, titulo: String(f.titulo), fin: numeroWA(String(f.tel)).slice(-4), verificar: codigo ? verificarDe(codigo, String(f.titulo), sitio) : null };
+  if (f.estado === "publicado") return { ...r, estado: "publicado", ...(datos.obtenerPublico(id) ? { link: `/a/${id}` } : {}) };
+  if (f.estado !== "pendiente" || !codigo || f.publicado_en) return { ...r, estado: "a_mano" };
+  if (!f.verificado) return { ...r, estado: "esperando", ...(f.nota ? { otroNumero: true } : {}) };
+  return { ...r, estado: f.decidido && modo() !== "apagado" ? "a_mano" : "revisando" };
+}
+
+// ---------- Confirmar el número ----------
+/** Deja confirmado el aviso, y los otros que ese mismo celular mandó con ese mismo número. Va adentro de una transacción. */
+function confirmar(id: number, reconocido = false): number[] {
+  const t = entorno.ahora(), f = db.prepare("SELECT v.*, a.telefono AS tel FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.aviso = ? AND v.codigo <> '' AND v.verificado IS NULL").get(id);
+  if (!f) return [];
+  const tel = numeroWA(String(f.tel)), propio = !!f.equipo && f.telefono === tel;
+  const hermanos = !propio ? [] : db.prepare("SELECT v.aviso, a.telefono AS tel FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.equipo = ? AND v.aviso <> ? AND v.codigo <> '' AND v.verificado IS NULL AND a.estado = 'pendiente'").all(f.equipo!, id).filter((x) => numeroWA(String(x.tel)) === tel).map((x) => Number(x.aviso));
+  if (propio && !reconocido) db.prepare("INSERT INTO telefonos_confirmados (equipo, hasta) VALUES (?, ?) ON CONFLICT (equipo) DO UPDATE SET hasta = excluded.hasta").run(f.equipo!, t + CONFIADO_MS);
+  const ids = [id, ...hermanos];
+  for (const x of ids) {
+    db.prepare("UPDATE verificaciones SET verificado = ?, telefono = ?, nota = '', decidido = CASE WHEN ? OR vence < ? THEN ? END WHERE aviso = ?").run(t, tel, modo() === "apagado" ? 1 : 0, t, t, x);
+    // Si Felipe lo había mirado antes de que confirmara, el Telegram sale igual ahora.
+    db.prepare("DELETE FROM revisiones WHERE aviso = ? AND estado = 'sin objeto'").run(x);
+    db.prepare("UPDATE revisiones SET avisado = NULL, pedida = 0, listo = CASE WHEN listo IS NULL THEN NULL ELSE ? END WHERE aviso = ?").run(t, x);
+  }
+  return ids;
+}
+/** Recién con el número confirmado se ordena y se revisa (y se gasta en IA). */
+function arrancar(ids: number[]): void {
+  for (const id of ids) {
+    if (datos.obtenerAdmin(id)?.estado !== "pendiente") continue; // Felipe ya lo resolvió
+    entorno.alConfirmar(id);
+    void revisar(id);
+  }
+}
+function enTransaccion<T>(hacer: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try { const r = hacer(); db.exec("COMMIT"); return r; } catch (err) { db.exec("ROLLBACK"); throw err; }
+}
+/** Felipe miró el chat y es el mismo número. Tocar dos veces no cambia nada. Devuelve los que quedaron confirmados ahora. */
+export function confirmarNumero(id: number): number[] {
+  const ids = enTransaccion(() => confirmar(id));
+  arrancar(ids);
+  return ids;
+}
+/** Un aviso recién mandado desde un celular que ya confirmó ese número. false = hay que pedirle el mensaje. */
+export function reconocer(id: number): boolean {
+  if (!db.prepare("SELECT 1 FROM verificaciones v JOIN telefonos_confirmados t ON t.equipo = v.equipo WHERE v.aviso = ? AND v.equipo <> '' AND t.hasta > ?").get(id, entorno.ahora())) return false;
+  const ids = enTransaccion(() => confirmar(id, true));
+  arrancar(ids);
+  return ids.length > 0;
+}
+/** El mensaje llegó desde otro número: queda sin confirmar, y a quien lo mandó se le dice. */
+export function noCoincide(id: number): void { db.prepare("UPDATE verificaciones SET nota = 'El mensaje te llegó desde otro número' WHERE aviso = ? AND verificado IS NULL").run(id); }
+export function recordado(id: number): void { db.prepare("UPDATE verificaciones SET recordado = ? WHERE aviso = ? AND verificado IS NULL").run(entorno.ahora(), id); }
 
 /** El link privado del dueño, para quien mandó el aviso: una sola vez, ya publicado y solo si nunca tuvo uno (crear otro anularía
  * el que ya tiene, y si Felipe lo anuló no vuelve solo). Tampoco si Felipe le cambió el teléfono: puede ser de otra persona. */
@@ -122,20 +178,21 @@ export function recibirMensajes(mensajes: MensajeWA[]): void {
       const codigo = /\bVC-[A-Z0-9]{6}\b/i.exec(m.texto)?.[0].toUpperCase();
       if (!codigo) continue;
       if (m.id && !db.prepare("INSERT OR IGNORE INTO wa_vistos (id, cuando) VALUES (?, ?)").run(m.id, t).changes) continue;
-      const f = db.prepare("SELECT * FROM verificaciones WHERE codigo = ?").get(codigo);
+      const f = db.prepare("SELECT v.*, a.telefono AS tel FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.codigo = ?").get(codigo);
       if (!f || f.verificado) continue;
       const id = Number(f.aviso);
       // WhatsApp manda siempre el número con el código de país; sin el 54 no es un celular de acá aunque los dígitos coincidan.
+      // Se compara con el teléfono que tiene ahora el aviso: Felipe pudo corregirlo.
       const de = /^54\d{10,11}$/.test(m.de) ? numeroWA(m.de) : "";
-      const nota = Number(f.vence) < t ? "Mandó el código después de los 7 días" : !de || de !== f.telefono ? (m.de ? `El código llegó desde otro número (termina en ${m.de.slice(-4)})` : "El código llegó sin el número de quien lo mandó") : "";
-      if (nota) {
-        // Un solo aviso a Felipe por aviso. Si después lo manda bien, sigue su camino.
+      if (!de || de !== numeroWA(String(f.tel))) {
+        const nota = m.de ? `El código llegó desde otro número (termina en ${m.de.slice(-4)})` : "El código llegó sin el número de quien lo mandó";
+        // Un solo aviso a Felipe por aviso (con la autopublicación apagada, ninguno: lo ve en el panel). Si después lo manda bien, sigue su camino.
         if (!f.nota && modo() !== "apagado") anotar(id, "a mano", [nota]);
         db.prepare("UPDATE verificaciones SET nota = ? WHERE aviso = ?").run(nota, id);
         continue;
       }
-      db.prepare("UPDATE verificaciones SET verificado = ?, nota = '', decidido = ? WHERE aviso = ?").run(t, modo() === "apagado" ? t : null, id);
-      tocados.push(id);
+      if (Number(f.vence) < t && modo() !== "apagado") anotar(id, "a mano", ["Mandó el código después de los 7 días"]);
+      tocados.push(...confirmar(id));
     }
     db.exec("COMMIT");
   } catch (err) {
@@ -143,7 +200,7 @@ export function recibirMensajes(mensajes: MensajeWA[]): void {
     throw err; // Meta lo manda de nuevo
   }
   void avisarDecisiones();
-  for (const id of tocados) void revisar(id);
+  arrancar(tocados);
 }
 
 // ---------- Decidir ----------
@@ -267,7 +324,7 @@ export function botonesDe(id: number): Boton[] {
   const a = datos.obtenerAdmin(id);
   if (!a) return [];
   if (a.estado === "publicado") return [{ text: "Ocultar", callback_data: `aviso:ocultar:${id}` }];
-  if (a.estado !== "pendiente") return [];
+  if (a.estado !== "pendiente" || datos.faltaConfirmar(id)) return []; // sin confirmar se publica solo desde el panel
   const p = a.mejora?.estado === "lista" ? a.mejora.propuesta : null, v = version(id);
   const original = (text: string) => ({ text, callback_data: `aviso:publicar:${id}:${v}` });
   return p && textoSeguro(a, p) ? [{ text: "Publicar", callback_data: `aviso:prolijo:${id}:${versionTexto(a, v)}` }, original("Publicar como lo mandó")] : [original("Publicar")];
@@ -296,6 +353,7 @@ export function accionBoton(dato: string): string | { texto: string; botones: Bo
   const publicado = (t: string) => { const d = despuesDePublicar(id), texto = [t, d.texto].filter(Boolean).join("\n\n"); return d.botones.length ? { texto, botones: d.botones } : texto; };
   if (a.estado === "publicado") return publicado(`El aviso n.° ${id} ya está publicado: ${link}`);
   if (a.estado !== "pendiente") return `El aviso n.° ${id} ya no está pendiente. Miralo en el panel.`;
+  if (datos.faltaConfirmar(id)) return `El aviso n.° ${id} todavía no confirmó su número: desde acá no se publica. Si igual querés, hacelo en el panel, en «Sin confirmar».`;
   const que = x[1]!.replace("si-", ""), v = version(id);
   if (x[3] !== (que === "prolijo" ? versionTexto(a, v) : v)) return `El aviso n.° ${id} cambió después de este mensaje. Revisalo en el panel.`;
   if (!a.telefono) return `El aviso n.° ${id} no tiene WhatsApp. Cargáselo en el panel.`;
@@ -344,6 +402,9 @@ async function avisarDecisiones(): Promise<void> {
 /** Retoma lo que haya quedado a mitad. */
 export async function pasada(): Promise<void> {
   db.prepare("DELETE FROM wa_vistos WHERE cuando < ?").run(entorno.ahora() - 10 * 864e5); // Meta reintenta hasta 7 días
+  db.prepare("DELETE FROM telefonos_confirmados WHERE hasta < ?").run(entorno.ahora());
+  // Confirmó y el servidor se cortó antes de ponerlo a revisar: sin esto, a Felipe no le llegaría nunca.
+  for (const f of db.prepare("SELECT v.aviso FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.codigo <> '' AND v.verificado IS NOT NULL AND a.estado = 'pendiente' AND a.publicado_en IS NULL AND NOT EXISTS (SELECT 1 FROM revisiones WHERE aviso = v.aviso)").all()) entorno.alConfirmar(Number(f.aviso));
   for (const f of db.prepare("SELECT aviso FROM verificaciones WHERE decidido IS NULL AND codigo <> ''").all()) await revisar(Number(f.aviso));
   await avisarDecisiones();
 }

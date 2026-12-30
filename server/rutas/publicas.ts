@@ -15,10 +15,8 @@ import { FOTOS_DIR } from "../db.ts";
 import * as estad from "../estad.ts";
 import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
 import { guardarFotos } from "../imagenes.ts";
-import { waActivo } from "../confirmacionWA.ts";
-import { mejorarEnSegundoPlano } from "../mejoras.ts";
+import "../mejoras.ts"; // conecta lo que pasa al confirmar el número
 import { notificar } from "../notificar.ts";
-import * as revision from "../revision.ts";
 import { filtrosDe, idDe, type Rutas } from "./comun.ts";
 
 const limiteContacto = crearLimitador(30, 10 * 60_000);
@@ -98,23 +96,21 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
     subidasEnCurso++;
     try {
       const cuerpo = await leerJson(req, MAX_CON_FOTOS);
-      const confirmarWA = waActivo && (cuerpo as { aceptaConfirmacionWA?: boolean } | null)?.aceptaConfirmacionWA === true;
       const r = validarAviso(cuerpo, { exigirFotos: true });
       if (!r.ok) throw new ErrorHttp(422, "Revisá los datos marcados.", r.errores);
       // Si se cortó la señal justo al enviar, la persona toca otra vez: el mismo aviso no se carga dos veces.
       const huella = createHash("sha256").update(JSON.stringify(r.valor)).digest("hex");
       const repetido = recibidos.get(huella);
-      if (repetido && Date.now() - repetido.hora < 60 * 60_000) { json(res, 201, { id: repetido.id, confirmarWA, ...auto.respuestaDe(repetido.id) }); return true; }
+      if (repetido && Date.now() - repetido.hora < 60 * 60_000) { json(res, 201, { id: repetido.id, ...auto.respuestaDe(repetido.id, sitioDe(req)) }); return true; }
       const archivos = guardarFotos(r.valor.fotos);
       // Quién publica lo dice la persona (dueño, inmobiliaria o agencia); Felipe lo ve y lo corrige al revisar.
-      const id = datos.crearAviso({ ...r.valor, anunciante: r.valor.quien === "inmobiliaria" || r.valor.quien === "agencia" ? r.valor.anunciante : "", quien: r.valor.quien || "dueno" }, archivos, { estado: "pendiente", confirmarWA, verificacion: auto.nuevaVerificacion() });
+      const id = datos.crearAviso({ ...r.valor, anunciante: r.valor.quien === "inmobiliaria" || r.valor.quien === "agencia" ? r.valor.anunciante : "", quien: r.valor.quien || "dueno" }, archivos, { estado: "pendiente", verificacion: auto.nuevaVerificacion((cuerpo as { equipo?: unknown } | null)?.equipo, r.valor.telefono) });
       recibidos.set(huella, { id, hora: Date.now() });
       if (recibidos.size > 200) recibidos.delete(recibidos.keys().next().value ?? "");
-      json(res, 201, { id, confirmarWA, ...auto.respuestaDe(id) });
+      // Sin el número confirmado no se revisa ni le llega nada a Felipe. Si este celular ya lo confirmó, sigue de largo.
+      auto.reconocer(id);
+      json(res, 201, { id, ...auto.respuestaDe(id, sitioDe(req)) });
       try { if (!esAdmin(req)) estad.registrarEnvio(); } catch { /* contar nunca frena un aviso */ }
-      // Felipe recibe un solo Telegram, cuando termina la revisión (revision.ts). La cola deja el aviso «trabajando» antes de volver.
-      mejorarEnSegundoPlano(id);
-      revision.empezar(id);
       return true;
     } finally {
       subidasEnCurso--;
@@ -134,7 +130,7 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
   // Quien mandó un aviso mira en qué está (la pantalla final pregunta cada pocos segundos).
   if (recurso === "publicaciones" && metodo === "GET" && a1 && !a2) {
     limiteSeguimiento(ip);
-    const e = /^[\w-]{22,64}$/.test(a1) ? auto.estadoDe(a1) : null;
+    const e = /^[\w-]{22,64}$/.test(a1) ? auto.estadoDe(a1, sitioDe(req)) : null;
     if (!e) throw new ErrorHttp(404, "No encontrado.");
     json(res, 200, e); // json() ya manda no-store
     return true;

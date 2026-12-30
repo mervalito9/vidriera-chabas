@@ -1,24 +1,28 @@
-// Pantalla final de Publicar cuando se puede confirmar por WhatsApp (el servidor mandó `verificar`). La usan los dos formularios.
+// Pantalla final de Publicar: quien mandó el aviso confirma por WhatsApp que el número es suyo. Sin eso el aviso no avanza.
+// La usan los dos formularios y el link que Felipe manda para recordarlo (/#confirmo--…).
+import { Cargando } from "./Tarjeta.tsx";
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { WA_NUMERO } from "../../../shared/config.ts";
 import type { EstadoPublicacion } from "../../../shared/tipos.ts";
 import { formatearTelefono, linkAppWA, linkWA } from "../../../shared/whatsapp.ts";
-import { ErrorApi, estadoPublicacion, pedirLinkDueno } from "../api.ts";
+import { ErrorApi, admin, estadoPublicacion, pedirLinkDueno } from "../api.ts";
 import { hrefWA, useSalidaWA } from "../contacto.ts";
 import { ir } from "../router.ts";
-import { borrarSeguimiento, esLinkDueno, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, type Seguimiento } from "../seguimiento.ts";
+import { armarSeguimiento, borrarSeguimiento, esLinkDueno, faltaConfirmar, guardarSeguimiento, leerSeguimiento, proximaConsulta, rutaPublicada, type Seguimiento } from "../seguimiento.ts";
 
 const EN_COMPU = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !("ontouchstart" in window && window.innerWidth < 800);
 
+type Estado = EstadoPublicacion["estado"] | "no_esta";
+
 /** Pregunta cómo va: al volver a la página y, mientras `seguido`, cada vez más espaciado hasta cortar. */
 function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
-  const [r, setR] = useState<EstadoPublicacion>({ estado: s.estado === "publicado" && !s.link ? "esperando" : s.estado, id: s.id });
+  const [r, setR] = useState<Omit<EstadoPublicacion, "estado"> & { estado: Estado }>({ estado: s.estado === "publicado" && !s.link ? "esperando" : s.estado, id: s.id });
   const [cortado, setCortado] = useState(false);
   const [fallo, setFallo] = useState(false);
   const [preguntando, setPreguntando] = useState(false);
   const hechas = useRef(0), reloj = useRef(0), ultima = useRef(0), enCurso = useRef(false), viva = useRef(true);
   const fin = r.estado === "publicado";
-  const sigue = seguido && !fin && r.estado !== "a_mano";
+  const sigue = seguido && !fin && r.estado === "esperando";
 
   const consultar = useCallback(async () => {
     if (enCurso.current) return;
@@ -26,9 +30,7 @@ function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
     ultima.current = Date.now();
     setPreguntando(true);
     try {
-      let n = await estadoPublicacion(s.seguimiento);
-      // Si el sitio no puede confirmar solo, el servidor dice «a mano» desde el principio: todavía hay que preguntarle si lo mandó.
-      if (!s.verificar.automatico && n.estado === "a_mano") n = { ...n, estado: "esperando" };
+      const n = await estadoPublicacion(s.seguimiento);
       if (!viva.current) return;
       setFallo(false);
       setR(n);
@@ -36,13 +38,12 @@ function useEstado(s: Seguimiento, seguido: boolean, alInicio: boolean) {
       if (g?.id === s.id) guardarSeguimiento({ ...g, estado: n.estado, ...(n.estado === "publicado" ? { salio: undefined } : {}) });
     } catch (e) {
       if (!viva.current) return;
-      // El servidor ya no lo sigue (venció o no lo conoce): el aviso queda en manos de Felipe.
-      if (e instanceof ErrorApi && e.status === 404) { borrarSeguimiento(); setR({ estado: "a_mano", id: s.id }); } else setFallo(true);
+      if (e instanceof ErrorApi && e.status === 404) { borrarSeguimiento(); setR({ estado: "no_esta", id: s.id }); } else setFallo(true);
     } finally {
       enCurso.current = false;
       if (viva.current) setPreguntando(false);
     }
-  }, [s.id, s.seguimiento, s.verificar.automatico]);
+  }, [s.id, s.seguimiento]);
 
   const programar = useCallback(() => {
     window.clearTimeout(reloj.current);
@@ -86,12 +87,13 @@ export function ConfirmarAviso({ s, telefono, retomado, onOtro }: { s: Seguimien
   const auto = s.verificar.automatico;
   // Se pregunta solo cuando hay algo que esperar: ya tocó WhatsApp o está mandando el código desde otro teléfono.
   const e = useEstado(s, auto && (wa.fase !== "" || aMano), retomado);
-  const estado: EstadoPublicacion["estado"] = e.r.estado === "esperando" && mando ? "a_mano" : e.r.estado;
+  const estado: Estado | "mandado" = e.r.estado === "esperando" && mando && !e.r.otroNumero ? "mandado" : e.r.estado;
   const cabeza = useRef<HTMLHeadingElement>(null);
   const antes = useRef(estado);
   useEffect(() => { if (antes.current !== estado) { antes.current = estado; cabeza.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); } }, [estado]);
-  const quien = telefono ? <b className="cv-num">{formatearTelefono(telefono)}</b> : <>número terminado en <b>{s.fin}</b></>;
-  const yaLoMande = () => { setMando(true); guardarSeguimiento({ ...(leerSeguimiento() ?? s), mando: true }); };
+  const fin = e.r.fin ?? s.fin; // Felipe pudo corregir el número
+  const quien = telefono.replace(/\D/g, "").endsWith(fin) && telefono ? <b className="cv-num">{formatearTelefono(telefono)}</b> : <>número terminado en <b>{fin}</b></>;
+  const yaLoMande = () => { setMando(true); void e.yaMismo(); guardarSeguimiento({ ...(leerSeguimiento() ?? s), mando: true }); };
   const alSalir = () => { guardarSeguimiento({ ...(leerSeguimiento() ?? s), salio: Date.now() }); wa.salir(); };
   const ficha = (falta: string) => <p className="listo-aviso"><b>{s.titulo}</b><span>Aviso n.º {s.id} · {falta}</span></p>;
   const pie = <>
@@ -100,23 +102,31 @@ export function ConfirmarAviso({ s, telefono, retomado, onOtro }: { s: Seguimien
   </>;
 
   if (estado === "publicado") return <Publicado s={s} telefono={telefono} ruta={rutaPublicada(e.r.link, s.id)} cabeza={cabeza} pie={pie} />;
-  if (estado === "revisando")
+  if (estado === "no_esta")
     return (
-      <div className="wrap prose listo cv" aria-live="polite">
-        <h1 ref={cabeza} tabIndex={-1}>Listo, <em>sos vos.</em></h1>
-        {ficha("en revisión")}
-        <p>Me llegó tu mensaje. {auto ? "Ahora el aviso pasa una revisión automática. Si está todo bien, sale solo; si algo no queda claro, lo miro yo." : "Ahora falta la revisión. Cuando sale, te aviso por WhatsApp."}</p>
-        {auto && <Espera e={e} texto="Revisando el aviso…" corte="Está tardando más de lo normal. No hace falta que esperes acá: el aviso no se pierde." />}
+      <div className="wrap prose listo cv">
+        <h1 ref={cabeza} tabIndex={-1}>Este aviso <em>ya no está.</em></h1>
+        <p>Si todavía lo querés publicar, cargalo de nuevo o <a target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola Felipe! Te escribo por mi aviso n.º ${s.id} en Vidriera Chabás.`)}>escribime</a>.</p>
         {pie}
       </div>
     );
-  if (estado === "a_mano")
+  if (estado === "revisando" || estado === "a_mano")
     return (
       <div className="wrap prose listo cv" aria-live="polite">
-        <h1 ref={cabeza} tabIndex={-1}>Ya tengo <em>tu aviso.</em></h1>
+        <h1 ref={cabeza} tabIndex={-1}>{estado === "revisando" ? <>Listo, <em>sos vos.</em></> : <>Ya tengo <em>tu aviso.</em></>}</h1>
         {ficha("lo reviso yo")}
-        <p>Lo miro y, si está todo bien, lo publico, normalmente en el día. Te aviso por WhatsApp al {quien}, con el link para que lo compartas.</p>
+        <p>{estado === "revisando" && "Tu número ya está confirmado. "}Miro el aviso y, si está todo bien, lo publico, normalmente en el día. Te aviso por WhatsApp al {quien}, con el link para que lo compartas.</p>
         <p><a className="btn btn-wa" target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola Felipe! Te escribo por mi aviso n.º ${s.id} en Vidriera Chabás.`)}>Mandarme más fotos o un cambio</a></p>
+        {pie}
+      </div>
+    );
+  if (estado === "mandado")
+    return (
+      <div className="wrap prose listo cv" aria-live="polite">
+        <h1 ref={cabeza} tabIndex={-1}>Gracias. <em>Ahora sigo yo.</em></h1>
+        {ficha("miro tu mensaje")}
+        <p>Cuando veo tu mensaje, reviso el aviso y lo publico, normalmente en el día. Te aviso por WhatsApp al {quien}, con el link para que lo compartas.</p>
+        <p className="small">Si el mensaje no salió, el aviso no avanza. <a href={hrefWA(s.verificar.link)} onClick={alSalir}>Mandarlo de nuevo</a>.</p>
         {pie}
       </div>
     );
@@ -125,8 +135,10 @@ export function ConfirmarAviso({ s, telefono, retomado, onOtro }: { s: Seguimien
   return (
     <div className="wrap prose listo cv">
       <h1 ref={cabeza} tabIndex={-1}>Confirmá que <em>sos vos.</em></h1>
-      {ficha("falta que lo confirmes")}
-      {aMano ? <Codigo s={s} quien={quien} /> : <p>Tocá el botón: se abre WhatsApp con un mensaje escrito. <b>Mandalo como está</b>, desde el {quien}.</p>}
+      {ficha("falta este paso")}
+      <p><b>Tu aviso está guardado, pero no avanza hasta que mandes este mensaje.</b> Lo pido para que nadie publique con un número ajeno.</p>
+      {e.r.otroNumero && <div className="cv-caja cv-ojo" role="alert"><span>Me llegó el código desde otro número. Tiene que salir del {quien}, que es el que pusiste en el aviso.</span></div>}
+      {aMano ? <Codigo s={s} quien={quien} /> : <p>Tocá el botón: se abre WhatsApp con el mensaje escrito. Mandalo como está, desde el {quien}.</p>}
       {wa.fase === "" && !aMano && abrir("Confirmar por WhatsApp")}
       {wa.fase === "abriendo" && !aMano && abrir("Abriendo WhatsApp…")}
       {(wa.fase === "volvio" || aMano) && (auto
@@ -137,7 +149,7 @@ export function ConfirmarAviso({ s, telefono, retomado, onOtro }: { s: Seguimien
       {aMano
         ? EN_COMPU && <p>¿Usás WhatsApp en esta compu con ese número? <a href={s.verificar.link} target="_blank" rel="noopener noreferrer" onClick={alSalir}>Abrilo acá</a>.</p>
         : <p><button type="button" className="linkbtn" onClick={() => setAMano(true)}>{wa.fase === "" ? "Estoy en una compu o no se me abre" : "No se me abre: mandarlo a mano"}</button></p>}
-      <p className="small">{auto ? "Así sé que el número es tuyo. Después el aviso pasa una revisión automática y, si está todo bien, sale solo. Si algo no queda claro, lo miro yo." : "Así sé que el número es tuyo. Después lo reviso y te aviso por WhatsApp cuando sale."} Si no podés confirmarlo, el aviso me llega igual y lo reviso a mano.</p>
+      <p className="small">Después reviso el aviso y, cuando sale, te aviso por WhatsApp. La próxima vez, con este celular y este número, no te lo pido de nuevo por 90 días.</p>
       <p className="small">¿Pusiste mal el número? <a target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, `Hola Felipe! En mi aviso n.º ${s.id} de Vidriera Chabás puse mal el número de WhatsApp.`)}>Escribime y lo corrijo</a>.</p>
       {pie}
     </div>
@@ -245,9 +257,47 @@ export function RetomarAviso({ enPortada }: { enPortada?: boolean }) {
   return (
     <div className={enPortada ? "wrap cv-retomar" : undefined}>
       <p className="borrador-aviso" role="status">
-        <span>{falta ? "Te falta confirmar tu aviso" : "Tu último aviso"} <b>{s.titulo}</b>.</span>
-        <span className="cv-acc"><a className="linkbtn" href={ir("publicar", "confirmar")}>{falta ? "Confirmarlo" : "Ver cómo va"}</a><button type="button" className="linkbtn" onClick={() => { borrarSeguimiento(); setS(null); }}>Quitar</button></span>
+        <span>{falta ? "Te falta un paso para publicar" : "Tu último aviso:"} <b>{s.titulo}</b>.</span>
+        <span className="cv-acc"><a className="linkbtn" href={ir("publicar", "confirmar")}>{falta ? "Confirmar mi número" : "Ver cómo va"}</a><button type="button" className="linkbtn" onClick={() => { borrarSeguimiento(); setS(null); }}>Quitar</button></span>
       </p>
+    </div>
+  );
+}
+
+/** /#confirmo--<seguimiento>: el link que manda Felipe para recordarlo. Anda en cualquier celular. */
+export function ConfirmarPorLink({ seguimiento }: { seguimiento: string }) {
+  const [s, setS] = useState<Seguimiento | "no" | "falla" | null>(null);
+  const traer = useCallback(async () => {
+    setS(null);
+    try {
+      const r = await estadoPublicacion(seguimiento), n = armarSeguimiento({ id: r.id, seguimiento, verificar: r.verificar }, r.titulo ?? "", r.fin ?? "");
+      if (!n) return setS("no");
+      const ya = leerSeguimiento(), este = ya?.id === n.id ? { ...ya, estado: r.estado } : { ...n, estado: r.estado };
+      guardarSeguimiento(este);
+      // Desde acá es la pantalla de siempre: el link no queda a la vista ni se comparte sin querer.
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${ir("publicar", "confirmar")}`);
+      setS(este);
+    } catch (e) { setS(e instanceof ErrorApi && e.status === 404 ? "no" : "falla"); }
+  }, [seguimiento]);
+  useEffect(() => { void traer(); }, [traer]);
+  if (s === null) return <Cargando />;
+  if (s === "no") return <div className="wrap prose listo"><h1>No encuentro <em>ese aviso.</em></h1><p>Puede que ya no esté. <a target="_blank" rel="noopener noreferrer" href={linkWA(WA_NUMERO, "Hola Felipe! Te escribo por mi aviso en Vidriera Chabás.")}>Escribime</a> y lo vemos.</p></div>;
+  if (s === "falla") return <div className="wrap prose listo"><h1>No pude abrir <em>tu aviso.</em></h1><p>Fijate la conexión.</p><button type="button" className="btn btn-main" onClick={() => void traer()}>Probar de nuevo</button></div>;
+  return <ConfirmarAviso s={s} telefono="" retomado onOtro={() => { window.location.hash = ir("publicar"); window.location.reload(); }} />;
+}
+
+/** /#confirmar--CODIGO va en el mensaje que le llega a Felipe. Quien no entró al panel no se entera de nada, ni de si el código existe. */
+export function LinkDeFelipe({ codigo }: { codigo: string }) {
+  const [no, setNo] = useState(false);
+  const panel = ir("admin", /^VC-[A-Z0-9]{6}$/i.test(codigo) ? `confirmar-${codigo.toUpperCase()}` : "avisos");
+  useEffect(() => { admin.sesion().then((r) => (r.ok ? window.location.replace(panel) : setNo(true)), () => setNo(true)); }, [panel]);
+  if (!no) return <Cargando />;
+  return (
+    <div className="wrap prose listo">
+      <h1>Este link es <em>para Felipe.</em></h1>
+      <p>Si mandaste el mensaje, ya está: no tenés que tocar nada más. Reviso tu aviso y te aviso por WhatsApp.</p>
+      <p><a className="btn btn-main" href={ir("inicio")}>Ver los avisos</a></p>
+      <p className="small"><a href={panel}>Entrar al panel</a></p>
     </div>
   );
 }

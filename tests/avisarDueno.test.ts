@@ -35,7 +35,9 @@ beforeEach(() => {
 });
 const foto = async () => `data:image/jpeg;base64,${(await sharp(randomBytes(108), { raw: { width: 9, height: 4, channels: 3 } }).resize(900, 900, { fit: "fill", kernel: "nearest" }).jpeg().toBuffer()).toString("base64")}`;
 async function crear(publico = true, telefono = `3464${++tel}`): Promise<number> {
-  return datos.crearAviso({ rubro: "vehiculos", tipo: "Auto", operacion: "venta", titulo: "Volkswagen Gol", precio: 9500, moneda: "USD", pueblo: "Chabás", anunciante: "", quien: "dueno", zona: "", descripcion: "", datos: [], permuta: false, financia: false, nombre: "Laura Pérez", telefono, fotos: [], condiciones: null, lat: null, lng: null }, guardarFotos([await foto()]), { estado: "pendiente", ...(publico ? { verificacion: auto.nuevaVerificacion() } : {}) });
+  const id = datos.crearAviso({ rubro: "vehiculos", tipo: "Auto", operacion: "venta", titulo: "Volkswagen Gol", precio: 9500, moneda: "USD", pueblo: "Chabás", anunciante: "", quien: "dueno", zona: "", descripcion: "", datos: [], permuta: false, financia: false, nombre: "Laura Pérez", telefono, fotos: [], condiciones: null, lat: null, lng: null }, guardarFotos([await foto()]), { estado: "pendiente", ...(publico ? { verificacion: auto.nuevaVerificacion() } : {}) });
+  auto.confirmarNumero(id);
+  return id;
 }
 const boton = (id: number, que: string) => { const b = auto.botonesDe(id).find((x) => x.callback_data?.includes(`:${que}:`)); return auto.accionBoton(b!.callback_data!); };
 const publicar = (id: number) => boton(id, "publicar") as { texto: string; botones: BotonTelegram[] };

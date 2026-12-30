@@ -12,6 +12,8 @@ import { ir } from "../router.ts";
 import { CargarVarios } from "./CargarVarios.tsx";
 import { PanelMejora, conPropuesta, useMejora } from "./Mejora.tsx";
 import { Titulo, mensajeError, type Accion } from "./comunes.tsx";
+import { faltaNumero } from "../../../shared/confirmacion.ts";
+import { EstadoNumero, Recordarle } from "./Confirmar.tsx";
 import { Semaforo } from "./Revision.tsx";
 
 export const valoresDe = (a: AvisoAdmin): ValoresForm => ({
@@ -78,7 +80,7 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
   const aprobar = useRef(false);
   // En rojo, publicar se confirma, igual que en la lista y en Telegram.
   const [seguro, setSeguro] = useState(false);
-  const frena = !seguro && a.revision?.estado === "lista" && a.revision.color === "rojo";
+  const falta = faltaNumero(a), rojo = a.revision?.estado === "lista" && a.revision.color === "rojo", frena = !seguro && (falta || rojo);
   const guardar = (n: NuevoAviso) => {
     setEnviando(true);
     setErrores([]);
@@ -86,7 +88,7 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
     admin.editar(a.id, n).then(
       async () => {
         if (m.mejora?.estado === "lista") void admin.marcarMejora(a.id, usando ? "usada" : "descartada").catch(() => {});
-        if (aprobar.current) await accion(() => admin.cambiar(a.id, { estado: "publicado", desde: a.estado }));
+        if (aprobar.current) await accion(() => admin.cambiar(a.id, { estado: "publicado", desde: a.estado, ...(falta && seguro ? { sinConfirmar: true } : {}) }));
         onListo();
       },
       (e: unknown) => { if (e instanceof ErrorApi) { setErrores(e.campos); setError(e.campos.length ? "Revisá los datos marcados." : e.message); } else setError(mensajeError(e)); },
@@ -99,8 +101,8 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
         <h1>{a.titulo}</h1>
         <span className={`pn-chip ${a.estado === "publicado" ? "pub" : a.estado === "pendiente" ? "pen" : "ven"}`}>{a.estado === "publicado" ? "Publicado" : a.estado === "pendiente" ? "Pendiente" : a.estado === "vendido" ? "Vendido" : "Rechazado"}</span>
       </div>
-      {a.estado === "pendiente" && a.confirmacionWA && <p><strong>Confirmación por WhatsApp</strong> · {a.confirmacionWA}</p>}
-      {a.estado === "pendiente" && <section className="pn-caja"><Semaforo a={a} abierto /></section>}
+      {a.estado === "pendiente" && a.confirmacion && <section className="pn-caja cn-editor"><EstadoNumero a={a} />{falta && <><p>Todavía no se revisó: eso corre cuando confirma. Podés publicarlo igual, si sabés de quién es.</p><span className="cn-acc"><Recordarle a={a} accion={accion} /><a className="pn-btn pn-btn-line" href={ir("admin", `confirmar-${a.confirmacion.codigo}`)}>Ya me escribió</a></span></>}</section>}
+      {a.estado === "pendiente" && !(falta && !a.revision) && <section className="pn-caja"><Semaforo a={a} abierto /></section>}
       <PanelMejora a={a} activo={m.activo} mejora={m.mejora} usando={usando} onUsar={usar} onOriginal={original} onSumar={sumar} rehacer={m.rehacer} error={m.error} />
       <div className="pn-edit">
         <div className="pn-edit-form pn-caja" onClickCapture={() => { aprobar.current = false; /* si antes falló «Guardar y publicar», el próximo toque no publica solo */ }}>
@@ -117,7 +119,7 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
               {error && <p className="form-err" role="alert">{error}</p>}
               {a.estado === "pendiente" && (frena
                 ? <button key="frena" type="button" className="pn-btn pn-btn-ok pn-btn-xl" onClick={() => setSeguro(true)}>Guardar y publicar</button>
-                : <button key="va" type="submit" className="pn-btn pn-btn-ok pn-btn-xl" disabled={enviando} onClick={() => { aprobar.current = true; }}>{seguro ? "La revisión no lo publicaría. Publicar igual" : "Guardar y publicar"}</button>)}
+                : <button key="va" type="submit" className="pn-btn pn-btn-ok pn-btn-xl" disabled={enviando} onClick={() => { aprobar.current = true; }}>{seguro && falta ? "No confirmó su número. Publicar igual" : seguro && rojo ? "La revisión no lo publicaría. Publicar igual" : "Guardar y publicar"}</button>)}
               <a className="pn-btn pn-btn-line" href={ir("admin", "avisos")}>Cancelar</a>
             </>}
             onEnviar={guardar}

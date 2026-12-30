@@ -3,7 +3,7 @@ import { CLAVE_MATERIAL, PUEBLOS, RUBROS } from "../../shared/config.ts";
 import { slug } from "../../shared/texto.ts";
 import type { RubroId } from "../../shared/tipos.ts";
 import { listarAvisos } from "./api.ts";
-import { RetomarAviso } from "./components/ConfirmarAviso.tsx";
+import { ConfirmarPorLink, LinkDeFelipe, RetomarAviso } from "./components/ConfirmarAviso.tsx";
 import { Marco } from "./components/Marco.tsx";
 import { SeBuscanPagina } from "./components/SeBuscan.tsx";
 import { Aviso } from "./pages/Aviso.tsx";
@@ -61,6 +61,8 @@ function Pagina({ ruta }: { ruta: Ruta }) {
   if (Object.hasOwn(RUBROS, nombre)) return <Listado key={nombre} rubro={nombre as RubroId} atajo={param} />;
   if (nombre === "aviso" && /^\d+$/.test(param)) return <Aviso key={param} id={Number(param)} />;
   if (nombre === "publicar") return <Publicar key={param} rubro={param === "usados" && !USADOS_VISIBLE ? "" : param} />;
+  if (nombre === "confirmo") return <ConfirmarPorLink seguimiento={param} />;
+  if (nombre === "confirmar") return <LinkDeFelipe codigo={param} />;
   if (nombre === "actividad") return MEJORAS ? <Actividad /> : <NoEncontrado />;
   if (nombre === "busco") return <Busco />;
   if (nombre === "se-buscan" && SE_BUSCAN_ACTIVO) return <SeBuscanPagina />;

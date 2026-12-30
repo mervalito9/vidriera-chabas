@@ -18,11 +18,11 @@ test("sin verificar, sin token o con un link raro se ve la pantalla de siempre",
   assert.equal(armarSeguimiento({ id: 7, seguimiento: "t", verificar: { ...verificar, link: "javascript:alert(1)" } }, "x", "1"), null);
 });
 
-test("se guarda sin el teléfono entero, vence a los 3 días y aguanta basura", () => {
+test("se guarda sin el teléfono entero, vence a los 7 días y aguanta basura", () => {
   guardarSeguimiento(nuevo());
   assert.equal(leerSeguimiento()?.fin, "1234");
   assert.ok(![...caja.values()].join().includes("401234"));
-  guardarSeguimiento({ ...nuevo(), hora: Date.now() - 3 * 864e5 - 1 });
+  guardarSeguimiento({ ...nuevo(), hora: Date.now() - 7 * 864e5 - 1 });
   assert.equal(leerSeguimiento(), null);
   assert.equal(caja.size, 0);
   caja.set("vidriera-seguimiento", "{roto");

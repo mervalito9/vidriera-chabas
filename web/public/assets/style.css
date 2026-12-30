@@ -1549,3 +1549,5 @@ html:not([data-nav]) .pantalla { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cv-espera i { animation: none; } }
 .cv-retomar { padding-top: 12px; } .cv-retomar .borrador-aviso { margin-bottom: 4px; }
 .cv-acc { display: flex; gap: 16px; align-items: center; } .cv-acc .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; margin: 0; }
+
+.cv-ojo { border-color: #A8431F; }

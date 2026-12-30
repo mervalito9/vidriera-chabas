@@ -113,6 +113,16 @@ Los textos están en `shared/guias.ts` y las dibuja `server/guias.ts`. Cada dato
 
 `server/revision.ts` revisa cada aviso del formulario: datos y teléfono (`filtroAuto.ts`), fotos repetidas y calidad sin IA (`fotosRevision.ts`), qué se ve en cada foto (IA) y texto contra fotos (otra pregunta a la IA, que no ve la anterior). Da verde, amarillo o rojo y manda un solo Telegram con botones. **No publica, no rechaza y no borra.** Si algo no se pudo revisar, nunca es verde. Usa el proveedor, la clave y el modelo del asistente (`mejoras.ts`); `IA_TOPE_LLAMADAS` limita las llamadas por día (`gastoIA.ts`).
 
+### Confirmar el número (obligatorio en el formulario)
+
+`server/autopublicar.ts` y `shared/confirmacion.ts`. Todo aviso del formulario queda «Sin confirmar» hasta que la persona manda por WhatsApp el mensaje con su código, desde el número del aviso. Recién ahí se ordena, se revisa y le llega el Telegram a Felipe. Los que carga Felipe y los pendientes de antes no lo necesitan.
+
+- **Sin Meta (hoy):** el mensaje llega al WhatsApp de Felipe con el link `/#confirmar--CODIGO`. Con la sesión del panel abierta muestra el número declarado y «Es el mismo número» / «No coincide». Sin sesión no muestra nada.
+- **Con Meta:** se confirma solo si están `WA_PHONE_ID`, `WA_APP_SECRET`, `WA_WEBHOOK_VERIFY` y `WA_VERIFICAR_NUMERO` (el número que atiende la API). Si falta alguna, sigue a mano. No manda ningún WhatsApp.
+- «Recordarle» abre WhatsApp con `/#confirmo--<seguimiento>`, que muestra la pantalla de confirmar en cualquier celular.
+- A los 7 días pasan a «Vencidos sin confirmar». No se borran ni ocupan cupo, y el código sigue sirviendo.
+- Un celular que ya confirmó un número no lo repite por 90 días (`telefonos_confirmados` guarda solo una huella).
+
 ### Avisos que se publican solos (apagado)
 
 `server/autopublicar.ts`. Solo existe si el servidor tiene `AUTOPUBLICAR=1`; el panel no lo puede prender. La persona manda un código por WhatsApp desde el número del aviso y, si no hay dudas y la revisión dio verde, sale solo. Para recibir alcanza con `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_WEBHOOK_VERIFY`. No manda ningún WhatsApp. Antes de prenderlo hay que cambiar los textos legales, que dicen que decide una persona.

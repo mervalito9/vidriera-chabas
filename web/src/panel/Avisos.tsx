@@ -8,6 +8,8 @@ import { admin } from "../api.ts";
 import { mini, fotoSegura, precioTexto } from "../formato.ts";
 import { ir } from "../router.ts";
 import { Confirmar, I, Ico, Titulo, diasHasta, type Accion } from "./comunes.tsx";
+import { EstadoNumero, SinConfirmar } from "./Confirmar.tsx";
+import { faltaNumero, grupoDe, type Grupo } from "../../../shared/confirmacion.ts";
 import { LinkDueno } from "./Dueno.tsx";
 import { RedesDialogo } from "./Redes.tsx";
 import { Semaforo, taparTapa } from "./Revision.tsx";
@@ -23,7 +25,8 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [menu, setMenu] = useState<number | null>(null);
 
-  const pend = avisos.filter((a) => a.estado === "pendiente");
+  const de = (g: Grupo) => avisos.filter((a) => a.estado === "pendiente" && grupoDe(a) === g);
+  const listos = de("publicar"), revisando = de("revisando"), pend = [...listos, ...revisando];
   const grupos: Record<Vista, AvisoAdmin[]> = {
     publicado: avisos.filter((a) => a.estado === "publicado"),
     reservado: avisos.filter((a) => a.estado === "publicado" && a.reservado),
@@ -58,8 +61,8 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
       </Titulo>
 
       {pend.length > 0 && (
-        <section className="pn-pend" aria-label="Esperan revisión">
-          <h2>{pend.length === 1 ? "1 espera que lo revises" : `${pend.length} esperan que los revises`}</h2>
+        <section className="pn-pend" aria-label="Para publicar">
+          <h2>{listos.length ? `Para publicar: ${listos.length}` : "Para publicar"}{revisando.length > 0 && <small> · {revisando.length} en revisión</small>}</h2>
           <div className="pn-pend-grid">
             {pend.map((a) => {
               const foto = fotoSegura(a.fotos[0] ?? "");
@@ -70,6 +73,7 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
                     <b>{a.titulo}</b>
                     <span>{precioTexto(a)} · {a.pueblo} · {a.fotos.length} {a.fotos.length === 1 ? "foto" : "fotos"}</span>
                     <small>{a.nombre || "Sin nombre"} · {a.telefono ? formatearTelefono(a.telefono) : "sin WhatsApp"} · {fmtFecha(new Date(a.creadoEn))}</small>
+                    <EstadoNumero a={a} />
                     {a.mejora?.estado === "lista" && a.mejora.propuesta && (
                       <span className="pn-chip pn-chip-mejora">✨ Ordenado{a.mejora.propuesta.faltan.length ? ` · falta ${a.mejora.propuesta.faltan.map((f) => f.que.toLowerCase()).join(", ")}` : ""}</span>
                     )}
@@ -99,6 +103,7 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
           </div>
         </section>
       )}
+      <SinConfirmar falta={de("falta")} vencidos={de("vencido")} accion={accion} />
 
       <div className="pn-filtros">
         <div className="pn-seg" role="tablist" aria-label="Estado">
@@ -267,7 +272,8 @@ export function MenuAviso({ a, abierto, onAbrir, accion }: { a: AvisoAdmin; abie
           {pub && <button role="menuitem" type="button" onClick={() => hacer({ estado: "vendido" })}>Marcar vendido</button>}
           {pub && <button role="menuitem" type="button" onClick={() => hacer({ renovar: true })}>Renovar 90 días</button>}
           {a.pausado && <button role="menuitem" type="button" onClick={() => hacer({ estado: "publicado" })}>Sacar la pausa del dueño</button>}
-          {!pub && a.estado !== "pendiente" && <button role="menuitem" type="button" onClick={() => hacer({ estado: "publicado" })}>Volver a publicar</button>}
+          {a.estado === "rechazado" && faltaNumero(a) && <button role="menuitem" type="button" onClick={() => hacer({ estado: "pendiente" })}>Pasarlo a pendientes</button>}
+          {!pub && a.estado !== "pendiente" && !(a.estado === "rechazado" && faltaNumero(a)) && <button role="menuitem" type="button" onClick={() => hacer({ estado: "publicado" })}>Volver a publicar</button>}
           <button role="menuitem" type="button" onClick={() => { onAbrir(false); setRedes(true); }}>Para redes (historia y posteo)</button>
           {pub && <button role="menuitem" type="button" onClick={() => void copiarLink()}>Copiar link del aviso</button>}
           {a.fotos.length > 0 && <a role="menuitem" href={`api/admin/avisos/${a.id}/fotos.zip`} download={`aviso-${a.id}-fotos.zip`} onClick={() => onAbrir(false)}>Bajar fotos ({a.fotos.length})</a>}

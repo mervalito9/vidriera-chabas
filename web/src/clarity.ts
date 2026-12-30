@@ -42,8 +42,8 @@ function cargar(): void {
 /** En cada cambio de pantalla: etiqueta la grabación con la pantalla (inicio, aviso, publicar…) para filtrar después. */
 export function clarityPantalla(nombre: string): void {
   if (nombre === "admin") return marcarComoPanel();
-  // El link privado del dueño no se graba. Si ya venía grabando, se corta (sin apagarlo para siempre, como en el panel).
-  if (nombre === "mi-aviso") return void window.clarity?.("stop");
+  // El link privado del dueño y los de confirmar no se graban. Si ya venía grabando, se corta (sin apagarlo para siempre, como en el panel).
+  if (nombre === "mi-aviso" || nombre === "confirmo" || nombre === "confirmar") return void window.clarity?.("stop");
   cargar();
   window.clarity?.("set", "pantalla", nombre);
 }

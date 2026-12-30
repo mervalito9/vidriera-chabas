@@ -18,6 +18,8 @@ const base = claveOR ? process.env.OPENROUTER_BASE_URL : process.env.ANTHROPIC_B
 export const ASISTENTE_ACTIVO = !!clave && (process.env.NODE_ENV !== "test" || !!base);
 
 auto.entorno.iaActiva = ASISTENTE_ACTIVO;
+// Felipe recibe un solo Telegram, cuando termina la revisión. La cola deja el aviso «trabajando» antes de volver.
+auto.entorno.alConfirmar = (id) => { if (!datos.obtenerAdmin(id)?.mejora) mejorarEnSegundoPlano(id); revision.empezar(id); };
 // El que ordena y los que revisan usan el mismo proveedor, la misma clave y el mismo modelo.
 const MODELO_OR = "anthropic/claude-haiku-5.5", MODELO_CLAUDE = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 if (ASISTENTE_ACTIVO) revision.entorno.preguntar = claveOR ? crearPreguntadorOpenRouter(claveOR, MODELO_OR, fetch, base || undefined) : crearPreguntador(claveAnthropic, MODELO_CLAUDE, fetch, base || undefined);
@@ -38,7 +40,7 @@ const cola = ASISTENTE_ACTIVO
       },
       guardar: (id, m) => { datos.guardarMejora(id, m); if (m.estado !== "trabajando") { revision.sumarAlertas(id); void auto.revisar(id); void revision.seguir(id); } },
       // Los del formulario ya llegan en el mensaje de la revisión.
-      avisar: (a, p) => { if (!auto.porDecidir(a.id) && !datos.obtenerAdmin(a.id)?.revision) notificar.mejoraLista(a, p, SITE_URL, auto.botonesDe(a.id)); },
+      avisar: (a, p) => { if (!datos.faltaConfirmar(a.id) && !auto.porDecidir(a.id) && !datos.obtenerAdmin(a.id)?.revision) notificar.mejoraLista(a, p, SITE_URL, auto.botonesDe(a.id)); },
     })
   : null;
 

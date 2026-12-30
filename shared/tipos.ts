@@ -114,13 +114,21 @@ export interface EstadoPublicacion {
   estado: "esperando" | "revisando" | "publicado" | "a_mano";
   id: number;
   link?: string;
+  titulo?: string;
+  /** Cómo termina el número del que se espera el mensaje. */
+  fin?: string;
+  /** Llegó el código, pero desde otro número. */
+  otroNumero?: boolean;
+  verificar?: RespuestaPublicacion["verificar"];
 }
 /** Lo que contesta POST /api/publicaciones. */
 export interface RespuestaPublicacion {
   id: number;
-  confirmarWA: boolean;
   seguimiento: string;
+  /** `automatico`: el sitio recibe el mensaje solo (Meta conectado). Si no, le llega al WhatsApp de Felipe y confirma él. */
   verificar: { codigo: string; link: string; automatico: boolean } | null;
+  /** Este celular ya había confirmado ese número hace menos de 90 días: no hace falta el código. */
+  confirmado: boolean;
 }
 /** GET /api/publicaciones: si hoy un aviso puede salir sin que Felipe lo mire (cambia lo que promete el formulario). */
 export interface ComoSePublica { automatica: boolean }
@@ -172,6 +180,18 @@ export interface AvisoAdmin extends AvisoPublico {
   confirmacionWA?: string;
   /** Confirmó por WhatsApp que el número del aviso es suyo (ver server/autopublicar.ts). Sin dato = no se sabe. */
   telefonoVerificado?: boolean;
+  /** Si quien lo mandó confirmó que el número es suyo. null = no hace falta: lo cargó Felipe, o es de antes de pedirlo. «vencido»: pasaron 7 días. */
+  confirmacion: {
+    estado: "falta" | "vencido" | "confirmado"; codigo: string; seguimiento: string;
+    /** ISO 8601: cuándo confirmó o, si falta, cuándo mandó el aviso. */
+    cuando: string;
+    /** Por qué no sirvió un mensaje que llegó. */
+    nota: string;
+    /** Última vez que Felipe tocó «Recordarle». */
+    recordado: string | null;
+    /** Felipe cambió el teléfono después de que confirmó. */
+    cambio: boolean;
+  } | null;
   /** Propuesta del asistente para los avisos que mandan los vecinos (null = no hay). */
   mejora: Mejora | null;
   /** Si ya se le avisó a quien lo mandó que está publicado (server/avisarDueno.ts). null = no entró por el formulario, o no salió todavía. */

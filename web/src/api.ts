@@ -178,9 +178,9 @@ export async function queEra(id: number): Promise<QueEra | null> {
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */
 export const linkContacto = (id: number, pregunta = "", de = "") => pedir<{ url: string }>("POST", `avisos/${id}/contacto${de ? `?de=${encodeURIComponent(de)}` : ""}`, { p: pregunta });
 
-export async function publicar(a: NuevoAviso, aceptaConfirmacionWA = false): Promise<RespuestaPublicacion> {
+export async function publicar(a: NuevoAviso, equipo = ""): Promise<RespuestaPublicacion> {
   if (!(await conServidor())) throw new SinServidor();
-  return pedir("POST", "publicaciones", { ...a, aceptaConfirmacionWA });
+  return pedir("POST", "publicaciones", { ...a, equipo });
 }
 
 /** Cómo va un aviso recién mandado (con el token que dio el servidor al recibirlo). */
@@ -249,6 +249,8 @@ export const admin = {
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
   estadoRevision: () => pedir<EstadoRevision>("GET", "admin/revision"),
   revision: (id: number) => pedir<{ revision: Revision | null }>("GET", `admin/avisos/${id}/revision`),
+  /** ¿El número es de quien lo mandó? `telefono`: el que se veía al tocar. */
+  numero: (id: number, accion: "coincide" | "no" | "recordado", telefono?: string) => pedir<AvisoAdmin>("POST", `admin/avisos/${id}/numero`, { accion, telefono }),
   revisarDeNuevo: (id: number) => pedir<{ revision: Revision | null }>("POST", `admin/avisos/${id}/revision`),
   copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
   copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),

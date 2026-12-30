@@ -16,6 +16,8 @@ import { I, Ico, Logo, Titulo, esNueva, mensajeError, type Seccion } from "./com
 import { CargarSeccion, Editor } from "./Editor.tsx";
 import { Estadisticas } from "./Estadisticas.tsx";
 import { Inicio } from "./Inicio.tsx";
+import { grupoDe } from "../../../shared/confirmacion.ts";
+import { ConfirmarNumero } from "./Confirmar.tsx";
 import { RevisionAutomatica } from "./Revision.tsx";
 import { AvisarDueno, LinkDueno } from "./Dueno.tsx";
 import { AlertaRespaldo, Respaldo } from "./Respaldo.tsx";
@@ -24,7 +26,8 @@ import { AlertaRespaldo, Respaldo } from "./Respaldo.tsx";
 
 export function Panel({ param, onSalir }: { param: string; onSalir: () => void }) {
   const editarId = /^editar-(\d+)$/.exec(param)?.[1];
-  const seccion: Seccion = editarId ? "avisos" : (["inicio", "avisos", "cargar", "varios", "busquedas", "estad", "actividad", "respaldo", "auto", "mas"] as const).find((s) => s === param) ?? "inicio";
+  const codigo = /^confirmar-(VC-[A-Z0-9]{6})$/i.exec(param)?.[1];
+  const seccion: Seccion = editarId || codigo ? "avisos" : (["inicio", "avisos", "cargar", "varios", "busquedas", "estad", "actividad", "respaldo", "auto", "mas"] as const).find((s) => s === param) ?? "inicio";
   const [avisos, setAvisos] = useState<AvisoAdmin[] | null>(null);
   const [busquedas, setBusquedas] = useState<Busqueda[] | null>(null);
   const [vivo, setVivo] = useState<number | null>(null);
@@ -43,6 +46,15 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
     } catch (e) { fallo(e); }
   }, [fallo]);
   useEffect(() => { void recargar(); }, [recargar]);
+  // Con el panel abierto, lo que se va confirmando aparece solo (mientras no esté editando algo).
+  const mirando = param === "" || param === "inicio" || param === "avisos";
+  useEffect(() => {
+    if (!mirando) return;
+    const traer = () => { if (document.visibilityState === "visible") void recargar(); };
+    const t = window.setInterval(traer, 60_000);
+    document.addEventListener("visibilitychange", traer);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", traer); };
+  }, [mirando, recargar]);
   // Gente en línea, para el puntito verde del menú
   useEffect(() => {
     const traer = () => { if (document.visibilityState === "visible") admin.actividad("24h").then((d) => setVivo(d.enVivo.total), () => {}); };
@@ -77,7 +89,7 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
 
   // Clientes guardados: salen de los avisos ya cargados (se eligen de una lista al cargar uno nuevo).
   const clientes = useMemo(() => clientesDe(avisos ?? []), [avisos]);
-  const pendientes = avisos?.filter((a) => a.estado === "pendiente").length ?? 0;
+  const pendientes = avisos?.filter((a) => a.estado === "pendiente" && grupoDe(a) === "publicar").length ?? 0;
   const nuevas = busquedas?.filter((b) => esNueva(b.creadoEn)).length ?? 0;
   const salir = () => void admin.salir().finally(onSalir);
   const aviso = editarId && avisos ? avisos.find((a) => a.id === Number(editarId)) : undefined;
@@ -121,6 +133,8 @@ export function Panel({ param, onSalir }: { param: string; onSalir: () => void }
         {error && <p className="form-err" role="alert">{error}</p>}
         {editarId ? (
           !avisos ? <Cargando /> : aviso ? <Editor key={aviso.id} a={aviso} accion={accion} clientes={clientes} onListo={() => { void recargar(); navegar(ir("admin", "avisos")); }} /> : <p>Ese aviso ya no existe. <a href={ir("admin", "avisos")}>Volver a avisos</a></p>
+        ) : codigo ? (
+          <ConfirmarNumero key={codigo} codigo={codigo} avisos={avisos} accion={accion} recargar={recargar} />
         ) : seccion === "inicio" ? (
           <><AlertaRespaldo /><Inicio avisos={avisos} busquedas={busquedas} accion={accion} /></>
         ) : seccion === "avisos" ? (

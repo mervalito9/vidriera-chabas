@@ -33,7 +33,7 @@ export function Estadisticas({ pendientes, irPendientes }: { pendientes: number;
       </div>
 
       {pendientes > 0 && (
-        <p className="estad-alerta"><b>{pendientes} {pendientes === 1 ? "aviso espera" : "avisos esperan"} tu revisión.</b> <button type="button" className="btn btn-line" onClick={irPendientes}>Ver pendientes</button></p>
+        <p className="estad-alerta"><b>{pendientes} {pendientes === 1 ? "aviso espera" : "avisos esperan"} tu OK.</b> <button type="button" className="btn btn-line" onClick={irPendientes}>Ver pendientes</button></p>
       )}
 
       <div className="estad-num">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmtNum } from "../../../shared/texto.ts";
 import type { AvisoAdmin, Busqueda, ResumenActividad, ResumenEstadisticas } from "../../../shared/tipos.ts";
+import { grupoDe } from "../../../shared/confirmacion.ts";
 import { linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
 import { Cargando } from "../components/Tarjeta.tsx";
@@ -25,7 +26,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
   }, []);
   const [paraDueno, setParaDueno] = useState<AvisoAdmin | null>(null);
   const hoy = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-  const pend = avisos?.filter((a) => a.estado === "pendiente") ?? [];
+  const pend = avisos?.filter((a) => a.estado === "pendiente" && grupoDe(a) === "publicar") ?? [];
   const publicados = avisos?.filter((a) => a.estado === "publicado") ?? [];
   const aLaVista = publicados.filter((a) => Date.parse(a.venceEn) > Date.now());
   const vencen = publicados.filter((a) => diasHasta(a.venceEn) <= 7).sort((a, b) => Date.parse(a.venceEn) - Date.parse(b.venceEn));
@@ -51,7 +52,7 @@ export function Inicio({ avisos, busquedas, accion }: { avisos: AvisoAdmin[] | n
         <h2>Para hacer hoy</h2>
         {avisos === null ? <Cargando /> : sinHacer ? <p className="pn-ok">✓ Nada pendiente. Buen momento para salir a conseguir avisos.</p> : (
           <div className="pn-tareas">
-            {pend.length > 0 && <a className="pn-tarea fuerte" href={ir("admin", "avisos")}><b>{pend.length}</b><span>{pend.length === 1 ? "aviso espera que lo revises" : "avisos esperan que los revises"}</span><em>Revisar →</em></a>}
+            {pend.length > 0 && <a className="pn-tarea fuerte" href={ir("admin", "avisos")}><b>{pend.length}</b><span>{pend.length === 1 ? "aviso para publicar" : "avisos para publicar"}</span><em>Revisar →</em></a>}
             {nuevas.slice(0, 4).map((b) => (
               <div key={b.id} className="pn-tarea pn-tarea-busq">
                 <span><small>Se busca{b.permiso ? " · dio permiso" : " · sin permiso todavía"}</small><strong>{b.titulo || b.que}</strong>{b.presupuesto ? ` · ${b.presupuesto}` : ""} ({b.nombre})</span>

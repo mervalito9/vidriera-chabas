@@ -76,7 +76,7 @@ export function RevisionAutomatica() {
   return (
     <>
       <section className="pn-caja rv-pagina">
-        <p>Cada aviso que manda la gente pasa por cuatro revisiones: datos y teléfono, fotos repetidas y calidad, qué se ve en cada foto, y si el texto coincide con las fotos. Te llega un Telegram con el resultado. <b>Nada se publica sin tu OK.</b></p>
+        <p>Cuando alguien confirma su número por WhatsApp, su aviso pasa por cuatro revisiones: datos y teléfono, fotos repetidas y calidad, qué se ve en cada foto, y si el texto coincide con las fotos. Te llega un Telegram con el resultado. <b>Nada se publica sin tu OK.</b></p>
         {e.iaActiva
           ? <p className="pn-gris">Hoy se usó la IA {e.llamadas} {e.llamadas === 1 ? "vez" : "veces"}, de {e.tope} como máximo. Cada aviso la usa tres.</p>
           : <p className="form-err">La IA está apagada: falta la clave OPENROUTER_API_KEY en Railway. Se revisan los datos y las fotos repetidas, pero ningún aviso va a salir en verde.</p>}

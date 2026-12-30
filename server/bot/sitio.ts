@@ -106,6 +106,7 @@ export function crearAccesoSitio(urlSitio: string): AccesoSitio {
       if (reservado !== undefined || estadoNuevo !== undefined) datos.actualizarAviso(id, { reservado, estado: estadoNuevo });
       const nuevo = datos.obtenerAdmin(id);
       if (conBoton) {
+        if (a.estado === "pendiente" && datos.faltaConfirmar(id)) return "falta: NO está publicado, quien lo mandó todavía no confirmó su número. Desde acá no se puede: Felipe lo tiene en el panel, en «Sin confirmar». Decíselo.";
         if (a.estado === "pendiente") void notificar.decision(`Para publicar el n.° ${id}, «${nuevo?.titulo ?? a.titulo}», tocá el botón.`, botonesDe(id));
         return a.estado === "rechazado" ? "falta: está rechazado. Para publicarlo, Felipe tiene que hacerlo desde el panel." : "falta: NO está publicado. Los avisos que manda la gente salen solo si Felipe toca el botón «Publicar», que ya le mandé en otro mensaje. Decíselo.";
       }

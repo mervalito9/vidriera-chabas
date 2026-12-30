@@ -197,6 +197,10 @@ END;
 CREATE TRIGGER IF NOT EXISTS avisar_borrado AFTER DELETE ON avisos BEGIN DELETE FROM avisar_dueno WHERE aviso = OLD.id; END;
 `);
 
+for (const [col, def] of [["equipo", "TEXT NOT NULL DEFAULT ''"], ["recordado", "INTEGER"]] as const) // equipo: huella del celular y el número (autopublicar.ts)
+  if (!(db.prepare("PRAGMA table_info(verificaciones)").all() as { name: string }[]).some((c) => c.name === col)) db.exec(`ALTER TABLE verificaciones ADD COLUMN ${col} ${def}`);
+db.exec("CREATE TABLE IF NOT EXISTS telefonos_confirmados (equipo TEXT PRIMARY KEY, hasta INTEGER NOT NULL)");
+
 type Fila = Record<string, unknown>;
 const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 const num = (v: unknown): number => Number(v ?? 0);
@@ -317,13 +321,24 @@ export function guardarMejora(id: number, m: Mejora): void {
 
 /** Avisos pendientes que el asistente todavía no miró (por ejemplo, si el servidor se reinició a mitad de camino). */
 export function pendientesSinMejora(): number[] {
-  return (db.prepare("SELECT id FROM avisos WHERE estado = 'pendiente' AND ejemplo = 0 AND (mejora = '' OR mejora LIKE '{\"estado\":\"trabajando\"%') ORDER BY id").all() as Fila[]).map((f) => num(f.id));
+  return (db.prepare("SELECT id FROM avisos WHERE estado = 'pendiente' AND ejemplo = 0 AND (mejora = '' OR mejora LIKE '{\"estado\":\"trabajando\"%') AND id NOT IN (SELECT aviso FROM verificaciones WHERE codigo <> '' AND verificado IS NULL) ORDER BY id").all() as Fila[]).map((f) => num(f.id));
 }
 
 /** ¿Mandó el código desde el teléfono que tiene ahora el aviso? undefined = nunca se le pidió. */
 function confirmoPorCodigo(id: number, telefono: string): boolean | undefined {
   const v = db.prepare("SELECT codigo, verificado, telefono FROM verificaciones WHERE aviso = ?").get(id) as Fila | undefined;
   return v?.codigo ? !!v.verificado && v.telefono === numeroWA(telefono) : undefined;
+}
+
+/** ¿Le falta confirmar que el número es suyo? Los de Felipe y los de antes de pedirlo, no. */
+export const faltaConfirmar = (id: number): boolean => !!db.prepare("SELECT 1 FROM verificaciones WHERE aviso = ? AND codigo <> '' AND verificado IS NULL").get(id);
+function leerConfirmacion(id: number, telefono: string): AvisoAdmin["confirmacion"] {
+  const v = db.prepare("SELECT * FROM verificaciones WHERE aviso = ? AND codigo <> ''").get(id) as Fila | undefined;
+  if (!v) return null;
+  return {
+    estado: v.verificado ? "confirmado" : num(v.vence) < Date.now() ? "vencido" : "falta", codigo: str(v.codigo), seguimiento: str(v.seguimiento), nota: str(v.nota),
+    cuando: new Date(num(v.verificado ?? v.creado)).toISOString(), recordado: v.recordado ? new Date(num(v.recordado)).toISOString() : null, cambio: !!v.verificado && v.telefono !== numeroWA(telefono),
+  };
 }
 
 /** Huella de lo que mira la revisión. El orden de las fotos no cuenta. */
@@ -358,6 +373,7 @@ function aAdmin(f: Fila): AvisoAdmin {
     estado: str(f.estado) as Estado,
     confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? "") || (verificado ? "confirmado" : ""),
     ...(verificado === undefined ? {} : { telefonoVerificado: verificado }),
+    confirmacion: leerConfirmacion(num(f.id), str(f.telefono)),
     mejora: leerMejora(f.mejora),
     revision: leerRevision(num(f.id)),
     alDueno: leerAlDueno(num(f.id)),
@@ -461,7 +477,7 @@ export function telefonoParaContacto(id: number): { telefono: string; titulo: st
   return { telefono: str(f.telefono), titulo: str(f.titulo) };
 }
 
-export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confirmarWA?: boolean; verificacion?: { seguimiento: string; codigo: string; vence: number }; estado: Estado; ejemplo?: boolean; publicadoEn?: string }): number {
+export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confirmarWA?: boolean; verificacion?: { seguimiento: string; codigo: string; vence: number; equipo: string }; estado: Estado; ejemplo?: boolean; publicadoEn?: string }): number {
   db.exec("BEGIN");
   try {
     const r = db
@@ -476,7 +492,7 @@ export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confir
     const id = Number(r.lastInsertRowid);
     if (opciones.confirmarWA) encolarConfirmacion(db,id,a.telefono);
     const v = opciones.verificacion;
-    if (v) db.prepare("INSERT INTO verificaciones (aviso, seguimiento, codigo, telefono, version, creado, vence) SELECT id, ?, ?, ?, actualizado_en, ?, ? FROM avisos WHERE id = ?").run(v.seguimiento, v.codigo, numeroWA(a.telefono), Date.now(), v.vence, id);
+    if (v) db.prepare("INSERT INTO verificaciones (aviso, seguimiento, codigo, telefono, version, creado, vence, equipo) SELECT id, ?, ?, ?, actualizado_en, ?, ?, ? FROM avisos WHERE id = ?").run(v.seguimiento, v.codigo, numeroWA(a.telefono), Date.now(), v.vence, v.equipo, id);
     archivos.forEach((archivo, i) => db.prepare("INSERT INTO fotos (aviso_id, archivo, orden) VALUES (?,?,?)").run(id, archivo, i));
     db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, a.precio, a.moneda);
     db.exec("COMMIT");
@@ -543,8 +559,9 @@ export function actualizarAviso(id: number, c: CambiosAdmin): AvisoAdmin | null 
   return obtenerAdmin(id);
 }
 
+/** Los vencidos sin confirmar no cuentan: quedan guardados, y si no, con el tiempo cerrarían el formulario. */
 export function contarPendientes(): number {
-  return num((db.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado = 'pendiente'").get() as Fila).n);
+  return num((db.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado = 'pendiente' AND id NOT IN (SELECT aviso FROM verificaciones WHERE codigo <> '' AND verificado IS NULL AND vence < ?)").get(Date.now()) as Fila).n);
 }
 
 /** Nombres de archivo de las fotos de un aviso (en orden). */

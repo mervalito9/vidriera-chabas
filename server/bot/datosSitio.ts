@@ -30,7 +30,7 @@ export function fotoDelSitio(): unknown {
     medicionDesde: mes.desde,
     avisos: {
       cantidadPorEstado: avisos.filter((a) => !a.ejemplo).reduce<Record<string, number>>((c, a) => ({ ...c, [a.estado]: (c[a.estado] ?? 0) + 1 }), {}),
-      pendientes: avisos.filter((a) => a.estado === "pendiente" && !a.ejemplo).map((a) => ({ ...resumido(a), llego: a.creadoEn, ordenadoPorElAsistente: a.mejora?.estado ?? "no", leFalta: a.mejora?.propuesta?.faltan.map((f) => f.que) })),
+      pendientes: avisos.filter((a) => a.estado === "pendiente" && !a.ejemplo).map((a) => ({ ...resumido(a), llego: a.creadoEn, faltaQueConfirmeSuNumero: datos.faltaConfirmar(a.id) || undefined, ordenadoPorElAsistente: a.mejora?.estado ?? "no", leFalta: a.mejora?.propuesta?.faltan.map((f) => f.que) })),
       publicados: avisos.filter((a) => a.estado === "publicado" && !a.ejemplo).map(resumido),
       vendidos: avisos.filter((a) => a.estado === "vendido" && !a.ejemplo).length,
     },

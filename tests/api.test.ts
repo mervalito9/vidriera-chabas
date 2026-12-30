@@ -106,7 +106,7 @@ test("publicar → pendiente → aprobar → aparece y oculta los ejemplos", asy
   assert.match(cookie, /^vidriera_sesion=/);
   assert.match(login.headers.get("set-cookie") ?? "", /HttpOnly; SameSite=Strict/);
 
-  const ok = await fetch(`${URL_BASE}/api/admin/avisos/${id}`, { method: "PATCH", headers: { ...H, cookie }, body: JSON.stringify({ estado: "publicado" }) });
+  const ok = await fetch(`${URL_BASE}/api/admin/avisos/${id}`, { method: "PATCH", headers: { ...H, cookie }, body: JSON.stringify({ estado: "publicado", sinConfirmar: true }) });
   assert.equal((await ok.json()).estado, "publicado");
   await fetch(`${URL_BASE}/api/admin/avisos/${id}`, { method: "PATCH", headers: { ...H, cookie }, body: JSON.stringify({ precio: "8900" }) });
 
@@ -132,7 +132,7 @@ test("Don Roberto vive en Chabás y publica la casa de Sanford; otro publica en 
   const r2 = await fetch(`${URL_BASE}/api/publicaciones`, { method: "POST", headers: H, body: JSON.stringify(aviso({ titulo: "Auto en Arequito", pueblo: "Arequito" })) });
   const id2 = (await r2.json()).id;
   for (const id of [id1, id2]) {
-    const ok = await fetch(`${URL_BASE}/api/admin/avisos/${id}`, { method: "PATCH", headers: { ...H, cookie }, body: JSON.stringify({ estado: "publicado" }) });
+    const ok = await fetch(`${URL_BASE}/api/admin/avisos/${id}`, { method: "PATCH", headers: { ...H, cookie }, body: JSON.stringify({ estado: "publicado", sinConfirmar: true }) });
     assert.equal(ok.status, 200);
   }
   const ficha = await (await fetch(`${URL_BASE}/api/avisos/${id1}`)).json();
