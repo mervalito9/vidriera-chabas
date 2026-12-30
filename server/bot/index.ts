@@ -9,6 +9,8 @@ import { crearClaude, crearOpenRouter } from "./claude.ts";
 import { crearConsultasClaude, crearConsultasOpenRouter } from "./consultas.ts";
 import { fotoDelSitio } from "./datosSitio.ts";
 import { manejarAprobacion } from "./aprobarBusqueda.ts";
+import { manejarBotonAviso } from "./aprobarAviso.ts";
+import { accionBoton } from "../autopublicar.ts";
 import { crearTelegram } from "./telegram.ts";
 import { aprobarBusquedaTelegram, crearAviso, DATA_DIR } from "../db.ts";
 import { guardarFotos } from "../imagenes.ts";
@@ -82,6 +84,7 @@ export function iniciarBot(): boolean {
         for (const u of novedades) {
           offset = u.update_id + 1;
           try {
+            if (await manejarBotonAviso(u, tg, permitidos, accionBoton)) continue;
             if (await manejarAprobacion(u, tg, permitidos, Number(token.split(":")[0]), aprobarBusquedaTelegram)) continue;
             const m = u.message;
             if (m?.chat.type === "private" && m.from && permitidos.has(m.from.id) && /^\/informe\b/i.test(m.text?.trim() ?? "")) {

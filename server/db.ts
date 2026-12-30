@@ -131,6 +131,36 @@ for (const [col, def] of [
 
 prepararConfirmaciones(db);
 
+// Autopublicación (autopublicar.ts). Fechas en milisegundos, salvo `cuando`.
+db.exec(`
+CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS verificaciones (
+  aviso        INTEGER PRIMARY KEY REFERENCES avisos(id) ON DELETE CASCADE,
+  seguimiento  TEXT NOT NULL UNIQUE,
+  codigo       TEXT NOT NULL,              -- '' = se mandó con la autopublicación apagada
+  telefono     TEXT NOT NULL,              -- 549…, el que tiene que mandar el código
+  version      TEXT NOT NULL,              -- actualizado_en al mandarlo: si cambia, alguien lo tocó
+  creado       INTEGER NOT NULL,
+  vence        INTEGER NOT NULL,
+  verificado   INTEGER,
+  decidido     INTEGER,
+  nota         TEXT NOT NULL DEFAULT ''    -- por qué no sirvió un código que llegó
+);
+CREATE UNIQUE INDEX IF NOT EXISTS verificaciones_codigo ON verificaciones (codigo) WHERE codigo <> '';
+CREATE TABLE IF NOT EXISTS autopub_decisiones (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  aviso     INTEGER NOT NULL REFERENCES avisos(id) ON DELETE CASCADE,
+  titulo    TEXT NOT NULL,
+  cuando    TEXT NOT NULL,
+  decision  TEXT NOT NULL,
+  motivos   TEXT NOT NULL DEFAULT '[]',
+  original  TEXT NOT NULL DEFAULT '',      -- como lo mandó el vecino, si salió solo
+  avisado   INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS wa_vistos (id TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS foto_huellas (archivo TEXT PRIMARY KEY, huella TEXT NOT NULL);
+`);
+
 type Fila = Record<string, unknown>;
 const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 const num = (v: unknown): number => Number(v ?? 0);
@@ -254,11 +284,15 @@ export function pendientesSinMejora(): number[] {
   return (db.prepare("SELECT id FROM avisos WHERE estado = 'pendiente' AND ejemplo = 0 AND (mejora = '' OR mejora LIKE '{\"estado\":\"trabajando\"%') ORDER BY id").all() as Fila[]).map((f) => num(f.id));
 }
 
+/** ¿Mandó el código desde el teléfono que tiene ahora el aviso? */
+const confirmoPorCodigo = (id: number, telefono: string): boolean =>
+  !!db.prepare("SELECT 1 FROM verificaciones WHERE aviso = ? AND verificado IS NOT NULL AND telefono = ?").get(id, numeroWA(telefono));
+
 function aAdmin(f: Fila): AvisoAdmin {
   return {
     ...aPublico(f),
     estado: str(f.estado) as Estado,
-    confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? ""),
+    confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? "") || (confirmoPorCodigo(num(f.id), str(f.telefono)) ? "confirmado" : ""),
     mejora: leerMejora(f.mejora),
     nombre: str(f.nombre),
     telefono: str(f.telefono),
@@ -359,7 +393,7 @@ export function telefonoParaContacto(id: number): { telefono: string; titulo: st
   return { telefono: str(f.telefono), titulo: str(f.titulo) };
 }
 
-export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confirmarWA?: boolean; estado: Estado; ejemplo?: boolean; publicadoEn?: string }): number {
+export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confirmarWA?: boolean; verificacion?: { seguimiento: string; codigo: string; vence: number }; estado: Estado; ejemplo?: boolean; publicadoEn?: string }): number {
   db.exec("BEGIN");
   try {
     const r = db
@@ -373,6 +407,8 @@ export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confir
       );
     const id = Number(r.lastInsertRowid);
     if (opciones.confirmarWA) encolarConfirmacion(db,id,a.telefono);
+    const v = opciones.verificacion;
+    if (v) db.prepare("INSERT INTO verificaciones (aviso, seguimiento, codigo, telefono, version, creado, vence) SELECT id, ?, ?, ?, actualizado_en, ?, ? FROM avisos WHERE id = ?").run(v.seguimiento, v.codigo, numeroWA(a.telefono), Date.now(), v.vence, id);
     archivos.forEach((archivo, i) => db.prepare("INSERT INTO fotos (aviso_id, archivo, orden) VALUES (?,?,?)").run(id, archivo, i));
     db.prepare("INSERT INTO precios (aviso_id, precio, moneda) VALUES (?,?,?)").run(id, a.precio, a.moneda);
     db.exec("COMMIT");

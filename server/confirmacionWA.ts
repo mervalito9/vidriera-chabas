@@ -5,12 +5,14 @@ import { ErrorHttp, json } from "./http.ts";
 import { numeroWA } from "../shared/whatsapp.ts";
 
 const cfg = {
-  token: process.env.WA_CLOUD_TOKEN, numero: process.env.WA_PHONE_ID,
-  plantilla: process.env.WA_PLANTILLA, idioma: process.env.WA_IDIOMA,
-  version: process.env.WA_GRAPH_VERSION, secreto: process.env.WA_APP_SECRET,
-  verificacion: process.env.WA_WEBHOOK_VERIFY,
+  token: process.env.WA_CLOUD_TOKEN?.trim(), numero: process.env.WA_PHONE_ID?.trim(),
+  plantilla: process.env.WA_PLANTILLA?.trim(), idioma: process.env.WA_IDIOMA?.trim(),
+  version: process.env.WA_GRAPH_VERSION?.trim(), secreto: process.env.WA_APP_SECRET?.trim(),
+  verificacion: process.env.WA_WEBHOOK_VERIFY?.trim(),
 };
 export const waActivo = Object.values(cfg).every(Boolean);
+/** Para RECIBIR alcanza con esto: sin plantilla ni clave de envío (autopublicar.ts). */
+export const waRecepcion = !!(cfg.numero && cfg.secreto && cfg.verificacion);
 export function prepararConfirmaciones(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS confirmaciones_wa (
     aviso INTEGER PRIMARY KEY REFERENCES avisos(id) ON DELETE CASCADE,
@@ -56,7 +58,7 @@ export async function enviarSiguiente(db: DatabaseSync, enviar: typeof fetch = f
 
 interface Evento { object?: string; entry?: { changes?: { value?: {
   metadata?: {phone_number_id?:string}; statuses?: {id:string;status:string}[];
-  messages?: {type:string;from:string;button?:{payload?:string}}[];
+  messages?: {type:string;from:string;id?:string;text?:{body?:string};button?:{payload?:string}}[];
 } }[] }[] }
 export function aplicarEvento(db: DatabaseSync, evento: Evento, numeroServicio: string) {
   if (evento.object !== "whatsapp_business_account") return;
@@ -74,8 +76,18 @@ export function aplicarEvento(db: DatabaseSync, evento: Evento, numeroServicio: 
     }
   }
 }
-export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, url: URL) {
-  if (!waActivo) throw new ErrorHttp(404,"No disponible.");
+export interface MensajeWA { id: string; de: string; texto: string }
+/** Los mensajes de texto que le llegaron a nuestro número. */
+export function mensajesDe(evento: Evento, numeroServicio: string): MensajeWA[] {
+  if (evento?.object !== "whatsapp_business_account" || !Array.isArray(evento.entry)) return [];
+  return evento.entry.flatMap((e) => e.changes ?? []).flatMap(({ value: v }) => {
+    if (!v?.messages) return [];
+    if (v.metadata?.phone_number_id !== numeroServicio) { console.warn("WhatsApp: llegó un mensaje para otro número. Revisá WA_PHONE_ID."); return []; }
+    return v.messages.filter((m) => m.type === "text").map((m) => ({ id: String(m.id ?? ""), de: String(m.from ?? ""), texto: String(m.text?.body ?? "").slice(0, 4096) }));
+  });
+}
+export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, url: URL, recibir: (m: MensajeWA[]) => void = () => {}) {
+  if (!waRecepcion) throw new ErrorHttp(404,"No disponible.");
   res.setHeader("Cache-Control","no-store");
   if (req.method === "GET") {
     if (url.searchParams.get("hub.mode")!=="subscribe" || url.searchParams.get("hub.verify_token")!==cfg.verificacion)
@@ -93,7 +105,10 @@ export async function webhookWA(db: DatabaseSync, req: IncomingMessage, res: Ser
   const firma=String(req.headers["x-hub-signature-256"] ?? "");
   const esperada=createHmac("sha256",cfg.secreto!).update(raw).digest();
   if (!/^sha256=[a-f0-9]{64}$/.test(firma) || !timingSafeEqual(Buffer.from(firma.slice(7),"hex"),esperada)) throw new ErrorHttp(403,"Firma inválida.");
-  aplicarEvento(db, JSON.parse(raw.toString()), cfg.numero!);
+  let evento: Evento;
+  try { evento = JSON.parse(raw.toString()); } catch { throw new ErrorHttp(400,"JSON inválido."); }
+  if (waActivo) aplicarEvento(db, evento, cfg.numero!);
+  recibir(mensajesDe(evento, cfg.numero!));
   json(res,200,{ok:true});
 }
 export function iniciarConfirmaciones(db: DatabaseSync) {

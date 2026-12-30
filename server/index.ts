@@ -9,9 +9,11 @@
 //   estaticos.ts     web, fotos, /a/:id para compartir, 404
 //   indexnow.ts      le avisa a Bing qué páginas cambiaron (apagado sin INDEXNOW_CLAVE)
 //   db.ts            SQLite · estad.ts y actividad.ts: mediciones · auth.ts: sesión del panel
+//   autopublicar.ts  un aviso confirmado por WhatsApp y sin dudas sale solo (apagado por defecto; filtroAuto.ts: las reglas)
 //   dolar.ts         dólar de referencia para comparar precios en USD y en $
 import "./rescate.ts"; // va primero: puede cambiar la base antes de que se abra
 import { iniciarConfirmaciones, webhookWA } from "./confirmacionWA.ts";
+import { iniciarAutopublicar, recibirMensajes } from "./autopublicar.ts";
 import { db } from "./db.ts";
 import { createServer } from "node:http";
 import * as actividad from "./actividad.ts";
@@ -45,7 +47,7 @@ const servidor = createServer(async (req, res) => {
   actividad.medirPedido(req, res, url.pathname);
   try {
     const metodo = req.method ?? "GET";
-    if (url.pathname === "/api/whatsapp/webhook") return await webhookWA(db, req, res, url);
+    if (url.pathname === "/api/whatsapp/webhook") return await webhookWA(db, req, res, url, recibirMensajes);
     if (url.pathname.startsWith("/api/")) {
       if (metodo !== "GET") exigirMismoOrigen(req);
       const resto = url.pathname.split("/").filter(Boolean).slice(1); // sin "api"
@@ -77,6 +79,7 @@ servidor.listen(PUERTO, () => {
   if (!process.env.ADMIN_PASSWORD_HASH) console.warn("Ojo: falta ADMIN_PASSWORD_HASH, el panel no va a dejar entrar. Generalo con: npm run clave");
   seguirDolar();
   retomarMejoras();
+  iniciarAutopublicar();
   cargarBusquedasIniciales();
   if (process.env.NODE_ENV !== "test") setTimeout(() => void prepararMinis().catch((e) => console.error("minis:", e)), 5_000).unref();
   iniciarConfirmaciones(db);

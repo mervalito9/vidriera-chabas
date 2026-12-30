@@ -1,6 +1,7 @@
 // Conecta el asistente de avisos (mejorar.ts) con la base, las fotos y Telegram.
 // Sin ANTHROPIC_API_KEY queda apagado: los avisos llegan igual y Felipe los revisa a mano.
 import { SITE_URL } from "./config.ts";
+import * as auto from "./autopublicar.ts";
 import * as datos from "./db.ts";
 import { FOTOS_DIR } from "./db.ts";
 import { crearCola, crearMejorador, crearMejoradorOpenRouter, leerFotos } from "./mejorar.ts";
@@ -13,6 +14,8 @@ const clave = claveOR || claveAnthropic;
 const base = claveOR ? process.env.OPENROUTER_BASE_URL : process.env.ANTHROPIC_BASE_URL;
 export const ASISTENTE_ACTIVO = !!clave && (process.env.NODE_ENV !== "test" || !!base);
 
+auto.entorno.iaActiva = ASISTENTE_ACTIVO;
+
 const cola = ASISTENTE_ACTIVO
   ? crearCola({
       mejorar: claveOR
@@ -22,8 +25,8 @@ const cola = ASISTENTE_ACTIVO
         const aviso = datos.obtenerAdmin(id);
         return aviso ? { aviso, fotos: leerFotos(FOTOS_DIR, datos.archivosDe(id)) } : null;
       },
-      guardar: datos.guardarMejora,
-      avisar: (a, p) => notificar.mejoraLista(a, p, SITE_URL),
+      guardar: (id, m) => { datos.guardarMejora(id, m); if (m.estado !== "trabajando") void auto.revisar(id); },
+      avisar: (a, p) => { if (!auto.porDecidir(a.id)) notificar.mejoraLista(a, p, SITE_URL, auto.botonesDe(a.id)); },
     })
   : null;
 

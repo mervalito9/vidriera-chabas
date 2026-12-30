@@ -85,6 +85,42 @@ export interface PropuestaMejora {
   sugerencias: string[];
   /** Qué cambió, en frases cortas. */
   cambios: string[];
+  /** Motivos para mirarlo con cuidado (vacío = ninguno; sin el campo = la IA no lo controló). */
+  alertas?: string[];
+}
+
+// ---------- Autopublicación (server/autopublicar.ts) ----------
+export type ModoAuto = "apagado" | "prueba" | "encendido";
+export interface DecisionAuto {
+  id: number;
+  titulo: string;
+  /** ISO 8601 */
+  cuando: string;
+  decision: "publicado" | "hubiera publicado" | "a mano";
+  motivos: string[];
+}
+/** GET y PUT /api/admin/autopublicar (al cambiarlo se manda solo modo y topeDia, de 1 a 50). */
+export interface Autopublicar {
+  modo: ModoAuto;
+  topeDia: number;
+  /** Están las variables para recibir mensajes de WhatsApp. */
+  whatsappListo: boolean;
+  /** Cuántos salieron solos hoy (en prueba, cuántos hubieran salido). */
+  hoy: number;
+  ultimas: DecisionAuto[];
+}
+/** GET /api/publicaciones/<seguimiento>: en qué está, para quien lo mandó. */
+export interface EstadoPublicacion {
+  estado: "esperando" | "revisando" | "publicado" | "a_mano";
+  id: number;
+  link?: string;
+}
+/** Lo que contesta POST /api/publicaciones. */
+export interface RespuestaPublicacion {
+  id: number;
+  confirmarWA: boolean;
+  seguimiento: string;
+  verificar: { codigo: string; link: string; automatico: boolean } | null;
 }
 
 export interface Mejora {

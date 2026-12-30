@@ -7,6 +7,7 @@ import { PREGUNTAS, type Pregunta } from "../../shared/preguntas.ts";
 import { fmtNum, limpiarMarca } from "../../shared/texto.ts";
 import type { AvisoPublico } from "../../shared/tipos.ts";
 import { linkWA } from "../../shared/whatsapp.ts";
+import * as auto from "../autopublicar.ts";
 import { esAdmin } from "../auth.ts";
 import { MAX_CON_FOTOS, MAX_JSON, MAX_PENDIENTES, MAX_SUBIDAS_A_LA_VEZ, MIN_LIBRE_BYTES, WEB_DIR, sitioDe } from "../config.ts";
 import * as datos from "../db.ts";
@@ -21,6 +22,7 @@ import { filtrosDe, idDe, type Rutas } from "./comun.ts";
 
 const limiteContacto = crearLimitador(30, 10 * 60_000);
 const limitePublicar = crearLimitador(20, 60 * 60_000); // una agencia puede cargar varios seguidos
+const limiteSeguimiento = crearLimitador(1500, 10 * 60_000); // varios vecinos pueden salir por la misma IP del celular
 const limiteBusqueda = crearLimitador(10, 60 * 60_000);
 
 /** El mensaje que le llega al vendedor: qué aviso es (con precio y link, por si tiene varios) y una pregunta concreta. */
@@ -101,20 +103,30 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       // Si se cortó la señal justo al enviar, la persona toca otra vez: el mismo aviso no se carga dos veces.
       const huella = createHash("sha256").update(JSON.stringify(r.valor)).digest("hex");
       const repetido = recibidos.get(huella);
-      if (repetido && Date.now() - repetido.hora < 60 * 60_000) { json(res, 201, { id: repetido.id, confirmarWA }); return true; }
+      if (repetido && Date.now() - repetido.hora < 60 * 60_000) { json(res, 201, { id: repetido.id, confirmarWA, ...auto.respuestaDe(repetido.id) }); return true; }
       const archivos = guardarFotos(r.valor.fotos);
       // Quién publica lo dice la persona (dueño, inmobiliaria o agencia); Felipe lo ve y lo corrige al revisar.
-      const id = datos.crearAviso({ ...r.valor, anunciante: r.valor.quien === "inmobiliaria" || r.valor.quien === "agencia" ? r.valor.anunciante : "", quien: r.valor.quien || "dueno" }, archivos, { estado: "pendiente", confirmarWA });
+      const id = datos.crearAviso({ ...r.valor, anunciante: r.valor.quien === "inmobiliaria" || r.valor.quien === "agencia" ? r.valor.anunciante : "", quien: r.valor.quien || "dueno" }, archivos, { estado: "pendiente", confirmarWA, verificacion: auto.nuevaVerificacion() });
       recibidos.set(huella, { id, hora: Date.now() });
       if (recibidos.size > 200) recibidos.delete(recibidos.keys().next().value ?? "");
-      json(res, 201, { id, confirmarWA });
+      const respuesta = auto.respuestaDe(id);
+      json(res, 201, { id, confirmarWA, ...respuesta });
       try { if (!esAdmin(req)) estad.registrarEnvio(); } catch { /* contar nunca frena un aviso */ }
-      notificar.avisoNuevo(r.valor, id, sitioDe(req));
-      mejorarEnSegundoPlano(id);
+      notificar.avisoNuevo(r.valor, id, sitioDe(req), auto.botonesDe(id), respuesta.verificar?.automatico ? "Si confirma por WhatsApp y no hay dudas, sale solo y te aviso." : undefined);
+      if (!mejorarEnSegundoPlano(id)) void auto.revisar(id);
       return true;
     } finally {
       subidasEnCurso--;
     }
+  }
+
+  // Quien mandó un aviso mira en qué está (la pantalla final pregunta cada pocos segundos).
+  if (recurso === "publicaciones" && metodo === "GET" && a1 && !a2) {
+    limiteSeguimiento(ip);
+    const e = /^[\w-]{22,64}$/.test(a1) ? auto.estadoDe(a1) : null;
+    if (!e) throw new ErrorHttp(404, "No encontrado.");
+    json(res, 200, e); // json() ya manda no-store
+    return true;
   }
 
   if (recurso === "se-buscan" && metodo === "GET" && !a1) {

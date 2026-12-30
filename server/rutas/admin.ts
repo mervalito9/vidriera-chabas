@@ -7,6 +7,7 @@ import { recortar, soloDigitos } from "../../shared/texto.ts";
 import type { Estado } from "../../shared/tipos.ts";
 import { validarAviso, validarBusquedaPublica } from "../../shared/validar.ts";
 import * as actividad from "../actividad.ts";
+import { configurar, estadoPanel } from "../autopublicar.ts";
 import { claveCorrecta, cerrarSesion, esAdmin, exigirAdmin, iniciarSesion } from "../auth.ts";
 import { MAX_CON_FOTOS, MAX_JSON } from "../config.ts";
 import * as datos from "../db.ts";
@@ -74,6 +75,11 @@ export const rutasAdmin: Rutas = async (p) => {
     return true;
   }
   if (a1 === "copia" || a1 === "respaldo") return rutasRespaldo(p);
+  if (a1 === "autopublicar" && !p.a2 && (metodo === "GET" || metodo === "PUT")) {
+    if (metodo === "PUT" && !configurar(((await leerJson(req, MAX_JSON)) ?? {}) as Record<string, unknown>)) throw new ErrorHttp(422, "Elegí un modo y un tope de 1 a 50 avisos por día.");
+    json(res, 200, estadoPanel());
+    return true;
+  }
   if (a1 === "avisos") return avisos(p);
   // «Avisarles a los que buscan»: propone; el mensaje lo manda Felipe desde su WhatsApp.
   if (a1 === "por-avisar" && !p.a2 && metodo === "GET") {

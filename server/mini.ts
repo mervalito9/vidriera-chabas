@@ -13,7 +13,7 @@ mkdirSync(MINI_DIR, { recursive: true });
 
 type Sharp = (typeof import("sharp"))["default"];
 let sharp: Sharp | null | undefined;
-async function cargar(): Promise<Sharp | null> {
+export async function cargarSharp(): Promise<Sharp | null> {
   if (sharp !== undefined) return sharp;
   try {
     sharp = (await import("sharp")).default;
@@ -34,7 +34,7 @@ async function turno<T>(f: () => Promise<T>): Promise<T> {
 const haciendo = new Map<string, Promise<boolean>>();
 
 async function hacer(origen: string, destino: string, ancho: number): Promise<boolean> {
-  const s = await cargar();
+  const s = await cargarSharp();
   if (!s) return false;
   return turno(async () => {
     try {
@@ -62,7 +62,7 @@ async function asegurar(archivo: string, ancho: number): Promise<string | null> 
 
 /** Al arrancar, deja hechas de a una las que más se piden (tapas y miniaturas), así el primer visitante no espera. */
 export async function prepararMinis(): Promise<void> {
-  if (!(await cargar())) return;
+  if (!(await cargarSharp())) return;
   for (const f of fotosPublicadas()) {
     for (const ancho of f.tapa ? ANCHOS : [200]) {
       if (existsSync(join(MINI_DIR, `${f.archivo}.${ancho}.webp`))) continue;

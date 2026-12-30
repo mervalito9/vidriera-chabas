@@ -9,10 +9,15 @@ import { crearTelegram, type TelegramApi } from "./bot/telegram.ts";
 /** Tope de mensajes por hora: si alguien manda basura en cantidad, el celular no explota. */
 const TOPE_POR_HORA = 20;
 
+/** Botones que van debajo del mensaje, uno por renglón (los atiende bot/aprobarAviso.ts). */
+export interface Boton { text: string; callback_data: string }
+
 export interface Notificador {
-  avisoNuevo(a: Pick<NuevoAviso, "rubro" | "operacion" | "titulo" | "precio" | "moneda" | "pueblo" | "nombre" | "telefono">, id: number, sitio: string): void;
+  avisoNuevo(a: Pick<NuevoAviso, "rubro" | "operacion" | "titulo" | "precio" | "moneda" | "pueblo" | "nombre" | "telefono">, id: number, sitio: string, botones?: Boton[], nota?: string): void;
   busquedaNueva(b: NuevaBusqueda, sitio: string, id?: number): void;
-  mejoraLista(a: AvisoAdmin, p: PropuestaMejora, sitio: string): void;
+  mejoraLista(a: AvisoAdmin, p: PropuestaMejora, sitio: string, botones?: Boton[]): void;
+  /** Lo que decidió la autopublicación. No entra en el tope por hora. false = no le llegó a nadie. */
+  decision(texto: string, botones: Boton[]): Promise<boolean>;
 }
 
 const corto = (s: string, n = 120): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -80,7 +85,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
   let enviados = 0;
   let callados = 0;
 
-  function mandar(texto: string, pedido?: number, etiqueta?: string): void {
+  function mandar(texto: string, pedido?: number, etiqueta?: string, botones?: Boton[]): void {
     const t = ahora();
     if (t - ventana > 3_600_000) {
       if (callados > 0) texto = `(En la última hora no te mandé ${callados} avisos más por el tope. Revisá el panel.)\n\n${texto}`;
@@ -94,20 +99,25 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
     }
     enviados++;
     for (const chat of destinos) {
-      tg.sendMessage(chat, texto, pedido, etiqueta).catch((err: unknown) => {
+      tg.sendMessage(chat, texto, pedido, etiqueta, botones).catch((err: unknown) => {
         console.error(new Date().toISOString(), "aviso por Telegram:", err instanceof Error ? err.message : "error");
       });
     }
   }
 
   return {
-    avisoNuevo: (a, id, sitio) => mandar(textoAvisoNuevo(a, id, sitio)),
+    avisoNuevo: (a, id, sitio, botones, nota) => mandar(textoAvisoNuevo(a, id, sitio) + (nota ? `\n\n${nota}` : ""), undefined, undefined, botones),
     busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), id, b.permiso ? undefined : "Me dijo que sí · Publicar"),
-    mejoraLista: (a, p, sitio) => mandar(textoMejoraLista(a, p, sitio)),
+    mejoraLista: (a, p, sitio, botones) => mandar(textoMejoraLista(a, p, sitio), undefined, undefined, botones),
+    async decision(texto, botones) {
+      const r = await Promise.allSettled(destinos.map((chat) => tg.sendMessage(chat, texto, undefined, undefined, botones)));
+      for (const x of r) if (x.status === "rejected") console.error(new Date().toISOString(), "decisión por Telegram:", x.reason instanceof Error ? x.reason.message : "error");
+      return r.some((x) => x.status === "fulfilled");
+    },
   };
 }
 
-const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {} };
+const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {}, decision: async () => true };
 
 /** Saca el token aunque la variable traiga texto de más (por ejemplo, si se pegó "TELEGRAM_BOT_TOKEN=..." con otras líneas). */
 export function tokenDe(valor: string): string {

@@ -109,6 +109,10 @@ Los textos están en `shared/guias.ts` y las dibuja `server/guias.ts`. Cada dato
 
 > Términos y Privacidad son borradores: que los revise un abogado antes de lanzar.
 
+### Avisos que se publican solos
+
+`server/autopublicar.ts` (motor) y `server/filtroAuto.ts` (reglas). Viene apagado; el modo (`apagado`, `prueba`, `encendido`) y el tope por día se guardan en la base y se cambian en el panel. La persona manda un código por WhatsApp desde el número del aviso; el webhook lo recibe y, si no hay ninguna duda, el aviso sale. Si hay alguna, queda pendiente con el motivo. Para recibir alcanza con `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_WEBHOOK_VERIFY` (y `WA_VERIFICAR_NUMERO` si no es el WhatsApp del sitio). No manda ningún WhatsApp.
+
 ### Confirmación automática de avisos por WhatsApp
 
 En Meta, registrar el número emisor en WhatsApp Business Platform y aprobar una plantilla con un parámetro en el cuerpo (título del aviso) y dos respuestas rápidas en este orden:
