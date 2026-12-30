@@ -18,6 +18,7 @@ import { guardarFotos } from "../imagenes.ts";
 import { waActivo } from "../confirmacionWA.ts";
 import { mejorarEnSegundoPlano } from "../mejoras.ts";
 import { notificar } from "../notificar.ts";
+import * as revision from "../revision.ts";
 import { filtrosDe, idDe, type Rutas } from "./comun.ts";
 
 const limiteContacto = crearLimitador(30, 10 * 60_000);
@@ -109,11 +110,11 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       const id = datos.crearAviso({ ...r.valor, anunciante: r.valor.quien === "inmobiliaria" || r.valor.quien === "agencia" ? r.valor.anunciante : "", quien: r.valor.quien || "dueno" }, archivos, { estado: "pendiente", confirmarWA, verificacion: auto.nuevaVerificacion() });
       recibidos.set(huella, { id, hora: Date.now() });
       if (recibidos.size > 200) recibidos.delete(recibidos.keys().next().value ?? "");
-      const respuesta = auto.respuestaDe(id);
-      json(res, 201, { id, confirmarWA, ...respuesta });
+      json(res, 201, { id, confirmarWA, ...auto.respuestaDe(id) });
       try { if (!esAdmin(req)) estad.registrarEnvio(); } catch { /* contar nunca frena un aviso */ }
-      notificar.avisoNuevo(r.valor, id, sitioDe(req), auto.botonesDe(id), respuesta.verificar?.automatico ? "Si confirma por WhatsApp y no hay dudas, sale solo y te aviso." : undefined);
-      if (!mejorarEnSegundoPlano(id)) void auto.revisar(id);
+      // Felipe recibe un solo Telegram, cuando termina la revisión (revision.ts). La cola deja el aviso «trabajando» antes de volver.
+      mejorarEnSegundoPlano(id);
+      revision.empezar(id);
       return true;
     } finally {
       subidasEnCurso--;

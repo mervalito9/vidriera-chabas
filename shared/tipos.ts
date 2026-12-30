@@ -127,6 +127,40 @@ export interface ComoSePublica { automatica: boolean }
 /** POST /api/publicaciones/<seguimiento>/link: el link privado del dueño, una sola vez. null = ya se entregó o no corresponde. */
 export interface EntregaLink { link: string | null }
 
+// ---------- Revisión automática (server/revision.ts) ----------
+export interface PuntoRevision {
+  texto: string;
+  /** «info» no cambia el veredicto. */
+  nivel: "problema" | "mirar" | "no se pudo" | "info";
+  /** Archivos de las fotos de las que habla. */
+  fotos?: string[];
+  /** No mostrar la foto de una: puede chocar. */
+  tapar?: boolean;
+}
+export interface PasoRevision {
+  clave: "datos" | "fotos" | "fotosIA" | "coherencia";
+  resultado: "bien" | "mirar" | "problema" | "no se pudo";
+  puntos: PuntoRevision[];
+}
+/** Aconseja, no decide: quien publica es siempre Felipe. */
+export interface Revision {
+  estado: "en curso" | "lista";
+  /** Solo vale con estado «lista». */
+  color: "verde" | "amarillo" | "rojo";
+  pasos: PasoRevision[];
+  /** ISO 8601 */
+  cuando: string;
+  /** El aviso cambió después de revisarlo. */
+  vieja: boolean;
+}
+/** GET /api/admin/revision */
+export interface EstadoRevision {
+  iaActiva: boolean;
+  /** Llamadas a la IA de hoy (ordenar y revisar) y el tope. */
+  llamadas: number; tope: number;
+  ultimas: { id: number; titulo: string; cuando: string; color: Revision["color"]; motivo: string }[];
+}
+
 export interface Mejora {
   estado: "trabajando" | "lista" | "error" | "usada" | "descartada";
   propuesta: PropuestaMejora | null;
@@ -140,6 +174,8 @@ export interface AvisoAdmin extends AvisoPublico {
   telefonoVerificado?: boolean;
   /** Propuesta del asistente para los avisos que mandan los vecinos (null = no hay). */
   mejora: Mejora | null;
+  /** null = no se revisó (lo cargó Felipe o es de antes). */
+  revision: Revision | null;
   estado: Estado;
   nombre: string;
   telefono: string;

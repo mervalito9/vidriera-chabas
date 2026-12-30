@@ -28,8 +28,8 @@ const { db } = datos;
 after(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Una foto distinta cada vez (o la misma, con la misma semilla). */
-async function foto(semilla = randomBytes(108), lado = 300): Promise<string> {
-  const b = await sharp(semilla, { raw: { width: 9, height: 4, channels: 3 } }).resize(lado, lado, { fit: "fill" }).jpeg().toBuffer();
+async function foto(semilla = randomBytes(108), lado = 900): Promise<string> {
+  const b = await sharp(semilla, { raw: { width: 9, height: 4, channels: 3 } }).resize(lado, lado, { fit: "fill", kernel: "nearest" }).jpeg().toBuffer();
   return `data:image/jpeg;base64,${b.toString("base64")}`;
 }
 interface Boton { text: string; callback_data: string }
@@ -39,7 +39,7 @@ const tg = { getUpdates: async () => [], descargar: async () => Buffer.alloc(0),
 beforeEach(() => {
   db.exec("DELETE FROM avisos; DELETE FROM foto_huellas; DELETE FROM wa_vistos; DELETE FROM ajustes");
   enviados = []; telegramCaido = false; reloj = 0;
-  Object.assign(auto.entorno, { iaActiva: true, waListo: true, ahora: () => Date.now() + reloj, notificar: crearNotificador(tg, [7]) });
+  Object.assign(auto.entorno, { permitido: true, iaActiva: true, waListo: true, ahora: () => Date.now() + reloj, notificar: crearNotificador(tg, [7]) });
   auto.configurar({ modo: "encendido", topeDia: 10 });
 });
 
@@ -48,12 +48,15 @@ let n = 0;
 async function mandar(extra: Partial<NuevoAviso> = {}): Promise<{ id: number; codigo: string; seguimiento: string; telefono: string }> {
   const a: NuevoAviso = { rubro: "vehiculos", tipo: "Auto", operacion: "venta", titulo: TITULOS[n++ % TITULOS.length]!, precio: 9500, moneda: "USD", pueblo: "Chabás", anunciante: "", quien: "dueno", zona: "", descripcion: "anda bien, 120.000 km, no tiene deudas", datos: ["2015"], permuta: false, financia: false, nombre: "Laura", telefono: `3464${++tel}`, fotos: [await foto()], condiciones: null, lat: null, lng: null, ...extra };
   const id = datos.crearAviso(a, guardarFotos(a.fotos), { estado: "pendiente", verificacion: auto.nuevaVerificacion() });
+  verde(id);
   const r = auto.respuestaDe(id);
   return { id, codigo: r.verificar?.codigo ?? "", seguimiento: r.seguimiento, telefono: a.telefono };
 }
 function propuesta(a: AvisoAdmin, extra: Partial<PropuestaMejora> = {}): PropuestaMejora {
   return { tipo: a.tipo, operacion: a.operacion, titulo: a.titulo, precio: a.precio, moneda: a.moneda, pueblo: a.pueblo, zona: a.zona, descripcion: "Anda bien, 120.000 km. No tiene deudas.", datos: a.datos, permuta: false, financia: false, ordenFotos: a.fotos.map((_, i) => i), notasFotos: "", faltan: [], mensajeDueno: "", sugerencias: [], cambios: [], alertas: [], ...extra };
 }
+/** La revisión (revision.ts) ya dio verde: acá se prueba el resto. */
+const verde = (id: number) => db.prepare("INSERT OR REPLACE INTO revisiones (aviso, estado, contenido, pasos, creado, listo) VALUES (?, 'lista', ?, ?, 1, 1)").run(id, datos.contenidoDe(id), JSON.stringify(Object.fromEntries(["datos", "fotos", "fotosIA", "coherencia"].map((clave) => [clave, { clave, resultado: "bien", puntos: [] }]))));
 const ia = (id: number, extra: Partial<PropuestaMejora> = {}) => datos.guardarMejora(id, { estado: "lista", propuesta: propuesta(datos.obtenerAdmin(id)!, extra), error: "", fecha: "" });
 let wamid = 0;
 const wa = (codigo: string, telefono: string, id = `wamid.${++wamid}`) => auto.recibirMensajes([{ id, de: telefono.length === 10 ? `549${telefono}` : telefono, texto: `Hola! Confirmo mi aviso en Vidriera Chabás. Código: ${codigo}` }]);
@@ -202,14 +205,24 @@ test("topes: 2 por teléfono en 24 h y el del día", async () => {
   assert.equal(auto.estadoPanel().hoy, 2);
 });
 
-test("repetidos: título parecido del mismo teléfono y foto de otro, aunque la hayan achicado", async () => {
-  const semilla = randomBytes(108), f = await foto(semilla);
-  const x = await entero({ fotos: [f], titulo: "Gol Trend 2015 gris" });
+test("sin la variable AUTOPUBLICAR no hay forma de prenderlo, y una revisión que no dio verde frena", async () => {
+  const x = await mandar(); ia(x.id);
+  db.prepare("UPDATE revisiones SET pasos = '{}' WHERE aviso = ?").run(x.id);
+  wa(x.codigo, x.telefono); await calma();
+  assert.equal(estado(x.id), "pendiente");
+  auto.entorno.permitido = false;
+  auto.configurar({ modo: "encendido" });
+  assert.equal(auto.modo(), "apagado");
+  const y = await entero();
+  assert.equal(y.codigo, "");
+  assert.equal(estado(y.id), "pendiente");
+});
+
+test("repetidos: título parecido del mismo teléfono", async () => {
+  const x = await entero({ titulo: "Gol Trend 2015 gris" });
   assert.equal(estado(x.id), "publicado");
   await entero({ telefono: x.telefono, titulo: "Gol trend gris 2015 !" });
   assert.match(ultima()!.motivos.join(), /repetido/);
-  await entero({ fotos: [await foto(semilla, 170)] });
-  assert.match(ultima()!.motivos.join(), new RegExp(`aviso n.° ${x.id}`));
 });
 
 test("reglas fijas: usados, precio, muchas fotos y lo que entendió la IA", async () => {
@@ -253,24 +266,24 @@ test("prueba no publica nada; sin WhatsApp configurado prueba el filtro igual; a
 test("botones: solo Felipe, en privado, un aviso concreto, una vez y no si cambió", async () => {
   const x = await mandar(); ia(x.id);
   const [prolijo, tal] = auto.botonesDe(x.id);
-  assert.deepEqual([prolijo!.text, tal!.text], ["Publicar con el texto ordenado", "Publicar como lo mandó"]);
-  assert.ok(Buffer.byteLength(prolijo!.callback_data) <= 64);
-  await tocar(tal!.callback_data, 8); await tocar(tal!.callback_data, 7, { id: -5, type: "group" }); await tocar(tal!.callback_data, 8, { id: 8, type: "private" });
+  assert.deepEqual([prolijo!.text, tal!.text], ["Publicar", "Publicar como lo mandó"]);
+  assert.ok(Buffer.byteLength(prolijo!.callback_data!) <= 64);
+  await tocar(tal!.callback_data!, 8); await tocar(tal!.callback_data!, 7, { id: -5, type: "group" }); await tocar(tal!.callback_data!, 8, { id: 8, type: "private" });
   assert.equal(estado(x.id), "pendiente");
   assert.equal(await tocar("buscar:3"), false);
-  await tocar(tal!.callback_data); await tocar(tal!.callback_data);
+  await tocar(tal!.callback_data!); await tocar(tal!.callback_data!);
   assert.equal(estado(x.id), "publicado");
   assert.equal(datos.obtenerAdmin(x.id)!.descripcion, "anda bien, 120.000 km, no tiene deudas");
   assert.match(enviados.at(-1)!.texto, /ya está publicado/);
   const y = await mandar(), viejo = auto.botonesDe(y.id)[0]!;
   await new Promise((r) => setTimeout(r, 5)); datos.actualizarAviso(y.id, { precio: 1 });
-  await tocar(viejo.callback_data);
+  await tocar(viejo.callback_data!);
   assert.equal(estado(y.id), "pendiente");
   assert.match(enviados.at(-1)!.texto, /cambió después/);
   await tocar("aviso:publicar:99999:0"); assert.match(enviados.at(-1)!.texto, /ya no está/);
 });
 
-test("link del dueño: una sola vez, publicado solo o a mano, sin anular el que ya tiene ni con el modo apagado", async () => {
+test("link del dueño: una sola vez, publicado solo o a mano, sin anular el que ya tiene", async () => {
   const pedir = (seg: string) => auto.entregarLinkDueno(seg, "https://x.ar"), llaveDe = (l: string | null | undefined) => /^https:\/\/x\.ar\/#mi-aviso--([0-9a-f]{48})$/.exec(l ?? "")?.[1];
   assert.equal(pedir("a".repeat(24)), null); // nadie
   const x = await mandar(); ia(x.id);
@@ -294,12 +307,9 @@ test("link del dueño: una sola vez, publicado solo o a mano, sin anular el que 
   assert.deepEqual(pedir(c.seguimiento), { link: null }, "otro teléfono: puede ser de otra persona");
 
   const a = await mandar(); datos.actualizarAviso(a.id, { estado: "publicado" });
-  auto.configurar({ modo: "apagado" });
-  assert.deepEqual(pedir(a.seguimiento), { link: null });
-  const b = await mandar(); datos.actualizarAviso(b.id, { estado: "publicado" });
-  auto.configurar({ modo: "prueba" });
-  assert.deepEqual(pedir(b.seguimiento), { link: null }, "se mandó con todo apagado");
+  auto.entorno.permitido = false; // como hoy: publica Felipe, y el link se entrega igual
   assert.ok(pedir(a.seguimiento)?.link);
+  assert.deepEqual(pedir(a.seguimiento), { link: null });
 });
 
 test("el panel sabe si confirmó su número; sin código pedido, no dice nada", async () => {
@@ -403,14 +413,15 @@ test("servidor entero: formulario, webhook firmado e IA imitada, con las tres va
   const falsa = createServer((req, res) => {
     let c = ""; req.on("data", (d) => (c += d)); req.on("end", () => {
       llamadas++;
-      const a = JSON.parse(/<aviso>\n([\s\S]*)\n<\/aviso>/.exec(JSON.parse(c).messages[1].content[0].text)![1]!);
-      setTimeout(() => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: "proponer_aviso", arguments: JSON.stringify({ ...a, ordenFotos: [0], alertas: [] }) } }] } }] })); }, 150);
+      const m = JSON.parse(c).messages, tool = JSON.parse(c).tool_choice.function.name;
+      const a = tool === "proponer_aviso" ? { ...JSON.parse(/<aviso>\n([\s\S]*)\n<\/aviso>/.exec(m[1].content[0].text)![1]!), ordenFotos: [0], alertas: [] } : tool === "revisar_fotos" ? { fotos: [{ n: 1, hallazgos: [] }] } : { puntos: [] };
+      setTimeout(() => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: tool, arguments: JSON.stringify(a) } }] } }] })); }, 150);
     });
   });
   await new Promise<void>((r) => falsa.listen(0, "127.0.0.1", r));
   const d = mkdtempSync(join(tmpdir(), "vidriera-auto2-"));
   const { hashearClave } = await import("../server/auth.ts");
-  const env = { ...process.env, DATA_DIR: d, PORT: String(PUERTO), ADMIN_PASSWORD_HASH: hashearClave("clave-larga-x"), WA_PHONE_ID: "777", WA_APP_SECRET: "secreto", WA_WEBHOOK_VERIFY: "palabra", OPENROUTER_API_KEY: "x", OPENROUTER_BASE_URL: `http://127.0.0.1:${(falsa.address() as { port: number }).port}` };
+  const env = { ...process.env, DATA_DIR: d, PORT: String(PUERTO), ADMIN_PASSWORD_HASH: hashearClave("clave-larga-x"), AUTOPUBLICAR: "1", WA_PHONE_ID: "777", WA_APP_SECRET: "secreto", WA_WEBHOOK_VERIFY: "palabra", OPENROUTER_API_KEY: "x", OPENROUTER_BASE_URL: `http://127.0.0.1:${(falsa.address() as { port: number }).port}` };
   const levantar = async (): Promise<ChildProcess> => {
     const s = spawn(process.execPath, ["server/index.ts"], { env, stdio: "ignore" });
     for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/api/salud`)).ok) return s; } catch { /* arrancando */ } await new Promise((r) => setTimeout(r, 100)); }
@@ -421,16 +432,9 @@ test("servidor entero: formulario, webhook firmado e IA imitada, con las tres va
   try {
     const login = await fetch(`${base}/api/admin/login`, { method: "POST", headers: H, body: JSON.stringify({ clave: "clave-larga-x" }) });
     const HA = { ...H, cookie: login.headers.get("set-cookie")!.split(";")[0]! };
-    assert.equal((await fetch(`${base}/api/admin/autopublicar`)).status, 401);
-    const inicial = await (await fetch(`${base}/api/admin/autopublicar`, { headers: HA })).json();
-    assert.deepEqual(inicial, { modo: "apagado", topeDia: 10, whatsappListo: true, hoy: 0, ultimas: [] });
+    assert.equal((await fetch(`${base}/api/admin/revision`)).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/autopublicar`, { method: "PUT", headers: HA, body: JSON.stringify({ modo: "encendido", topeDia: 5 }) })).status, 404, "desde el panel no se prende");
     const aviso = async (telefono: string) => (await fetch(`${base}/api/publicaciones`, { method: "POST", headers: H, body: JSON.stringify({ rubro: "vehiculos", tipo: "Auto", titulo: telefono.endsWith("2") ? "Fiat Cronos gris" : "Renault Kangoo", precio: "9500", moneda: "USD", pueblo: "Chabás", nombre: "Laura", telefono, fotos: [await foto()] }) })).json();
-    const apagado = await aviso("3464555001");
-    assert.equal(apagado.verificar, null);
-    assert.equal((await (await fetch(`${base}/api/publicaciones/${apagado.seguimiento}`)).json()).estado, "a_mano");
-    assert.equal((await fetch(`${base}/api/admin/autopublicar`, { method: "PUT", headers: HA, body: JSON.stringify({ modo: "x" }) })).status, 422);
-    assert.equal((await (await fetch(`${base}/api/admin/autopublicar`, { method: "PUT", headers: HA, body: JSON.stringify({ modo: "encendido", topeDia: 5 }) })).json()).topeDia, 5);
-
     assert.equal(await (await fetch(`${base}/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=palabra&hub.challenge=123`)).text(), "123");
     assert.equal((await fetch(`${base}/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=otra&hub.challenge=123`)).status, 403);
     const webhook = (codigo: string, de: string, secreto = "secreto") => {
@@ -454,15 +458,15 @@ test("servidor entero: formulario, webhook firmado e IA imitada, con las tres va
     const dos = await Promise.all((await Promise.all([link(x.seguimiento), link(x.seguimiento)])).map((r) => r.json())) as { link: string | null }[];
     assert.equal(dos.filter((r) => r.link).length, 1, "dos pestañas a la vez: uno solo");
     assert.equal((await fetch(`${base}/api/mio`, { headers: { "x-llave": dos.find((r) => r.link)!.link!.split("--")[1]! } })).status, 200);
-    assert.equal(llamadas, 2); // una por aviso, ninguna de más
+    assert.equal(llamadas, 3); // ordenar y dos miradas; ninguna de más
 
     // Se corta la luz con el código ya recibido y la IA pensando: al volver, termina.
     const y = await aviso("3464555003");
     await webhook(y.verificar.codigo, "5493464555003");
     await apagar(s); s = await levantar();
     await hasta(y.seguimiento, "publicado");
-    const fin = await (await fetch(`${base}/api/admin/autopublicar`, { headers: HA })).json();
-    assert.deepEqual([fin.hoy, fin.ultimas.length], [2, 2]);
+    const fin = await (await fetch(`${base}/api/admin/revision`, { headers: HA })).json();
+    assert.deepEqual([fin.iaActiva, fin.ultimas.length, fin.ultimas[0].color], [true, 2, "verde"]);
     assert.equal((await fetch(`${base}/api/publicaciones/${"a".repeat(24)}`)).status, 404);
   } finally {
     await apagar(s); falsa.close(); rmSync(d, { recursive: true, force: true });

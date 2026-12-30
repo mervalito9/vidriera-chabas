@@ -10,7 +10,8 @@
 //   estaticos.ts     web, fotos, /a/:id para compartir, 404
 //   indexnow.ts      le avisa a Bing qué páginas cambiaron (apagado sin INDEXNOW_CLAVE)
 //   db.ts            SQLite · estad.ts y actividad.ts: mediciones · auth.ts: sesión del panel
-//   autopublicar.ts  un aviso confirmado por WhatsApp y sin dudas sale solo (apagado por defecto; filtroAuto.ts: las reglas)
+//   revision.ts      revisa cada aviso que manda la gente (reglas, fotos e IA) y le aconseja a Felipe; él decide
+//   autopublicar.ts  botones de Telegram, y la publicación automática, apagada (solo con AUTOPUBLICAR=1); filtroAuto.ts: las reglas
 //   dolar.ts         dólar de referencia para comparar precios en USD y en $
 import "./rescate.ts"; // va primero: puede cambiar la base antes de que se abra
 import { iniciarConfirmaciones, webhookWA } from "./confirmacionWA.ts";
@@ -32,6 +33,7 @@ import { iniciarBot } from "./bot/index.ts";
 import { prepararMinis } from "./mini.ts";
 import { retomarMejoras } from "./mejoras.ts";
 import { iniciarIndexNow } from "./indexnow.ts";
+import { iniciarRevision } from "./revision.ts";
 import { iniciarRespaldo } from "./respaldo.ts";
 import { cargarBusquedasIniciales } from "./semillas.ts";
 
@@ -82,6 +84,7 @@ servidor.listen(PUERTO, () => {
   seguirDolar();
   retomarMejoras();
   iniciarAutopublicar();
+  iniciarRevision();
   cargarBusquedasIniciales();
   if (process.env.NODE_ENV !== "test") setTimeout(() => void prepararMinis().catch((e) => console.error("minis:", e)), 5_000).unref();
   iniciarConfirmaciones(db);

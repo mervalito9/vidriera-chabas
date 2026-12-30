@@ -4,13 +4,13 @@
 import { RUBROS } from "../shared/config.ts";
 import type { AvisoAdmin, NuevaBusqueda, NuevoAviso, PropuestaMejora, RubroId } from "../shared/tipos.ts";
 import { numeroWA } from "../shared/whatsapp.ts";
-import { crearTelegram, type TelegramApi } from "./bot/telegram.ts";
+import { crearTelegram, type BotonTelegram, type TelegramApi } from "./bot/telegram.ts";
 
 /** Tope de mensajes por hora: si alguien manda basura en cantidad, el celular no explota. */
 const TOPE_POR_HORA = 20;
 
 /** Botones que van debajo del mensaje, uno por renglón (los atiende bot/aprobarAviso.ts). */
-export interface Boton { text: string; callback_data: string }
+export type Boton = BotonTelegram;
 
 export interface Notificador {
   avisoNuevo(a: Pick<NuevoAviso, "rubro" | "operacion" | "titulo" | "precio" | "moneda" | "pueblo" | "nombre" | "telefono">, id: number, sitio: string, botones?: Boton[], nota?: string): void;
@@ -18,6 +18,8 @@ export interface Notificador {
   mejoraLista(a: AvisoAdmin, p: PropuestaMejora, sitio: string, botones?: Boton[]): void;
   /** Lo que decidió la autopublicación. No entra en el tope por hora. false = no le llegó a nadie. */
   decision(texto: string, botones: Boton[]): Promise<boolean>;
+  /** El resultado de la revisión, con la tapa si se pudo. false = no le llegó a nadie. */
+  revision(texto: string, botones: Boton[], foto: Buffer | null): Promise<boolean>;
   /** El dueño cambió o pidió algo con su link privado (mio.ts). */
   cambioDueno(texto: string): void;
 }
@@ -112,6 +114,17 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
     busquedaNueva: (b, sitio, id) => mandar(textoBusquedaNueva(b, sitio, id), id, b.permiso ? undefined : "Me dijo que sí · Publicar"),
     mejoraLista: (a, p, sitio, botones) => mandar(textoMejoraLista(a, p, sitio), undefined, undefined, botones),
     cambioDueno: (texto) => mandar(texto),
+    async revision(texto, botones, foto) {
+      const r = await Promise.allSettled(destinos.map(async (chat) => {
+        if (foto && tg.sendPhoto) try { return await tg.sendPhoto(chat, foto, texto, botones); } catch (err) {
+          // Solo si Telegram dijo que no a la foto. Si no contestó, puede haber llegado: se reintenta después, no se manda dos veces ahora.
+          if (!/error 4(?!29)\d\d/.test(err instanceof Error ? err.message : "")) throw err;
+        }
+        await tg.sendMessage(chat, texto, undefined, undefined, botones);
+      }));
+      for (const x of r) if (x.status === "rejected") console.error(new Date().toISOString(), "revisión por Telegram:", x.reason instanceof Error ? x.reason.message : "error");
+      return r.some((x) => x.status === "fulfilled");
+    },
     async decision(texto, botones) {
       const r = await Promise.allSettled(destinos.map((chat) => tg.sendMessage(chat, texto, undefined, undefined, botones)));
       for (const x of r) if (x.status === "rejected") console.error(new Date().toISOString(), "decisión por Telegram:", x.reason instanceof Error ? x.reason.message : "error");
@@ -120,7 +133,7 @@ export function crearNotificador(tg: TelegramApi, destinos: number[], ahora: () 
   };
 }
 
-const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {}, cambioDueno: () => {}, decision: async () => true };
+const NADA: Notificador = { avisoNuevo: () => {}, busquedaNueva: () => {}, mejoraLista: () => {}, cambioDueno: () => {}, decision: async () => true, revision: async () => true };
 
 /** Saca el token aunque la variable traiga texto de más (por ejemplo, si se pegó "TELEGRAM_BOT_TOKEN=..." con otras líneas). */
 export function tokenDe(valor: string): string {

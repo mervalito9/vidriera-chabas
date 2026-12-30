@@ -149,13 +149,19 @@ export function leerFotos(dir: string, archivos: string[]): (FotoParaClaude | nu
   });
 }
 
-export function crearMejorador(clave: string, modelo: string, f: typeof fetch = fetch, base = "https://api.anthropic.com"): Mejorador {
-  return async (a, fotos) => {
-    const contenido: unknown[] = [{ type: "text", text: armarPedido(a) }];
-    fotos.slice(0, FOTOS_PARA_IA).forEach((foto, i) => {
-      contenido.push({ type: "text", text: `Foto ${i}:` });
-      contenido.push(foto ? { type: "image", source: { type: "base64", media_type: foto.media_type, data: foto.data } } : { type: "text", text: "(no se pudo leer esta foto)" });
-    });
+/** Una pregunta a la IA que se contesta llenando un formulario (`esquema`). La usan el que ordena los avisos y la revisión (revision.ts). */
+export interface Pregunta { sistema: string; contenido: (string | FotoParaClaude)[]; nombre: string; descripcion: string; esquema: { properties: object }; maxTokens?: number }
+export type Preguntar = (p: Pregunta) => Promise<Record<string, unknown>>;
+const ESPERA_MS = 120_000;
+
+const contenidoPropuesta = (a: AvisoAdmin, fotos: (FotoParaClaude | null)[]): Pregunta["contenido"] =>
+  [armarPedido(a), ...fotos.slice(0, FOTOS_PARA_IA).flatMap((foto, i) => [`Foto ${i}:`, foto ?? "(no se pudo leer esta foto)"])];
+const conPregunta = (preguntar: Preguntar): Mejorador => async (a, fotos) =>
+  normalizarPropuesta(await preguntar({ sistema: SISTEMA, contenido: contenidoPropuesta(a, fotos), nombre: "proponer_aviso", descripcion: "Devuelve la versión prolija del aviso y lo que falta.", esquema: ESQUEMA }), a);
+
+export const crearMejorador = (clave: string, modelo: string, f: typeof fetch = fetch, base = "https://api.anthropic.com"): Mejorador => conPregunta(crearPreguntador(clave, modelo, f, base));
+export function crearPreguntador(clave: string, modelo: string, f: typeof fetch = fetch, base = "https://api.anthropic.com"): Preguntar {
+  return async (p) => {
     let r: Response;
     try {
       r = await f(`${base}/v1/messages`, {
@@ -163,22 +169,22 @@ export function crearMejorador(clave: string, modelo: string, f: typeof fetch = 
         headers: { "content-type": "application/json", "x-api-key": clave, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model: modelo,
-          max_tokens: 2500,
-          system: SISTEMA,
-          tools: [{ name: "proponer_aviso", description: "Devuelve la versión prolija del aviso y lo que falta.", input_schema: ESQUEMA }],
-          tool_choice: { type: "tool", name: "proponer_aviso" },
-          messages: [{ role: "user", content: contenido }],
+          max_tokens: p.maxTokens ?? 2500,
+          system: p.sistema,
+          tools: [{ name: p.nombre, description: p.descripcion, input_schema: p.esquema }],
+          tool_choice: { type: "tool", name: p.nombre },
+          messages: [{ role: "user", content: p.contenido.map((c) => (typeof c === "string" ? { type: "text", text: c } : { type: "image", source: { type: "base64", media_type: c.media_type, data: c.data } })) }],
         }),
-        signal: AbortSignal.timeout(120_000),
+        signal: AbortSignal.timeout(ESPERA_MS),
       });
     } catch {
       throw new Error("Claude no respondió a tiempo");
     }
     if (!r.ok) throw new Error(`Claude respondió con error ${r.status}`);
     const j = (await r.json()) as { content?: { type?: string; name?: string; input?: unknown }[] };
-    const bloque = j.content?.find((b) => b.type === "tool_use" && b.name === "proponer_aviso");
+    const bloque = j.content?.find((b) => b.type === "tool_use" && b.name === p.nombre);
     if (!bloque || typeof bloque.input !== "object" || bloque.input === null) throw new Error("Claude no devolvió la propuesta");
-    return normalizarPropuesta(bloque.input, a);
+    return bloque.input as Record<string, unknown>;
   };
 }
 
@@ -186,7 +192,8 @@ export function crearMejorador(clave: string, modelo: string, f: typeof fetch = 
  * Lo mismo, pero por OpenRouter (una sola clave para Claude, GPT, Gemini, Grok…). Usa el formato de OpenAI:
  * las fotos van como image_url y la respuesta llega como una llamada a función con los argumentos en JSON.
  */
-export function crearMejoradorOpenRouter(clave: string, modelo: string, f: typeof fetch = fetch, base = "https://openrouter.ai/api/v1", respaldo = ""): Mejorador {
+export const crearMejoradorOpenRouter = (clave: string, modelo: string, f: typeof fetch = fetch, base = "https://openrouter.ai/api/v1", respaldo = ""): Mejorador => conPregunta(crearPreguntadorOpenRouter(clave, modelo, f, base, respaldo));
+export function crearPreguntadorOpenRouter(clave: string, modelo: string, f: typeof fetch = fetch, base = "https://openrouter.ai/api/v1", respaldo = ""): Preguntar {
   // Si el modelo principal está caído o saturado, OpenRouter prueba con el de respaldo.
   const modelos = respaldo && respaldo !== modelo ? [modelo, respaldo] : undefined;
   /** Saca el motivo del error que devuelve OpenRouter (sin datos sensibles, corto). */
@@ -206,7 +213,7 @@ export function crearMejoradorOpenRouter(clave: string, modelo: string, f: typeo
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${clave}`, "x-title": "Vidriera Chabas" },
         body: JSON.stringify(cuerpo),
-        signal: AbortSignal.timeout(120_000),
+        signal: AbortSignal.timeout(ESPERA_MS),
       });
     } catch {
       throw new Error("OpenRouter no respondió a tiempo");
@@ -214,9 +221,9 @@ export function crearMejoradorOpenRouter(clave: string, modelo: string, f: typeo
     if (r.ok) return { ok: true, j: await r.json() };
     return { ok: false, estado: r.status, detalle: await r.text().catch(() => "") };
   }
-  const leer = (j: unknown): unknown => {
+  const leer = (j: unknown, nombre: string): unknown => {
     const m = (j as { choices?: { message?: { tool_calls?: { function?: { name?: string; arguments?: string } }[]; content?: string } }[] }).choices?.[0]?.message;
-    const crudo = m?.tool_calls?.find((t) => t.function?.name === "proponer_aviso")?.function?.arguments ?? m?.content ?? "";
+    const crudo = m?.tool_calls?.find((t) => t.function?.name === nombre)?.function?.arguments ?? m?.content ?? "";
     const texto = crudo.replace(/^```(?:json)?\s*|\s*```$/g, "");
     try {
       return JSON.parse(texto);
@@ -231,28 +238,24 @@ export function crearMejoradorOpenRouter(clave: string, modelo: string, f: typeo
     }
   };
 
-  return async (a, fotos) => {
-    const contenido: unknown[] = [{ type: "text", text: armarPedido(a) }];
-    fotos.slice(0, FOTOS_PARA_IA).forEach((foto, i) => {
-      contenido.push({ type: "text", text: `Foto ${i}:` });
-      contenido.push(foto ? { type: "image_url", image_url: { url: `data:${foto.media_type};base64,${foto.data}` } } : { type: "text", text: "(no se pudo leer esta foto)" });
-    });
+  return async (p) => {
+    const contenido = p.contenido.map((c) => (typeof c === "string" ? { type: "text", text: c } : { type: "image_url", image_url: { url: `data:${c.media_type};base64,${c.data}` } }));
     // 1) Con función (lo más prolijo). 2) Si el modelo o el proveedor no la acepta (400), pidiendo un JSON en el texto.
     let r = await pedir({
       model: modelo,
       models: modelos,
-      max_tokens: 2500,
-      messages: [{ role: "system", content: SISTEMA }, { role: "user", content: contenido }],
-      tools: [{ type: "function", function: { name: "proponer_aviso", description: "Devuelve la versión prolija del aviso y lo que falta.", parameters: ESQUEMA } }],
-      tool_choice: { type: "function", function: { name: "proponer_aviso" } },
+      max_tokens: p.maxTokens ?? 2500,
+      messages: [{ role: "system", content: p.sistema }, { role: "user", content: contenido }],
+      tools: [{ type: "function", function: { name: p.nombre, description: p.descripcion, parameters: p.esquema } }],
+      tool_choice: { type: "function", function: { name: p.nombre } },
     });
     if (!r.ok && r.estado === 400) {
       r = await pedir({
         model: modelo,
         models: modelos,
-        max_tokens: 2500,
+        max_tokens: p.maxTokens ?? 2500,
         messages: [
-          { role: "system", content: `${SISTEMA}\n\nRespondé SOLO con un objeto JSON (sin texto antes ni después) con estas claves: ${Object.keys(ESQUEMA.properties).join(", ")}.` },
+          { role: "system", content: `${p.sistema}\n\nRespondé SOLO con un objeto JSON (sin texto antes ni después) con estas claves: ${Object.keys(p.esquema.properties).join(", ")}.` },
           { role: "user", content: contenido },
         ],
       });
@@ -262,9 +265,9 @@ export function crearMejoradorOpenRouter(clave: string, modelo: string, f: typeo
       const pista = r.estado === 401 ? " (la clave no es válida)" : r.estado === 402 || /credit|insufficient|balance/i.test(r.detalle) ? " (sin crédito)" : r.estado === 429 ? " (demasiados pedidos, probá en un rato)" : "";
       throw new Error(`OpenRouter respondió con error ${r.estado}${pista}${m ? `: ${m}` : ""}`);
     }
-    const datos = leer(r.j);
+    const datos = leer(r.j, p.nombre);
     if (typeof datos !== "object" || datos === null) throw new Error("La IA no devolvió la propuesta");
-    return normalizarPropuesta(datos, a);
+    return datos as Record<string, unknown>;
   };
 }
 
@@ -280,6 +283,8 @@ export function crearCola(o: {
   /** Tope de avisos por día, para que nadie pueda gastar el crédito mandando avisos en cantidad. */
   topeDiario?: number;
   hoy?: () => string;
+  /** Si está, manda sobre `topeDiario`: anota una llamada a la IA y dice si todavía se puede (gastoIA.ts). */
+  gastar?: (igual: boolean) => boolean;
 }): { encolar: (id: number, forzar?: boolean) => void; ocupada: () => boolean } {
   const fila: number[] = [];
   let trabajando = false;
@@ -297,13 +302,14 @@ export function crearCola(o: {
       const leido = o.leer(id);
       if (hoy() !== dia) { dia = hoy(); usados = 0; }
       const forzado = forzados.delete(id);
-      if (leido && usados >= tope && !forzado) {
-        o.guardar(id, { estado: "error", propuesta: null, error: `se llegó al tope de ${tope} avisos por día; tocá «Probar de nuevo» si querés ordenarlo igual`, fecha: new Date().toISOString() });
+      if (leido && !(o.gastar ? o.gastar(forzado) : usados < tope || forzado)) {
+        o.guardar(id, { estado: "error", propuesta: null, error: `se llegó al tope de ${o.gastar ? "pedidos a la IA" : `${tope} avisos`} por día; tocá «Probar de nuevo» si querés ordenarlo igual`, fecha: new Date().toISOString() });
       } else if (leido) {
         usados++;
         o.guardar(id, { estado: "trabajando", propuesta: null, error: "", fecha: new Date().toISOString() });
         let ultimoError = "";
         for (let intento = 0; intento < 2; intento++) {
+          if (intento) o.gastar?.(true);
           try {
             const p = await o.mejorar(leido.aviso, leido.fotos);
             o.guardar(id, { estado: "lista", propuesta: p, error: "", fecha: new Date().toISOString() });

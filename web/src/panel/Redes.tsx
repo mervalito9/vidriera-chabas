@@ -7,7 +7,7 @@ import { guardarImagen, imagenRedes, motivoSinRedes, textoAnuncio, textoHistoria
 type Estado = { tipo: "armando" } | { tipo: "listo"; imagenes: Record<Formato, ImagenRedes & { url: string }> } | { tipo: "error"; mensaje: string };
 
 /** `link`: el que va en la historia (por defecto, el del aviso marcado como Instagram). */
-export function RedesDialogo({ a, onCerrar, recienPublicado, link: linkDado }: { a: AvisoPublico & { estado?: string }; onCerrar: () => void; recienPublicado?: boolean; link?: string }) {
+export function RedesDialogo({ a, onCerrar, recienPublicado, onAvisar, link: linkDado }: { a: AvisoPublico & { estado?: string }; onCerrar: () => void; recienPublicado?: boolean; onAvisar?: () => void; link?: string }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const motivo = motivoSinRedes(a);
   const [estado, setEstado] = useState<Estado>({ tipo: "armando" });
@@ -51,6 +51,7 @@ export function RedesDialogo({ a, onCerrar, recienPublicado, link: linkDado }: {
         </div>
         {motivo && <p className="pn-redes-motivo" role="alert">{motivo} Las imágenes no se pueden bajar.</p>}
         {estado.tipo === "error" && <p className="pn-redes-motivo" role="alert">{estado.mensaje}</p>}
+        {onAvisar && <button type="button" className="pn-btn pn-btn-line" onClick={onAvisar}>Avisarle al dueño que ya salió</button>}
         <div className="pn-redes-previas">
           {(["historia", "posteo"] as const).map((f) => (
             <figure key={f} className={`pn-redes-previa ${f}`}>

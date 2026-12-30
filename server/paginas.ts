@@ -235,7 +235,7 @@ export function paginaSobre(req: IncomingMessage, res: ServerResponse, de = ""):
   const preguntas: [string, string][] = [
     ["¿Cuánto cuesta publicar?", "Hoy, nada. Tampoco se cobra comisión cuando vendés o alquilás."],
     ["¿Vidriera Chabás es una inmobiliaria o una concesionaria?", "No. Es un tablón de avisos: no intermedia, no tasa y no participa de la operación. Publican dueños y también inmobiliarias y agencias; en ese caso el aviso dice quién publica."],
-    ["¿Revisás los avisos?", "Sí, cada aviso pasa una revisión antes de salir, que puede ser automática o a mano, para frenar los falsos o repetidos. Lo que no puedo comprobar es quién es el dueño: antes de pagar, mirá la casa o el vehículo en persona y revisá los papeles."],
+    ["¿Revisás los avisos?", "Sí. Una inteligencia artificial me ayuda a revisar el texto y las fotos, pero la decisión de publicarlo la tomo yo, aviso por aviso, para frenar los falsos o repetidos. Lo que no puedo comprobar es quién es el dueño: antes de pagar, mirá la casa o el vehículo en persona y revisá los papeles."],
     ["¿Cuánto tiempo queda publicado un aviso?", `${DIAS_VIGENCIA} días. Si no se vendió o alquiló, se renueva. Si se vendió antes, me avisás y lo bajo.`],
     ["¿Y si no encuentro lo que busco?", `Dejá un pedido en <a href="/#busco">Avisame cuando aparezca</a> y te escribo por WhatsApp cuando alguien lo publique.`],
     ["¿Se ve mi teléfono?", "No aparece escrito en la página, pero lo recibe quien toca «Consultar por WhatsApp» en tu aviso."],
@@ -250,7 +250,7 @@ ${av.length ? `<p>Hoy hay ${av.length === 1 ? "un aviso publicado" : `<b>${av.le
 <h2>Qué pueblos cubre</h2><p>${esc(pueblos)}. También se publican avisos de otros pueblos cercanos.</p>
 ${cats.length ? `<ul>${cats.map((c) => `<li><a href="/${c.ruta}">${esc(c.nombre)}</a></li>`).join("")}</ul>` : ""}
 <h2>Cómo se compra o se alquila</h2><p>Abrís el aviso, mirás fotos, precio y datos, y tocás «Consultar por WhatsApp»: le escribís a quien lo publicó. Lo que arreglen es entre ustedes.</p>
-<h2>Cómo se publica</h2><p>Completás un <a href="/#publicar">formulario corto con fotos</a>. Pasa una revisión y, cuando sale, tenés el link para compartirlo. Si te cuesta, <a href="${wa}" rel="noopener">mandame los datos y las fotos por WhatsApp</a>.</p>
+<h2>Cómo se publica</h2><p>Completás un <a href="/#publicar">formulario corto con fotos</a>. Lo reviso y, cuando sale, te paso el link para compartirlo. Si te cuesta, <a href="${wa}" rel="noopener">mandame los datos y las fotos por WhatsApp</a>.</p>
 <h2>Quién la hace</h2><p>Soy Felipe Sancho, de Chabás. La armé porque para saber qué casa se alquila o quién vende un auto había que preguntar de a uno, mirar carteles o buscar en muchos grupos. Quería que estuviera todo en un lugar y con los precios a la vista.</p>
 <p><a href="${wa}" rel="noopener">Escribime por WhatsApp</a>${REDES.map((r) => ` · <a href="${esc(r)}" rel="me noopener">${/instagram/.test(r) ? "Instagram" : /facebook/.test(r) ? "Facebook" : "Redes"}</a>`).join("")}</p>
 <h2>Preguntas frecuentes</h2>${preguntas.map(([p, r]) => `<h3>${esc(p)}</h3><p>${r}</p>`).join("")}</div></main>${PIE}</div>`,

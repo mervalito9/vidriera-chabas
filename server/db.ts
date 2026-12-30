@@ -1,4 +1,5 @@
 // Base de datos: SQLite incorporado en Node 24 (node:sqlite). Un solo archivo, sin servidor aparte.
+import { createHash } from "node:crypto";
 import { prepararConfirmaciones, encolarConfirmacion } from "./confirmacionWA.ts";
 import { buscarEn, textoBuscable } from "../shared/buscar.ts";
 import { slug, sinTelefono } from "../shared/texto.ts";
@@ -10,7 +11,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { limpiarCondiciones, type CondicionesAlquiler } from "../shared/alquiler.ts";
 import { DIAS_SE_BUSCAN, DIAS_VIGENCIA, DIAS_VIGENCIA_USADOS, OTRO_PUEBLO, PUEBLOS, RUBROS, diasDeVigencia } from "../shared/config.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, Estado, Filtros, Foco, ListaAvisos, NuevaBusqueda, NuevoAviso, Quien, RubroId, SeBusca, Mejora, PedidoPorAvisar } from "../shared/tipos.ts";
+import type { PasoRevision, Revision, AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, Estado, Filtros, Foco, ListaAvisos, NuevaBusqueda, NuevoAviso, Quien, RubroId, SeBusca, Mejora, PedidoPorAvisar } from "../shared/tipos.ts";
+import { colorDe } from "../shared/revision.ts";
 import { limpiarCalendario, type Calendario } from "../shared/vacaciones.ts";
 import { DIAS_PEDIDO, avisosPara } from "../shared/coincidencias.ts";
 import { contarDemanda, type Demanda } from "../shared/demanda.ts";
@@ -161,6 +163,19 @@ CREATE TABLE IF NOT EXISTS autopub_decisiones (
 );
 CREATE TABLE IF NOT EXISTS wa_vistos (id TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS foto_huellas (archivo TEXT PRIMARY KEY, huella TEXT NOT NULL);
+-- Revisión de cada aviso del formulario (revision.ts). Fechas en milisegundos.
+CREATE TABLE IF NOT EXISTS revisiones (
+  aviso     INTEGER PRIMARY KEY REFERENCES avisos(id) ON DELETE CASCADE,
+  estado    TEXT NOT NULL,                 -- 'en curso' | 'lista' | 'sin objeto' (Felipe lo resolvió antes)
+  contenido TEXT NOT NULL,                 -- huella de lo que se revisó: si cambia, la revisión es vieja
+  pasos     TEXT NOT NULL DEFAULT '{}',    -- lo que ya terminó, para no repetirlo si se corta
+  intentos  TEXT NOT NULL DEFAULT '{}',
+  creado    INTEGER NOT NULL,
+  proximo   INTEGER NOT NULL DEFAULT 0,
+  pedida    INTEGER NOT NULL DEFAULT 0,    -- 1 = la pidió Felipe con «Revisar de nuevo»
+  listo     INTEGER,
+  avisado   INTEGER                        -- cuándo salió el Telegram: uno solo por aviso
+);
 `);
 
 type Fila = Record<string, unknown>;
@@ -292,6 +307,21 @@ function confirmoPorCodigo(id: number, telefono: string): boolean | undefined {
   return v?.codigo ? !!v.verificado && v.telefono === numeroWA(telefono) : undefined;
 }
 
+/** Huella de lo que mira la revisión. El orden de las fotos no cuenta. */
+export function contenidoDe(id: number): string {
+  const f = db.prepare("SELECT rubro, tipo, operacion, titulo, precio, moneda, pueblo, zona, descripcion, datos, condiciones, anunciante, nombre, telefono FROM avisos WHERE id = ?").get(id);
+  return createHash("sha256").update(JSON.stringify([f, archivosDe(id).sort()])).digest("hex").slice(0, 32);
+}
+const ORDEN_PASOS = ["datos", "fotos", "fotosIA", "coherencia"];
+function leerRevision(id: number): Revision | null {
+  const r = db.prepare("SELECT estado, contenido, pasos, creado, listo FROM revisiones WHERE aviso = ? AND estado <> 'sin objeto'").get(id) as Fila | undefined;
+  if (!r) return null;
+  try {
+    const pasos = (Object.values(JSON.parse(str(r.pasos))) as PasoRevision[]).sort((a, b) => ORDEN_PASOS.indexOf(a.clave) - ORDEN_PASOS.indexOf(b.clave));
+    return { estado: r.estado as Revision["estado"], color: colorDe(pasos), pasos, cuando: new Date(num(r.listo ?? r.creado)).toISOString(), vieja: r.contenido !== contenidoDe(id) };
+  } catch { return null; }
+}
+
 function aAdmin(f: Fila): AvisoAdmin {
   const verificado = confirmoPorCodigo(num(f.id), str(f.telefono));
   return {
@@ -300,6 +330,7 @@ function aAdmin(f: Fila): AvisoAdmin {
     confirmacionWA: String(db.prepare("SELECT estado FROM confirmaciones_wa WHERE aviso=?").get(num(f.id))?.estado ?? "") || (verificado ? "confirmado" : ""),
     ...(verificado === undefined ? {} : { telefonoVerificado: verificado }),
     mejora: leerMejora(f.mejora),
+    revision: leerRevision(num(f.id)),
     nombre: str(f.nombre),
     telefono: str(f.telefono),
     vistas: num(f.vistas),

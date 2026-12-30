@@ -12,6 +12,7 @@ import { ir } from "../router.ts";
 import { CargarVarios } from "./CargarVarios.tsx";
 import { PanelMejora, conPropuesta, useMejora } from "./Mejora.tsx";
 import { Titulo, mensajeError, type Accion } from "./comunes.tsx";
+import { Semaforo } from "./Revision.tsx";
 
 export const valoresDe = (a: AvisoAdmin): ValoresForm => ({
   rubro: a.rubro, tipo: a.tipo, operacion: a.operacion, titulo: a.titulo, precio: a.precio === null ? "" : String(a.precio), moneda: a.moneda, monedaElegida: true,
@@ -95,7 +96,8 @@ export function Editor({ a, accion, onListo, clientes }: { a: AvisoAdmin; accion
         <h1>{a.titulo}</h1>
         <span className={`pn-chip ${a.estado === "publicado" ? "pub" : a.estado === "pendiente" ? "pen" : "ven"}`}>{a.estado === "publicado" ? "Publicado" : a.estado === "pendiente" ? "Pendiente" : a.estado === "vendido" ? "Vendido" : "Rechazado"}</span>
       </div>
-      {a.estado === "pendiente" && <p><strong>Confirmación por WhatsApp</strong> · {a.confirmacionWA || "Sin confirmación registrada"}</p>}
+      {a.estado === "pendiente" && a.confirmacionWA && <p><strong>Confirmación por WhatsApp</strong> · {a.confirmacionWA}</p>}
+      {a.estado === "pendiente" && <section className="pn-caja"><Semaforo a={a} abierto /></section>}
       <PanelMejora a={a} activo={m.activo} mejora={m.mejora} usando={usando} onUsar={usar} onOriginal={original} onSumar={sumar} rehacer={m.rehacer} error={m.error} />
       <div className="pn-edit">
         <div className="pn-edit-form pn-caja" onClickCapture={() => { aprobar.current = false; /* si antes falló «Guardar y publicar», el próximo toque no publica solo */ }}>

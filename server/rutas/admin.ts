@@ -7,7 +7,6 @@ import { recortar, soloDigitos } from "../../shared/texto.ts";
 import type { Estado } from "../../shared/tipos.ts";
 import { validarAviso, validarBusquedaPublica } from "../../shared/validar.ts";
 import * as actividad from "../actividad.ts";
-import { configurar, estadoPanel } from "../autopublicar.ts";
 import { claveCorrecta, cerrarSesion, esAdmin, exigirAdmin, iniciarSesion } from "../auth.ts";
 import { MAX_CON_FOTOS, MAX_JSON } from "../config.ts";
 import * as datos from "../db.ts";
@@ -16,6 +15,7 @@ import * as estad from "../estad.ts";
 import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
 import { borrarFotos, guardarFotos } from "../imagenes.ts";
 import { ASISTENTE_ACTIVO, mejorarEnSegundoPlano } from "../mejoras.ts";
+import * as revision from "../revision.ts";
 import { armarZip } from "../zip.ts";
 import { estadoMaterial, guardarMaterial, limpiarMaterial } from "../material.ts";
 import { idDe, type Pedido, type Rutas } from "./comun.ts";
@@ -75,9 +75,8 @@ export const rutasAdmin: Rutas = async (p) => {
     return true;
   }
   if (a1 === "copia" || a1 === "respaldo") return rutasRespaldo(p);
-  if (a1 === "autopublicar" && !p.a2 && (metodo === "GET" || metodo === "PUT")) {
-    if (metodo === "PUT" && !configurar(((await leerJson(req, MAX_JSON)) ?? {}) as Record<string, unknown>)) throw new ErrorHttp(422, "Elegí un modo y un tope de 1 a 50 avisos por día.");
-    json(res, 200, estadoPanel());
+  if (a1 === "revision" && !p.a2 && metodo === "GET") {
+    json(res, 200, revision.estado());
     return true;
   }
   if (a1 === "avisos") return avisos(p);
@@ -147,6 +146,13 @@ async function avisos(p: Pedido): Promise<boolean> {
   const id = idDe(a2);
   if (resto[3] === "fotos.zip" && metodo === "GET") return fotosEnZip(p, id);
   if (resto[3] === "mejora" && resto.length === 4) return mejora(p, id);
+  // «Revisar de nuevo»: empieza de cero. GET = cómo va.
+  if (resto[3] === "revision" && resto.length === 4 && (metodo === "GET" || metodo === "POST")) {
+    if (!datos.obtenerAdmin(id)) throw new ErrorHttp(404, "No encontrado.");
+    if (metodo === "POST") revision.empezar(id, true);
+    json(res, metodo === "POST" ? 202 : 200, { revision: datos.obtenerAdmin(id)?.revision ?? null });
+    return true;
+  }
   if (resto.length > 3) return false;
   if (metodo === "PATCH") {
     const c = (await leerJson(req, MAX_JSON)) as Record<string, unknown>;

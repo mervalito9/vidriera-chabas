@@ -1,18 +1,22 @@
+// APAGADA desde el 30/12/2026: Felipe quiere dar siempre el último OK. Hoy de acá se usan los botones de Telegram y los antecedentes
+// del teléfono; la revisión que ve Felipe está en revision.ts. Lo demás queda por si algún día se quiere, y solo se prende con la
+// variable AUTOPUBLICAR=1 en el servidor (el panel no puede). Aun así, sale solo lo que la revisión dio en verde.
+//
 // Autopublicación: quien manda un aviso confirma por WhatsApp que es suyo y, si no hay ninguna duda, sale solo.
 //
 // Cómo funciona: el formulario deja el aviso pendiente con un código de un solo uso (tabla `verificaciones`). La persona manda
 // ese código al WhatsApp del sitio; el webhook (confirmacionWA.ts) lo recibe y el número que lo manda tiene que ser el del
 // aviso. Con eso y con lo que contestó la IA (mejorar.ts, la misma llamada de siempre) se decide UNA vez por aviso.
-// Todo lo que haga dudar lo deja pendiente, con el motivo. Nunca rechaza ni borra. Modos: apagado (por defecto), prueba, encendido.
+// Todo lo que haga dudar lo deja pendiente, con el motivo. Nunca rechaza ni borra. Modos: apagado, prueba, encendido.
 //
 // Carreras: la decisión es una sola transacción sin esperas en el medio, y arranca releyendo el aviso. Lo que quede a mitad por un
 // reinicio lo retoma la pasada de cada 30 segundos, que también reintenta los Telegram que no salieron.
-import { createHash, randomBytes, randomInt } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { randomBytes, randomInt } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RUBROS, USADOS_PUBLICO, WA_NUMERO } from "../shared/config.ts";
 import type { Autopublicar, AvisoAdmin, DecisionAuto, EstadoPublicacion, ModoAuto } from "../shared/tipos.ts";
+import { principales } from "../shared/revision.ts";
 import { slug } from "../shared/texto.ts";
 import { linkWA, numeroWA } from "../shared/whatsapp.ts";
 import { SITE_URL } from "./config.ts";
@@ -21,9 +25,9 @@ import * as datos from "./db.ts";
 import { FOTOS_DIR, db } from "./db.ts";
 import { dolar } from "./dolar.ts";
 import { motivoDePrecio, motivosDeIA, motivosDeTexto, textoDe, textoSeguro, tituloParecido } from "./filtroAuto.ts";
+import { animada } from "./fotosRevision.ts";
 import { FOTOS_PARA_IA } from "./mejorar.ts";
-import { cargarSharp } from "./mini.ts";
-import { crearLinkDueno } from "./mio.ts";
+import { crearLinkDueno, mensajePublicado, tuvoLink } from "./mio.ts";
 import { notificar, textoPrecio, type Boton, type Notificador } from "./notificar.ts";
 
 const VENCE_MS = 7 * 864e5;
@@ -34,18 +38,18 @@ const TOPE_DIA = 10;
 const MODOS: ModoAuto[] = ["apagado", "prueba", "encendido"];
 
 /** Lo de afuera, junto, para poder imitarlo en las pruebas. `iaActiva` la pone mejoras.ts. */
-export const entorno: { iaActiva: boolean; waListo: boolean; ahora: () => number; notificar: Pick<Notificador, "decision"> } = { iaActiva: false, waListo: waRecepcion, ahora: Date.now, notificar };
+export const entorno: { permitido: boolean; iaActiva: boolean; waListo: boolean; ahora: () => number; notificar: Pick<Notificador, "decision"> } = { permitido: process.env.AUTOPUBLICAR === "1", iaActiva: false, waListo: waRecepcion, ahora: Date.now, notificar };
 let arranque = entorno.ahora();
 
 // ---------- Modo y tope ----------
 const ajuste = (clave: string): string => String(db.prepare("SELECT valor FROM ajustes WHERE clave = ?").get(clave)?.valor ?? "");
 const ponerAjuste = (clave: string, valor: string) => db.prepare("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").run(clave, valor);
-export const modo = (): ModoAuto => MODOS.find((m) => m === ajuste("autopublicar")) ?? "apagado";
+export const modo = (): ModoAuto => (entorno.permitido ? (MODOS.find((m) => m === ajuste("autopublicar")) ?? "encendido") : "apagado");
 const topeDia = (): number => Number(ajuste("autopublicar_tope")) || TOPE_DIA;
 /** ¿Puede salir un aviso sin que Felipe lo mire? */
 export const automatico = (): boolean => modo() === "encendido" && entorno.waListo;
 
-/** Guarda lo que eligió Felipe. false si no es válido. */
+/** Cambia el modo. No hay ninguna ruta que lo llame: sin AUTOPUBLICAR=1 no tiene efecto. false si no es válido. */
 export function configurar(c: { modo?: unknown; topeDia?: unknown }): boolean {
   const m = MODOS.find((x) => x === c.modo), t = c.topeDia === undefined ? topeDia() : c.topeDia;
   if (!m || typeof t !== "number" || !Number.isInteger(t) || t < 1 || t > 50) return false;
@@ -101,7 +105,7 @@ export function estadoDe(seguimiento: string): EstadoPublicacion | null {
 export function entregarLinkDueno(seguimiento: string, sitio: string): { link: string | null } | null {
   const f = db.prepare("SELECT v.codigo, v.telefono AS mando, v.link_dueno, a.id, a.estado, a.telefono FROM verificaciones v JOIN avisos a ON a.id = v.aviso WHERE v.seguimiento = ?").get(seguimiento);
   if (!f) return null;
-  const va = modo() !== "apagado" && f.codigo && !f.link_dueno && f.estado === "publicado" && f.mando === numeroWA(String(f.telefono));
+  const va = !f.link_dueno && f.estado === "publicado" && f.mando === numeroWA(String(f.telefono));
   return { link: va ? crearLinkDueno(Number(f.id), sitio) : null };
 }
 
@@ -146,6 +150,8 @@ const fila = (id: number): Fila | undefined => db.prepare("SELECT v.*, a.actuali
 /** En prueba y sin WhatsApp configurado se decide igual, para poder probar el filtro. */
 const sinVerificar = (): boolean => modo() === "prueba" && !entorno.waListo;
 const toca = (f: Fila | undefined): f is Fila => !!f && modo() !== "apagado" && !!f.codigo && !f.decidido && (!!f.verificado || sinVerificar());
+/** ¿Ya hay una decisión sobre este aviso? (Con la autopublicación apagada, nunca.) */
+export const yaDecidido = (id: number): boolean => !!db.prepare("SELECT 1 FROM autopub_decisiones WHERE aviso = ?").get(id);
 /** ¿Va a haber una decisión enseguida? Entonces el mensaje «ordené el aviso» sobra. */
 export const porDecidir = (id: number): boolean => toca(fila(id));
 
@@ -156,8 +162,6 @@ export async function revisar(id: number): Promise<void> {
   if (!toca(fila(id))) return avisarDecisiones();
   enCurso.add(id);
   try {
-    const m = datos.obtenerAdmin(id)?.mejora;
-    if (m && m.estado !== "trabajando") await huellasQueFaltan().catch(() => {});
     decidir(id);
   } catch (err) {
     console.error(new Date().toISOString(), `autopublicar, aviso ${id}:`, err instanceof Error ? err.message : "error");
@@ -179,10 +183,12 @@ function decidir(id: number): void {
   if (f.version !== f.actualizado_en) motivos.push("Se editó después de mandarlo");
   if (a.confirmacionWA === "desconocido por el contacto") motivos.push("El contacto dijo que el aviso no es suyo");
   motivos.push(...motivosFijos(a));
+  const r = a.revision;
+  if (r?.estado === "lista" && (r.color !== "verde" || r.vieja)) motivos.push(...(r.vieja ? ["La revisión es de antes de un cambio"] : ["La revisión no dio verde", ...principales(r, a.fotos)]));
   if (!entorno.iaActiva) motivos.push("El asistente de IA está apagado");
-  else if (!m || m.estado === "trabajando") {
+  else if (!m || m.estado === "trabajando" || r?.estado !== "lista") {
     if (entorno.ahora() - Math.max(Number(f.verificado ?? f.creado), arranque) < ESPERA_IA_MS) return; // avisa mejoras.ts cuando termina
-    motivos.push("La IA tardó demasiado");
+    motivos.push("La IA tardó demasiado"); // o la revisión no terminó
   } else if (m.estado === "lista" && m.propuesta) motivos.push(...motivosDeIA(a, m.propuesta));
   else motivos.push(m.estado === "error" ? `La IA no lo pudo revisar${m.error ? `: ${m.error.slice(0, 120)}` : ""}` : "Ya lo estabas revisando en el panel");
 
@@ -223,65 +229,38 @@ function publicar(a: AvisoAdmin, prolijo: boolean): void {
   datos.actualizarAviso(a.id, { estado: "publicado" });
 }
 
-/** Las reglas que no dependen de la IA ni de la verificación. */
-function motivosFijos(a: AvisoAdmin): string[] {
-  const m: string[] = [], tel = numeroWA(a.telefono), archivos = datos.archivosDe(a.id);
+/** Lo que ya se sabe del teléfono y de lo que publicó. Lo usa también la revisión. */
+export function antecedentes(a: AvisoAdmin): { motivos: string[]; enUnDia: number } {
+  const m: string[] = [], tel = numeroWA(a.telefono);
   const otros = (db.prepare("SELECT id, titulo, estado, telefono, anunciante, creado_en, publicado_en FROM avisos WHERE ejemplo = 0").all() as Fila[]).filter((x) => numeroWA(String(x.telefono)) === tel);
-  if (hoy() >= topeDia()) m.push(`Ya salieron ${topeDia()} solos hoy (es el tope)`);
-  if (otros.filter((x) => Date.parse(String(x.creado_en)) > entorno.ahora() - 864e5).length > POR_TELEFONO) m.push(`Más de ${POR_TELEFONO} avisos de ese teléfono en 24 horas`);
   // Pendiente con fecha de publicación = estuvo publicado y se ocultó.
   if (otros.some((x) => x.estado === "rechazado" || (x.estado === "pendiente" && x.publicado_en))) m.push("Ya le ocultaste o rechazaste un aviso a ese teléfono");
   const repetido = otros.find((x) => x.id !== a.id && x.estado !== "rechazado" && tituloParecido(String(x.titulo), a.titulo));
   if (repetido) m.push(`Parece repetido: el n.° ${repetido.id} es del mismo teléfono y tiene un título parecido`);
   if (a.rubro === "usados" && !USADOS_PUBLICO) m.push("La Feria de usados todavía no está abierta");
+  // Quien da un teléfono no prueba que sea de esa inmobiliaria: la primera vez conviene mirarlo.
+  if (a.anunciante && !otros.some((x) => x.id !== a.id && (x.estado === "publicado" || x.estado === "vendido") && slug(String(x.anunciante)) === slug(a.anunciante))) m.push(`Es el primer aviso a nombre de «${a.anunciante}» desde ese teléfono`);
+  return { motivos: m, enUnDia: otros.filter((x) => Date.parse(String(x.creado_en)) > entorno.ahora() - 864e5).length };
+}
+
+/** Las reglas que no dependen de la IA ni de la verificación. */
+function motivosFijos(a: AvisoAdmin): string[] {
+  const de = antecedentes(a), m = [...de.motivos], archivos = datos.archivosDe(a.id);
+  if (hoy() >= topeDia()) m.push(`Ya salieron ${topeDia()} solos hoy (es el tope)`);
+  if (de.enUnDia > POR_TELEFONO) m.push(`Más de ${POR_TELEFONO} avisos de ese teléfono en 24 horas`);
   if (!archivos.length || archivos.some((f) => !existsSync(join(FOTOS_DIR, f)))) m.push("Falta alguna foto");
   if (archivos.length > FOTOS_PARA_IA) m.push(`Tiene ${archivos.length} fotos y la IA mira ${FOTOS_PARA_IA}`);
   if (archivos.some(animada)) m.push("Tiene una foto animada y la IA mira solo el primer cuadro");
-  // Quien confirma el teléfono no prueba que sea de esa inmobiliaria: la primera vez lo mira Felipe.
-  if (a.anunciante && !otros.some((x) => x.id !== a.id && (x.estado === "publicado" || x.estado === "vendido") && slug(String(x.anunciante)) === slug(a.anunciante))) m.push(`Es el primer aviso a nombre de «${a.anunciante}» desde ese teléfono`);
-  const igual = fotoRepetida(a.id, archivos);
-  if (igual) m.push(`Una foto ya está en el aviso n.° ${igual}`);
   const precio = motivoDePrecio(a, dolar());
   if (precio) m.push(precio);
   return [...m, ...motivosDeTexto(textoDe(a))];
 }
 
-// ---------- Fotos ----------
-/** PNG o WebP con varios cuadros: el segundo puede mostrar cualquier cosa. */
-function animada(archivo: string): boolean {
-  if (/\.jpg$/.test(archivo)) return false;
-  try { const b = readFileSync(join(FOTOS_DIR, archivo)); return b.includes("acTL") || b.includes("ANIM"); } catch { return true; }
-}
-/** Huella de cómo se ve la foto (64 bits): aguanta que la hayan bajado del sitio y vuelto a subir. Sin sharp, solo detecta el archivo idéntico. */
-async function huella(archivo: string): Promise<string> {
-  let b: Buffer;
-  try { b = await readFile(join(FOTOS_DIR, archivo)); } catch { return ""; }
-  const s = await cargarSharp();
-  if (s) try {
-    const px = await s(b, { limitInputPixels: 40_000_000 }).rotate().flatten({ background: "#fff" }).greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
-    let bits = "";
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += px[y * 9 + x]! > px[y * 9 + x + 1]! ? "1" : "0";
-    const unos = bits.split("1").length - 1;
-    if (unos >= 8 && unos <= 56) return bits; // una foto lisa no dice nada
-  } catch { /* no se pudo leer: queda la del archivo */ }
-  return createHash("sha256").update(b).digest("hex");
-}
-async function huellasQueFaltan(): Promise<void> {
-  for (const f of db.prepare("SELECT DISTINCT archivo FROM fotos WHERE archivo NOT IN (SELECT archivo FROM foto_huellas) AND aviso_id IN (SELECT id FROM avisos WHERE ejemplo = 0)").all()) {
-    const h = await huella(String(f.archivo));
-    if (h) db.prepare("INSERT OR IGNORE INTO foto_huellas (archivo, huella) VALUES (?, ?)").run(String(f.archivo), h);
-  }
-}
-const iguales = (a: string, b: string): boolean => a === b || (a.length === 64 && b.length === 64 && /^[01]+$/.test(a + b) && [...a].filter((c, i) => c !== b[i]).length <= 4);
-function fotoRepetida(id: number, archivos: string[]): number {
-  const mias = archivos.map((x) => String(db.prepare("SELECT huella FROM foto_huellas WHERE archivo = ?").get(x)?.huella ?? "")).filter(Boolean);
-  const otras = db.prepare("SELECT f.aviso_id, h.huella FROM fotos f JOIN foto_huellas h ON h.archivo = f.archivo WHERE f.aviso_id <> ?").all(id);
-  return Number(otras.find((o) => mias.some((x) => iguales(x, String(o.huella))))?.aviso_id ?? 0);
-}
-
 // ---------- Telegram ----------
 /** La versión va en el botón: si el aviso cambió después del mensaje, no se publica algo que Felipe no vio. */
 const version = (id: number): string => (Date.parse(String(db.prepare("SELECT actualizado_en FROM avisos WHERE id = ?").get(id)?.actualizado_en ?? "")) || 0).toString(36);
+/** Con el texto ordenado, también vale solo el que vio: si la IA lo ordenó de nuevo, el botón viejo no lo publica. */
+const versionTexto = (a: AvisoAdmin, v: string): string => v + (Date.parse(a.mejora?.fecha ?? "") || 0).toString(36);
 export function botonesDe(id: number): Boton[] {
   const a = datos.obtenerAdmin(id);
   if (!a) return [];
@@ -289,12 +268,12 @@ export function botonesDe(id: number): Boton[] {
   if (a.estado !== "pendiente") return [];
   const p = a.mejora?.estado === "lista" ? a.mejora.propuesta : null, v = version(id);
   const original = (text: string) => ({ text, callback_data: `aviso:publicar:${id}:${v}` });
-  return p && textoSeguro(a, p) ? [{ text: "Publicar con el texto ordenado", callback_data: `aviso:prolijo:${id}:${v}` }, original("Publicar como lo mandó")] : [original("Publicar")];
+  return p && textoSeguro(a, p) ? [{ text: "Publicar", callback_data: `aviso:prolijo:${id}:${versionTexto(a, v)}` }, original("Publicar como lo mandó")] : [original("Publicar")];
 }
 
-/** Lo que hizo Felipe con un botón. Tocar dos veces no cambia nada. */
-export function accionBoton(dato: string): string {
-  const x = /^aviso:(publicar|prolijo|ocultar):([1-9]\d{0,14})(?::([0-9a-z]+))?$/.exec(dato);
+/** Lo que hizo Felipe con un botón. Tocar dos veces no cambia nada. En rojo, «Publicar» pregunta primero (`si-…` es la respuesta). */
+export function accionBoton(dato: string): string | { texto: string; botones: Boton[] } {
+  const x = /^aviso:((?:si-)?(?:publicar|prolijo)|ocultar):([1-9]\d{0,14})(?::([0-9a-z]+))?$/.exec(dato);
   if (!x) return "No entendí ese botón. Entrá al panel.";
   const id = Number(x[2]), a = datos.obtenerAdmin(id), link = `${SITE_URL || ""}/a/${id}`;
   if (!a) return `El aviso n.° ${id} ya no está.`;
@@ -306,14 +285,20 @@ export function accionBoton(dato: string): string {
   }
   if (a.estado === "publicado") return `El aviso n.° ${id} ya está publicado: ${link}`;
   if (a.estado !== "pendiente") return `El aviso n.° ${id} ya no está pendiente. Miralo en el panel.`;
-  if (x[3] !== version(id)) return `El aviso n.° ${id} cambió después de este mensaje. Revisalo en el panel.`;
+  const que = x[1]!.replace("si-", ""), v = version(id);
+  if (x[3] !== (que === "prolijo" ? versionTexto(a, v) : v)) return `El aviso n.° ${id} cambió después de este mensaje. Revisalo en el panel.`;
   if (!a.telefono) return `El aviso n.° ${id} no tiene WhatsApp. Cargáselo en el panel.`;
+  if (a.revision?.estado === "lista" && a.revision.color === "rojo" && !x[1]!.startsWith("si-"))
+    return { texto: `¿Publico igual el n.° ${id}, «${a.titulo}»? La revisión no lo publicaría:\n${principales(a.revision, a.fotos).map((m) => `• ${m}`).join("\n")}`, botones: [{ text: "Sí, publicarlo igual", callback_data: `aviso:si-${que}:${id}:${x[3]}` }] };
   try {
-    cerrar(id, () => publicar(a, x[1] === "prolijo"));
-    return `Publicado: ${link}`;
+    cerrar(id, () => publicar(a, que === "prolijo"));
   } catch (err) {
     return `No pude publicar el n.° ${id}: ${err instanceof Error ? err.message : "error"}`;
   }
+  // Ya salió: queda listo el mensaje para el dueño, con su link privado si nunca tuvo uno. Lo manda Felipe desde su WhatsApp.
+  let wa = "";
+  try { wa = linkWA(a.telefono, mensajePublicado(datos.obtenerAdmin(id)!, link, SITE_URL && !tuvoLink(id) ? crearLinkDueno(id) : "")); } catch { /* sin link: ya está publicado igual */ }
+  return wa ? { texto: `Publicado: ${link}`, botones: [{ text: "Avisarle al dueño por WhatsApp", url: wa }] } : `Publicado: ${link}`;
 }
 
 export function textoDecision(a: AvisoAdmin, decision: DecisionAuto["decision"], motivos: string[], conTextoIA: boolean, sitio: string): string {

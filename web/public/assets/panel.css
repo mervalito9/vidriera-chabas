@@ -485,20 +485,24 @@ input[type=password] { width: 100%; min-height: 52px; padding: 12px 14px; border
 .pn-av-preg { font-weight: 700; }
 @media (max-width: 600px) { .pn-caja.pn-avisar { padding: 18px 12px; } }
 
-/* Publicar solo */
-.ps { display: grid; gap: 14px; } .ps h2, .ps p { margin: 0; }
-.ps-modos { display: grid; gap: 8px; }
-.ps-modo { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--crema); cursor: pointer; }
-.ps-modo input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--terra-txt); }
-.ps-modo:has(input:checked) { box-shadow: inset 0 0 0 2px var(--terra-txt); }
-.ps-modo em { font-family: inherit; font-style: normal; font-size: 14px; color: var(--tinta-2); } .ps-modo small { display: block; font-size: 14px; color: var(--tinta-2); }
-.ps-tope input { width: 72px; min-height: 44px; margin: 0 4px; padding: 0 8px; font-size: 16px; text-align: center; border: 1.5px solid var(--tinta-2); border-radius: 10px; background: #fff; }
-.ps .pn-btn { justify-self: start; }
-.ps-seguro { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--terra-claro); } .ps-seguro div { display: flex; flex-wrap: wrap; gap: 8px; }
-.ps-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.ps-lista li { display: grid; gap: 2px; min-width: 0; font-size: 15px; } .ps-lista a { color: var(--tinta); font-weight: 600; overflow-wrap: anywhere; } .ps-lista small { font-size: 14px; color: var(--tinta-2); }
-.ps-mano { color: var(--terra-txt); } .ps-solo, .pn-pend-txt .ps-solo { color: var(--wa); }
-.pn-pend-txt .ps-porque { white-space: normal; color: var(--terra-txt); }
+/* Revisión automática (Revision.tsx) */
+.pn-pend-item { flex-wrap: wrap; } .pn-pend-item > .pn-pend-txt { flex: 1 1 180px; }
+.rv { flex: 1 1 100%; display: grid; gap: 8px; min-width: 0; padding: 12px 14px; border-radius: 14px; background: var(--crema); border-left: 6px solid var(--tinta-2); overflow-wrap: anywhere; }
+.rv p, .rv ul { margin: 0; } .rv ul { list-style: none; padding: 0; } .rv > .pn-btn, .rv details > .pn-btn { justify-self: start; min-height: 44px; }
+.rv-verde { border-color: #1F7A45; } .rv-amarillo { border-color: #C98A00; background: #FFF6DC; } .rv-rojo { border-color: #B3261E; background: #FCE9E6; }
+.rv-linea { display: flex; align-items: center; gap: 8px; font-size: 17px; } .rv i { font-style: normal; font-weight: 700; }
+.rv-linea i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; background: var(--tinta-2); font-size: 14px; }
+.rv-verde .rv-linea i { background: #1F7A45; } .rv-amarillo .rv-linea i { background: #8A5E00; } .rv-rojo .rv-linea i { background: #B3261E; }
+.rv .rv-motivos { display: grid; gap: 4px; padding-left: 18px; list-style: disc; font-size: 15px; }
+.rv-aviso { font-size: 14px; font-weight: 600; }
+.rv summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 15px; text-decoration: underline; cursor: pointer; }
+.rv-pasos, .rv-fotos, .rv-lista { display: grid; gap: 10px; } .rv details > * + * { margin-top: 10px; }
+.rv-pasos li, .rv-lista li { display: grid; gap: 2px; font-size: 15px; } .rv-pasos i { display: inline-block; width: 20px; } .rv-pasos small { padding-left: 20px; font-size: 14px; color: var(--tinta-2); }
+.rv-p-bien i { color: #1F7A45; } .rv-p-mirar i, .rv-p-no-se-pudo i, .rv-t-amarillo { color: #8A5E00; } .rv-p-problema i, .rv-t-rojo { color: #B3261E; } .rv-t-verde { color: #1F7A45; }
+.rv-fotos li { display: flex; gap: 10px; align-items: flex-start; } .rv-fotos a { flex: none; overflow: hidden; border-radius: 10px; } .rv-fotos img { display: block; width: 72px; height: 72px; object-fit: cover; }
+.rv-fotos small { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.rv-tapada { filter: blur(12px); }
+.rv-pagina { display: grid; gap: 12px; } .rv-pagina p, .rv-pagina h2 { margin: 0; } .rv-lista { list-style: none; margin: 0; padding: 0; } .rv-lista a { color: var(--tinta); font-weight: 600; } .rv-lista small { font-size: 14px; color: var(--tinta-2); }
 /* ---------- link y cambios de los dueños (Dueno.tsx) ---------- */
 .pn-tarea-vence { flex-wrap: wrap; }
 .pn-tarea-vence > .pn-tarea-acc { flex: 1 1 100%; }

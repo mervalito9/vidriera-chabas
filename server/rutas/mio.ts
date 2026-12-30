@@ -4,7 +4,7 @@ import { exigirAdmin } from "../auth.ts";
 import { sitioDe } from "../config.ts";
 import { obtenerAdmin } from "../db.ts";
 import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
-import { anularLinkDueno, avisoDeLlave, cambiarMio, crearLinkDueno, deshacerCambio, marcarListo, panelDuenos, verMiAviso } from "../mio.ts";
+import { anularLinkDueno, avisoDeLlave, cambiarMio, crearLinkDueno, deshacerCambio, marcarListo, mensajePublicado, panelDuenos, verMiAviso } from "../mio.ts";
 import { notificar } from "../notificar.ts";
 import { idDe, type Rutas } from "./comun.ts";
 
@@ -42,12 +42,12 @@ export const rutasMio: Rutas = async (p) => {
   if (!a2) return false;
   const id = idDe(a2);
   if (metodo === "POST") {
-    const { vence } = (await leerJson(req, MAX)) as { vence?: unknown };
+    const { vence, nuevo } = (await leerJson(req, MAX)) as { vence?: unknown; nuevo?: unknown };
     const url = crearLinkDueno(id, sitioDe(req));
     const a = obtenerAdmin(id)!;
     const nombre = a.nombre.trim().split(/\s+/)[0] ?? "";
     const sigue = a.operacion === "alquiler" ? "sigue en alquiler" : "sigue en venta";
-    const mensaje = `Hola${nombre ? ` ${nombre}` : ""}! Soy Felipe, de Vidriera Chabás. ${vence === true
+    const mensaje = nuevo === true ? mensajePublicado(a, `${sitioDe(req)}/a/${id}`, url) : `Hola${nombre ? ` ${nombre}` : ""}! Soy Felipe, de Vidriera Chabás. ${vence === true
       ? `Tu aviso «${a.titulo}» está por vencer. Si ${sigue}, renovalo desde este link. Si no, marcalo ahí mismo:`
       : `Con este link manejás vos tu aviso «${a.titulo}»: ves cuántos lo miraron, cambiás el precio o lo marcás ${a.operacion === "alquiler" ? "alquilado" : "vendido"}.`}\n${url}\nEs solo tuyo: no lo reenvíes, porque quien lo tenga puede cambiar el aviso.`;
     json(res, 201, { url, wa: linkWA(a.telefono, mensaje) });

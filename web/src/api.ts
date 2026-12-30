@@ -7,7 +7,7 @@ import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import type { Demanda } from "../../shared/demanda.ts";
 import { EJEMPLOS } from "../../shared/ejemplos.ts";
 import { DOLAR_VISTA_PREVIA, filtrarAvisos } from "../../shared/filtrar.ts";
-import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza, Autopublicar, ModoAuto, RespuestaPublicacion, EstadoPublicacion, EntregaLink, ComoSePublica, AccionDueno, MiAviso, PanelDuenos } from "../../shared/tipos.ts";
+import type { AvisoAdmin, AvisoPublico, Busqueda, BusquedaPublica, ErrorCampo, Estado, Filtros, ListaAvisos, NuevaBusqueda, NuevoAviso, RubroId, ResumenActividad, ResumenEstadisticas, SeBusca, Mejora, PedidoPorAvisar, EstadoCopias, PlanLimpieza, EstadoRevision, Revision, RespuestaPublicacion, EstadoPublicacion, EntregaLink, ComoSePublica, AccionDueno, MiAviso, PanelDuenos } from "../../shared/tipos.ts";
 
 export class ErrorApi extends Error {
   readonly status: number;
@@ -242,12 +242,13 @@ export const admin = {
   porAvisar: () => pedir<PedidoPorAvisar[]>("GET", "admin/por-avisar"),
   marcarAvisado: (id: number, avisos: number[], accion: "avisado" | "descartado") => pedir<{ ok: boolean }>("POST", `admin/por-avisar/${id}`, { avisos, accion }),
   duenos: () => pedir<PanelDuenos>("GET", "admin/dueno"),
-  crearLinkDueno: (id: number, vence: boolean) => pedir<{ url: string; wa: string }>("POST", `admin/dueno/${id}`, { vence }),
+  crearLinkDueno: (id: number, vence: boolean, nuevo = false) => pedir<{ url: string; wa: string }>("POST", `admin/dueno/${id}`, { vence, nuevo }),
   anularLinkDueno: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/dueno/${id}`),
   resolverDueno: (cambio: number, accion: "deshacer" | "listo") => pedir<{ ok: boolean }>("PATCH", `admin/dueno/${cambio}`, { accion }),
   borrarBusqueda: (id: number) => pedir<{ ok: boolean }>("DELETE", `admin/busquedas/${id}`),
-  autopublicar: () => pedir<Autopublicar>("GET", "admin/autopublicar"),
-  guardarAutopublicar: (c: { modo: ModoAuto; topeDia: number }) => pedir<unknown>("PUT", "admin/autopublicar", c),
+  estadoRevision: () => pedir<EstadoRevision>("GET", "admin/revision"),
+  revision: (id: number) => pedir<{ revision: Revision | null }>("GET", `admin/avisos/${id}/revision`),
+  revisarDeNuevo: (id: number) => pedir<{ revision: Revision | null }>("POST", `admin/avisos/${id}/revision`),
   copias: () => pedir<EstadoCopias>("GET", "admin/respaldo"),
   copiar: () => pedir<EstadoCopias>("POST", "admin/respaldo", {}),
   simularLimpieza: (r: string, t: string, p: string) => pedir<PlanLimpieza>("GET", `admin/respaldo/limpieza?rechazados=${r}&terminados=${t}&pedidos=${p}`),

@@ -55,6 +55,7 @@ export function aplicar(d: DatabaseSync, plan: PlanLimpieza, tope = TOPE_POR_DIA
       d.prepare("DELETE FROM fotos WHERE aviso_id = ?").run(id);
       d.prepare("DELETE FROM confirmaciones_wa WHERE aviso = ?").run(id);
       d.prepare("DELETE FROM verificaciones WHERE aviso = ?").run(id);
+      d.prepare("DELETE FROM revisiones WHERE aviso = ?").run(id);
       d.prepare("UPDATE autopub_decisiones SET original = '' WHERE aviso = ?").run(id);
       d.prepare("UPDATE avisos SET nombre = '', telefono = '', descripcion = '', zona = '', mejora = '', lat = NULL, lng = NULL WHERE id = ?").run(id);
     }

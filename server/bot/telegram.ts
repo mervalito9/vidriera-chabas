@@ -29,10 +29,15 @@ export interface UpdateTelegram {
   callback_query?: { id: string; from: { id: number }; data?: string; message?: MensajeTelegram };
 }
 
+/** Un botón hace algo (callback_data) o abre una página (url). */
+export interface BotonTelegram { text: string; callback_data?: string; url?: string }
+
 export interface TelegramApi {
   /** Pide mensajes nuevos y espera hasta `segundos` si no hay (long polling). */
   getUpdates(offset: number, segundos: number): Promise<UpdateTelegram[]>;
-  sendMessage(chatId: number, texto: string, pedido?: number, etiqueta?: string, botones?: { text: string; callback_data: string }[]): Promise<void>;
+  sendMessage(chatId: number, texto: string, pedido?: number, etiqueta?: string, botones?: BotonTelegram[]): Promise<void>;
+  /** Una foto con texto abajo (hasta 1024 caracteres) y botones. */
+  sendPhoto?(chatId: number, foto: Buffer, texto: string, botones?: BotonTelegram[]): Promise<void>;
   responderBoton?(id: string, texto: string): Promise<void>;
   /** Muestra «escribiendo…» unos segundos (opcional). */
   escribiendo?(chatId: number): Promise<void>;
@@ -45,14 +50,13 @@ const MAX_TEXTO = 4000; // Telegram acepta hasta 4096 caracteres por mensaje
 export function crearTelegram(token: string, f: typeof fetch = fetch): TelegramApi {
   const base = `https://api.telegram.org/bot${token}`;
 
-  async function llamar<T>(metodo: string, cuerpo: Record<string, unknown>, esperaMs = 15_000): Promise<T> {
+  async function llamar<T>(metodo: string, cuerpo: Record<string, unknown> | FormData, esperaMs = 15_000): Promise<T> {
     // Los errores nombran el método, nunca la URL: la URL lleva el token.
     let r: Response;
     try {
       r = await f(`${base}/${metodo}`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(cuerpo),
+        ...(cuerpo instanceof FormData ? { body: cuerpo } : { headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) }),
         signal: AbortSignal.timeout(esperaMs),
       });
     } catch {
@@ -72,6 +76,14 @@ export function crearTelegram(token: string, f: typeof fetch = fetch): TelegramA
     },
     async responderBoton(id, texto) {
       await llamar("answerCallbackQuery", { callback_query_id: id, text: texto });
+    },
+    async sendPhoto(chatId, foto, texto, botones) {
+      const f = new FormData();
+      f.set("chat_id", String(chatId));
+      f.set("caption", texto);
+      f.set("photo", new Blob([new Uint8Array(foto)], { type: "image/jpeg" }), "tapa.jpg");
+      if (botones?.length) f.set("reply_markup", JSON.stringify({ inline_keyboard: botones.map((b) => [b]) }));
+      await llamar("sendPhoto", f, 30_000);
     },
     async sendMessage(chatId, texto, pedido, etiqueta, botones) {
       for (let i = 0; i < texto.length || i === 0; i += MAX_TEXTO) {

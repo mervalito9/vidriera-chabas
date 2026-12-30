@@ -109,9 +109,13 @@ Los textos están en `shared/guias.ts` y las dibuja `server/guias.ts`. Cada dato
 
 > Términos y Privacidad son borradores: que los revise un abogado antes de lanzar.
 
-### Avisos que se publican solos
+### Revisión automática de los avisos
 
-`server/autopublicar.ts` (motor) y `server/filtroAuto.ts` (reglas). Viene apagado; el modo (`apagado`, `prueba`, `encendido`) y el tope por día se guardan en la base y se cambian en el panel. La persona manda un código por WhatsApp desde el número del aviso; el webhook lo recibe y, si no hay ninguna duda, el aviso sale. Si hay alguna, queda pendiente con el motivo. Para recibir alcanza con `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_WEBHOOK_VERIFY` (y `WA_VERIFICAR_NUMERO` si no es el WhatsApp del sitio). No manda ningún WhatsApp.
+`server/revision.ts` revisa cada aviso del formulario: datos y teléfono (`filtroAuto.ts`), fotos repetidas y calidad sin IA (`fotosRevision.ts`), qué se ve en cada foto (IA) y texto contra fotos (otra pregunta a la IA, que no ve la anterior). Da verde, amarillo o rojo y manda un solo Telegram con botones. **No publica, no rechaza y no borra.** Si algo no se pudo revisar, nunca es verde. Usa el proveedor, la clave y el modelo del asistente (`mejoras.ts`); `IA_TOPE_LLAMADAS` limita las llamadas por día (`gastoIA.ts`).
+
+### Avisos que se publican solos (apagado)
+
+`server/autopublicar.ts`. Solo existe si el servidor tiene `AUTOPUBLICAR=1`; el panel no lo puede prender. La persona manda un código por WhatsApp desde el número del aviso y, si no hay dudas y la revisión dio verde, sale solo. Para recibir alcanza con `WA_PHONE_ID`, `WA_APP_SECRET` y `WA_WEBHOOK_VERIFY`. No manda ningún WhatsApp. Antes de prenderlo hay que cambiar los textos legales, que dicen que decide una persona.
 
 ### Confirmación automática de avisos por WhatsApp
 

@@ -6,7 +6,7 @@ import { hace } from "../formato.ts";
 import { ir } from "../router.ts";
 import { Confirmar, mensajeError, type Accion } from "./comunes.tsx";
 
-export function LinkDueno({ a, vence = false, onCerrar }: { a: AvisoAdmin; vence?: boolean; onCerrar: () => void }) {
+export function LinkDueno({ a, vence = false, nuevo = false, onCerrar }: { a: AvisoAdmin; vence?: boolean; nuevo?: boolean; onCerrar: () => void }) {
   const caja = useRef<HTMLDialogElement>(null);
   const [previo, setPrevio] = useState<{ creado: string; usado: string | null } | null | "?">("?");
   const [link, setLink] = useState<{ url: string; wa: string } | null>(null);
@@ -17,13 +17,14 @@ export function LinkDueno({ a, vence = false, onCerrar }: { a: AvisoAdmin; vence
     admin.duenos().then((d) => setPrevio(d.links[a.id] ?? null), (e: unknown) => { setPrevio(null); setError(mensajeError(e)); });
   }, [a.id]);
   const probar = async (fn: () => Promise<void>) => { setError(""); try { await fn(); } catch (e) { setError(mensajeError(e)); } };
-  const crear = () => probar(async () => { setLink(await admin.crearLinkDueno(a.id, vence)); });
+  const crear = () => probar(async () => { setLink(await admin.crearLinkDueno(a.id, vence, nuevo)); });
   const anular = () => probar(async () => { await admin.anularLinkDueno(a.id); setPrevio(null); setLink(null); setAviso("Listo: ese link ya no anda."); });
   const copiar = async () => setAviso((await navigator.clipboard?.writeText(link?.url ?? "").then(() => true, () => false)) ? "Link copiado" : "No se pudo copiar");
   return (
     <dialog ref={caja} className="pn-dueno" onClose={onCerrar} aria-label="Link del dueño">
       <h2>Link del dueño</h2>
       <p><b>{a.titulo}</b></p>
+      {nuevo && <p>El mensaje le avisa que ya salió y le pasa su link.</p>}
       <p>Con su link, el dueño cambia el precio, lo marca reservado o {a.operacion === "alquiler" ? "alquilado" : "vendido"}, lo pausa y lo renueva. Te aviso cada cambio y lo podés deshacer.</p>
       {previo !== "?" && previo && !link && <p className="pn-gris">Ya tiene uno ({hace(previo.creado).toLowerCase()}{previo.usado ? `, lo abrió ${hace(previo.usado).toLowerCase()}` : ", todavía no lo abrió"}). Si hacés otro, el anterior deja de andar.</p>}
       {link ? (

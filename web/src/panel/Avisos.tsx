@@ -2,8 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RUBROS } from "../../../shared/config.ts";
 import { fmtFecha, soloDigitos } from "../../../shared/texto.ts";
-import type { AvisoAdmin, RubroId, DecisionAuto } from "../../../shared/tipos.ts";
-import { PorQue } from "./PublicarSolo.tsx";
+import type { AvisoAdmin, RubroId } from "../../../shared/tipos.ts";
 import { formatearTelefono, linkWA } from "../../../shared/whatsapp.ts";
 import { admin } from "../api.ts";
 import { mini, fotoSegura, precioTexto } from "../formato.ts";
@@ -11,6 +10,7 @@ import { ir } from "../router.ts";
 import { Confirmar, I, Ico, Titulo, diasHasta, type Accion } from "./comunes.tsx";
 import { LinkDueno } from "./Dueno.tsx";
 import { RedesDialogo } from "./Redes.tsx";
+import { Semaforo, taparTapa } from "./Revision.tsx";
 
 export type Vista = "publicado" | "reservado" | "vendido" | "rechazado";
 export type Orden = "nuevos" | "contactos" | "vence";
@@ -24,12 +24,6 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
   const [menu, setMenu] = useState<number | null>(null);
 
   const pend = avisos.filter((a) => a.estado === "pendiente");
-  // Por qué quedó a mano: la última decisión de «Publicar solo» sobre cada pendiente. Si no se puede saber, no se muestra nada.
-  const hayPend = pend.length > 0;
-  const [decisiones, setDecisiones] = useState<Map<number, DecisionAuto>>(new Map());
-  useEffect(() => {
-    if (hayPend) admin.autopublicar().then((x) => setDecisiones(new Map([...x.ultimas].sort((p, q) => Date.parse(p.cuando) - Date.parse(q.cuando)).map((d) => [d.id, d]))), () => {});
-  }, [avisos, hayPend]);
   const grupos: Record<Vista, AvisoAdmin[]> = {
     publicado: avisos.filter((a) => a.estado === "publicado"),
     reservado: avisos.filter((a) => a.estado === "publicado" && a.reservado),
@@ -71,12 +65,11 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
               const foto = fotoSegura(a.fotos[0] ?? "");
               return (
                 <div key={a.id} className="pn-pend-item">
-                  {foto ? <img src={mini(foto, 200)} loading="lazy" alt="" width={96} height={72} /> : <span className="pn-sinfoto grande">Sin foto</span>}
+                  {foto ? <img className={taparTapa(a) ? "rv-tapada" : undefined} src={mini(foto, 200)} loading="lazy" alt="" width={96} height={72} /> : <span className="pn-sinfoto grande">Sin foto</span>}
                   <div className="pn-pend-txt">
                     <b>{a.titulo}</b>
                     <span>{precioTexto(a)} · {a.pueblo} · {a.fotos.length} {a.fotos.length === 1 ? "foto" : "fotos"}</span>
                     <small>{a.nombre || "Sin nombre"} · {a.telefono ? formatearTelefono(a.telefono) : "sin WhatsApp"} · {fmtFecha(new Date(a.creadoEn))}</small>
-                    <PorQue a={a} d={decisiones.get(a.id)} />
                     {a.mejora?.estado === "lista" && a.mejora.propuesta && (
                       <span className="pn-chip pn-chip-mejora">✨ Ordenado{a.mejora.propuesta.faltan.length ? ` · falta ${a.mejora.propuesta.faltan.map((f) => f.que.toLowerCase()).join(", ")}` : ""}</span>
                     )}
@@ -85,15 +78,16 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
                       <a className="pn-chip pn-chip-mejora" target="_blank" rel="noopener noreferrer" href={linkWA(a.telefono, a.mejora.propuesta.mensajeDueno)}>✨ Pedirle por WhatsApp: {a.mejora.propuesta.faltan.map((f) => f.que.toLowerCase()).join(", ")}</a>
                     )}
                   </div>
+                  <Semaforo a={a} />
                   <div className="pn-pend-acc">
                     {a.mejora?.estado === "lista" ? (
                       <>
                         <a className="pn-btn pn-btn-ok" href={ir("admin", `editar-${a.id}`)}>Ver ordenado</a>
-                        <button type="button" className="pn-btn pn-btn-line" onClick={() => void accion(() => admin.cambiar(a.id, { estado: "publicado" }))}>Aprobar el original</button>
+                        <Aprobar a={a} texto="Aprobar el original" clase="pn-btn pn-btn-line" accion={accion} />
                       </>
                     ) : (
                       <>
-                        <button type="button" className="pn-btn pn-btn-ok" onClick={() => void accion(() => admin.cambiar(a.id, { estado: "publicado" }))}>Aprobar</button>
+                        <Aprobar a={a} texto="Aprobar" clase="pn-btn pn-btn-ok" accion={accion} />
                         <a className="pn-btn pn-btn-line" href={ir("admin", `editar-${a.id}`)}>Revisar</a>
                       </>
                     )}
@@ -156,6 +150,14 @@ export function Avisos({ avisos, accion }: { avisos: AvisoAdmin[]; accion: Accio
       )}
     </>
   );
+}
+
+/** En rojo pregunta antes de publicar. */
+function Aprobar({ a, texto, clase, accion }: { a: AvisoAdmin; texto: string; clase: string; accion: Accion }) {
+  const publicar = () => void accion(() => admin.cambiar(a.id, { estado: "publicado" }));
+  return a.revision?.estado === "lista" && a.revision.color === "rojo"
+    ? <Confirmar texto={texto} clase={clase} pregunta="¿Publicarlo igual?" onSi={publicar} />
+    : <button type="button" className={clase} onClick={publicar}>{texto}</button>;
 }
 
 function BarraSeleccion({ elegidos, vista, enLote, limpiar, negocios }: { elegidos: AvisoAdmin[]; vista: Vista; enLote: (fn: (a: AvisoAdmin) => Promise<unknown>) => void; limpiar: () => void; negocios: string[] }) {
