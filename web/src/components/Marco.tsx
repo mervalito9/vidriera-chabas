@@ -4,6 +4,8 @@ import { MEJORAS, NUEVO } from "../pruebas.ts";
 import { BarraAbajo, conBarraAbajo } from "./BarraAbajo.tsx";
 import { useRef, type ReactNode } from "react";
 import { hayPantallaAnterior, ir, navegar, salirDePantalla } from "../router.ts";
+import { useZona } from "../zona.ts";
+import { BarraZona } from "./BarraZona.tsx";
 import { Menu } from "./Menu.tsx";
 import { Novedades } from "./Novedades.tsx";
 
@@ -15,10 +17,14 @@ const NAV = [
   ["como-funciona", "Cómo funciona"],
 ] as const;
 
+/** Las pantallas con lista: ahí se pregunta de dónde es. En un aviso no: lo que vino a ver va primero. */
+const CON_ZONA = ["inicio", "buscar", "inmuebles", "vehiculos", "agro"];
+
 declare const __VISTA_PREVIA__: boolean;
 
 /** Encabezado, botón Volver y pie: lo que comparten todas las páginas. */
 export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjemplos: boolean; children: ReactNode }) {
+  const zona = useZona();
   const main = useRef<HTMLElement>(null);
   const esInicio = ruta === "inicio";
   const volver = () => {
@@ -58,6 +64,7 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
           </nav>
         )}
       </header>
+      {NUEVO && CON_ZONA.includes(ruta) && <BarraZona />}
       <main id="contenido" ref={main} tabIndex={-1}>
         {!esInicio && (
           <div className="wrap volver-row">
@@ -66,7 +73,7 @@ export function Marco({ ruta, soloEjemplos, children }: { ruta: string; soloEjem
         )}
         {children}
       </main>
-      <Novedades ruta={ruta} />
+      <Novedades key={zona} ruta={ruta} />
       <footer>
         <div className="wrap">
           <a href={ir("inicio")}><img src="assets/img/logo-horizontal-oscuro.svg" alt="Vidriera Chabás" width={178} height={38} /></a>

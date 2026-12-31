@@ -8,6 +8,7 @@ import { comparables, diferencia } from "../../../shared/parecidos.ts";
 import { formatearTelefono, linkAppWA } from "../../../shared/whatsapp.ts";
 import { datosVisibles } from "../../../shared/vacaciones.ts";
 import { alternarFavorito, useActividad } from "../actividad.ts";
+import { paraOtraZona } from "../zona.ts";
 import { hrefWA, useContactoFicha, type ContactoFicha } from "../contacto.ts";
 import { fotoSegura, mini, precioTexto, sufijo } from "../formato.ts";
 import { medirEvento } from "../medir.ts";
@@ -107,9 +108,10 @@ const DE_QUIEN: Record<AvisoPublico["quien"], string> = { dueno: "el dueño", ag
 
 function Escribir({ a, c, consejo }: { a: AvisoPublico; c: ContactoFicha; consejo: string }) {
   if (c.fase === "no-abrio" || c.fase === "volvio" || c.fase === "escribio") return <Despues a={a} c={c} consejo={consejo} />;
-  const ocupado = c.fase === "pidiendo" || c.fase === "abriendo";
+  const ocupado = c.fase === "pidiendo" || c.fase === "abriendo", otra = paraOtraZona(a);
   return (
     <>
+      {otra && <p className="zona-otra">Este aviso es para gente de {otra}.</p>}
       <button type="button" className="btn btn-wa" disabled={ocupado} onClick={() => void c.pedir()}>{ocupado ? "Abriendo WhatsApp…" : a.reservado ? "Escribile por si se cae" : "Consultar por WhatsApp"}</button>
       {c.error && <p className="err" role="alert">{c.error}</p>}
       {!a.reservado && (
@@ -221,7 +223,7 @@ function Barra({ a, c, caja }: { a: AvisoPublico; c: ContactoFicha; caja: RefObj
   const ocupado = c.fase === "pidiendo" || c.fase === "abriendo";
   return (
     <div className={`barra-wa${visible ? " visible" : ""}`} aria-hidden={!visible} inert={!visible}>
-      <span className="barra-wa-precio"><b>{precioTexto(a)}</b>{sufijo(a) && <small> {sufijo(a)}</small>}</span>
+      <span className="barra-wa-precio"><b>{precioTexto(a)}</b>{sufijo(a) && <small> {sufijo(a)}</small>}{paraOtraZona(a) && <><br /><small>Para gente de {paraOtraZona(a)}</small></>}</span>
       <button type="button" className="btn btn-wa" disabled={ocupado} onClick={() => void c.pedir()}>{ocupado ? "Abriendo…" : "Consultar"}</button>
     </div>
   );

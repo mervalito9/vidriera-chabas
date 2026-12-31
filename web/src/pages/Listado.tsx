@@ -5,6 +5,8 @@ import { ATAJOS, OTRO_PUEBLO, POR_PAGINA, PUEBLOS, RUBROS, lugarDe } from "../..
 import { fmtNum, plural, slug } from "../../../shared/texto.ts";
 import type { Filtros, ListaAvisos, RubroId } from "../../../shared/tipos.ts";
 import { listarAvisos, listarTodos } from "../api.ts";
+import { PUEBLOS_ROSARIO } from "../../../shared/zonas.ts";
+import { zonaActual } from "../zona.ts";
 import { FICHA_NUEVA } from "../pruebas.ts";
 import { NOVEDAD_MS } from "../../../shared/rotacion.ts";
 import { TarjetaB } from "./InicioB.tsx";
@@ -30,6 +32,9 @@ export function buscarDesdePortada(q: string): void {
   window.location.hash = "#buscar";
 }
 const OPCIONES_PUEBLO: readonly (readonly [string, string])[] = [["", "Todos"], ...PUEBLOS.map((p) => [p, p] as const), [OTRO_PUEBLO, "Otro"]];
+/** Los pueblos para filtrar, según de dónde es quien mira. */
+const opcionesPueblo = () => (zonaActual() === "rosario" ? [["", "Todos"] as const, ...PUEBLOS_ROSARIO.map((p) => [p, p] as const)] : OPCIONES_PUEBLO);
+const puebloValido = (p: string): string => (opcionesPueblo().some(([v]) => v === p) ? p : "");
 
 /** Para links que prometen «todos los de la zona». */
 export const olvidarPueblo = (): void => { puebloRecordado = ""; };
@@ -68,10 +73,10 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
   const [f, setF] = useState<Filtros>(() => {
     const q = textoInicial;
     textoInicial = "";
-    if (guardado) return guardado.f;
-    return { ...aplicarAtajo(rubro, atajo), pueblo: puebloRecordado, q };
+    if (guardado) return { ...guardado.f, pueblo: puebloValido(guardado.f.pueblo) };
+    return { ...aplicarAtajo(rubro, atajo), pueblo: puebloValido(puebloRecordado), q };
   });
-  const lugar = lugarDe(f.pueblo);
+  const lugar = !f.pueblo && zonaActual() === "rosario" ? "Rosario" : lugarDe(f.pueblo);
 
   const [qEscrito, setQEscrito] = useState(f.q);
   const [limite, setLimite] = useState(guardado?.limite ?? POR_PAGINA);
@@ -194,7 +199,7 @@ export function Listado({ rubro, atajo, pueblo }: { rubro: RubroId | ""; atajo: 
           <fieldset>
             <legend className="lbl">Pueblo</legend>
             <div className="hf-chips">
-              {OPCIONES_PUEBLO.map(([v, t]) => (
+              {opcionesPueblo().map(([v, t]) => (
                 <button key={t} type="button" className="chip" aria-pressed={f.pueblo === v} onClick={() => cambiar("pueblo", v)}>{t}</button>
               ))}
             </div>

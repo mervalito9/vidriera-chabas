@@ -16,6 +16,9 @@ import { NOVEDAD_MS, mezclar } from "../../../shared/rotacion.ts";
 import { slug } from "../../../shared/texto.ts";
 import { datosVisibles, enTemporada } from "../../../shared/vacaciones.ts";
 import { listaDeEntrada, listarAvisos, listarTodos, pedirDemanda, queEra, seBuscan } from "../api.ts";
+import { MINIMO_ROSARIO, propiosPrimero } from "../../../shared/zonas.ts";
+import { zonaActual } from "../zona.ts";
+import { PocosDeRosario } from "../components/BarraZona.tsx";
 import { Reintentar } from "../components/Reintentar.tsx";
 import { TiraAvisos } from "../components/TiraAvisos.tsx";
 import type { ReactNode } from "react";
@@ -336,7 +339,7 @@ function SinAlquileres() {
 function Renglon({ nuevos, falta }: { nuevos: number; falta: { tipo: string; vendido: boolean; operacion: string } | null }) {
   if (falta) return <p className="pb-renglon"><b>{falta.vendido ? `El del anuncio ya se ${falta.operacion === "alquiler" ? "alquiló" : "vendió"}.` : "El del anuncio ya no está."}</b> Primero van los parecidos.</p>;
   if (nuevos > 0) return <p className="pb-renglon"><b>{nuevos === 1 ? "1 aviso nuevo" : `${nuevos} avisos nuevos`}</b> desde tu última visita ({haceCuanto(new Date(VISITA_ANTERIOR).toISOString()) || "hace un tiempo"}).</p>;
-  return PRIMERA_VISITA ? <p className="pb-renglon">Chabás y la zona, <b>directo con quien publica</b>.</p> : null;
+  return PRIMERA_VISITA ? <p className="pb-renglon">{zonaActual() === "rosario" ? "Rosario" : "Chabás y la zona"}, <b>directo con quien publica</b>.</p> : null;
 }
 /** Hasta cuántos nuevos se le ponen primero a quien vuelve: con más, el orden dejaría de ser al azar. */
 const NUEVOS_ARRIBA = 6;
@@ -371,12 +374,12 @@ export function InicioB() {
   const falta = falto.estado === "listo" ? falto.datos : null;
   const desdeQueVino = useMemo(() => (VISITA_ANTERIOR ? reales.filter((a) => Date.parse(a.publicadoEn) > VISITA_ANTERIOR).sort((x, y) => y.publicadoEn.localeCompare(x.publicadoEn)).map((a) => a.id) : []), [datos]);
   const mezclados = useMemo(() => {
-    const l = mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS });
+    const zona = zonaActual(), l = propiosPrimero(mezclar(reales.filter(LAS_CATS.find((c) => c[0] === actual)![3]), semilla, ahora, { nuevosPrimero: MEJORAS }), zona);
     if (!NUEVO) return l;
     const guia = reales.find((a) => a.id === del.ids[0]) ?? falta;
     if (guia) return primeroLosDelAnuncio(l, del.ids, (a) => a.rubro === guia.rubro && a.operacion === guia.operacion && a.tipo === guia.tipo);
     const nuevos = desdeQueVino.slice(0, NUEVOS_ARRIBA);
-    return nuevos.length ? primeroLosDelAnuncio(l, nuevos, () => false) : l;
+    return nuevos.length ? propiosPrimero(primeroLosDelAnuncio(l, nuevos, () => false), zona) : l;
   }, [reales, actual, semilla, ahora, del, falta, desdeQueVino]);
   // En prueba: filtros de un toque debajo de las categorías (solo los que cambian algo).
   const rapidos = MEJORAS ? RAPIDOS.filter(([, , ok]) => { const n = mezclados.filter((a) => ok(a, dolar)).length; return n > 0 && n < mezclados.length; }) : [];
@@ -483,6 +486,7 @@ export function InicioB() {
           ) : <><h2 id="pb-titulo">{actual === "todos" ? "En la vidriera" : nombre}</h2>{datos && !datos.soloEjemplos && <span>{orden.length === 1 ? "1 aviso" : `${orden.length} avisos`}</span>}</>}
         </div>
         {NUEVO && datos && !datos.soloEjemplos && actual === "todos" && !elegido && !elDelAnuncio && <Renglon nuevos={desdeQueVino.length} falta={falta} />}
+        {datos && zonaActual() === "rosario" && (datos.deRosario ?? 0) < MINIMO_ROSARIO && <PocosDeRosario />}
         {lista.estado === "cargando" ? <Cargando /> : MEJORAS && lista.estado === "error" ? <Reintentar mensaje="No se pudieron cargar los avisos. Revisá la conexión." reintentar={lista.reintentar} /> : NUEVO && actual === "alquiler" && orden.length === 0 ? <SinAlquileres /> : orden.length === 0 ? <Vacio texto="Todavía no hay avisos." /> : <div className={MEJORAS ? "pb-grid pb-lista" : "pb-grid"}>{grilla}</div>}
         {faltan > 0 && <p className="pb-mas"><button type="button" className="btn btn-line" onClick={verMas}>Ver {Math.min(faltan, DE_A)} avisos más</button></p>}
         {datos && datos.total > reales.length && faltan === 0 && <p className="pb-mas"><a className="btn btn-line" href={ir("buscar")}>Ver los {datos.total} avisos</a></p>}

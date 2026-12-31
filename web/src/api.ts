@@ -2,6 +2,7 @@
 // pasa solo a "modo vista previa" con los avisos de ejemplo y publica por WhatsApp.
 import { BUSQUEDAS_INICIALES } from "../../shared/busquedasIniciales.ts";
 import { MEJORAS } from "./pruebas.ts";
+import { zonaActual, zonaElegida } from "./zona.ts";
 import { anioTemporada } from "../../shared/vacaciones.ts";
 import { DIAS_VIGENCIA } from "../../shared/config.ts";
 import type { Demanda } from "../../shared/demanda.ts";
@@ -124,10 +125,13 @@ if (datosWeb.lista) listadosRecientes.set(`avisos?${aQuery({}, 60, 0)}`, { hora:
 /** Para dibujar la portada en el primer intento, sin pasar por «cargando». */
 export const listaDeEntrada = (): ListaAvisos | null => {
   const g = listadosRecientes.get(`avisos?${aQuery({}, 60, 0)}`);
-  return datosWeb.lista && g && Date.now() - g.hora < VIGENCIA_LISTADO ? datosWeb.lista : null;
+  return datosWeb.lista && zonaActual() === "chabas" && g && Date.now() - g.hora < VIGENCIA_LISTADO ? datosWeb.lista : null;
 };
 
 export async function listarAvisos(f: Partial<Filtros>, limite: number, desde = 0): Promise<ListaAvisos> {
+  // La zona de quien mira viaja en cada pedido; Chabás es lo que el servidor da si no se le dice nada.
+  const zona = f.zona ?? zonaActual();
+  f = { ...f, zona: zona === "rosario" ? zona : undefined };
   if (await conServidor()) {
     const consulta = `avisos?${aQuery(f, limite, desde)}${MEJORAS && f.q ? "&b2=1" : ""}`;
     const guardado = listadosRecientes.get(consulta);
@@ -176,7 +180,7 @@ export async function queEra(id: number): Promise<QueEra | null> {
 }
 
 /** Pide al backend el link de WhatsApp del dueño (el teléfono nunca viene en la lista). */
-export const linkContacto = (id: number, pregunta = "", de = "") => pedir<{ url: string }>("POST", `avisos/${id}/contacto${de ? `?de=${encodeURIComponent(de)}` : ""}`, { p: pregunta });
+export const linkContacto = (id: number, pregunta = "", de = "") => pedir<{ url: string }>("POST", `avisos/${id}/contacto${de ? `?de=${encodeURIComponent(de)}` : ""}`, { p: pregunta, z: zonaElegida() || undefined });
 
 export async function publicar(a: NuevoAviso, equipo = ""): Promise<RespuestaPublicacion> {
   if (!(await conServidor())) throw new SinServidor();

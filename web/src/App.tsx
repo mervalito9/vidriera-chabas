@@ -3,6 +3,7 @@ import { CLAVE_MATERIAL, PUEBLOS, RUBROS } from "../../shared/config.ts";
 import { slug } from "../../shared/texto.ts";
 import type { RubroId } from "../../shared/tipos.ts";
 import { listarAvisos } from "./api.ts";
+import { useZona } from "./zona.ts";
 import { ConfirmarPorLink, LinkDeFelipe, RetomarAviso } from "./components/ConfirmarAviso.tsx";
 import { Marco } from "./components/Marco.tsx";
 import { SeBuscanPagina } from "./components/SeBuscan.tsx";
@@ -85,7 +86,7 @@ const claveDePantalla = ({ nombre, param }: Ruta): string =>
   nombre === "admin" ? "admin" : Object.hasOwn(RUBROS, nombre) || nombre === "buscar" ? nombre : `${nombre}--${param}`;
 
 export function App() {
-  const ruta = useRuta();
+  const ruta = useRuta(), zona = useZona();
   const [soloEjemplos, setSoloEjemplos] = useState(false);
   useEffect(() => medirPagina(ruta.nombre, ruta.param), [ruta.nombre, ruta.param]);
   useEffect(() => {
@@ -112,7 +113,7 @@ export function App() {
     <Marco ruta={ruta.nombre} soloEjemplos={soloEjemplos}>
       {/* Cada pantalla nueva entra con un fundido corto (la clave cambia → se vuelve a animar).
           Un listado mantiene su clave al cambiar de atajo, para no perder los filtros. */}
-      <div className="pantalla" key={claveDePantalla(ruta)}>
+      <div className="pantalla" key={`${claveDePantalla(ruta)}${zona}`}>
         {ruta.nombre === "inicio" && <RetomarAviso enPortada />}
         <Pagina ruta={ruta} />
       </div>

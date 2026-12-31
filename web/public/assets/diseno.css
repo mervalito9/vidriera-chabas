@@ -209,3 +209,11 @@ footer img { margin-left: -7px; }
   .v2 .tn-grande .tn-ver { background: var(--tinta); color: var(--crema); font-size: 1rem; }
 }
 @media (max-width: 339px) { .v2 .tn-pie { padding-inline: 6px; gap: 4px; } .v2 .tn-wa { width: 40px; } .v2 .tn-ver { font-size: .8rem !important; } }
+/* Zona de quien mira */
+.v2 .zona-barra { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 2px 8px; background: var(--crema); border-bottom: 1px solid #CFC6B4; font-size: .86rem; }
+.v2 .zona-barra button { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--tinta); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.v2 .zona-barra button[aria-pressed=true] { color: var(--oliva); text-decoration-thickness: 3px; }
+@media (max-width: 359px) { .v2 .zona-barra { font-size: .8rem; gap: 0; } .v2 .zona-barra button { padding: 0 6px; } }
+.v2 .zona-pocos { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #CFC6B4; border-radius: 12px; background: #fff; }
+.v2 .zona-pocos p { margin: 0; } .v2 .zona-pocos p + p { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.v2 .zona-otra { margin: 0 0 8px; padding: 8px 12px; border-left: 4px solid var(--terra); background: #fff; }
