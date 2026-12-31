@@ -17,6 +17,7 @@ import { limpiarCalendario, type Calendario } from "../shared/vacaciones.ts";
 import { DIAS_PEDIDO, avisosPara } from "../shared/coincidencias.ts";
 import { contarDemanda, type Demanda } from "../shared/demanda.ts";
 import { enPesos as aPesos } from "../shared/filtrar.ts";
+import { propiosPrimero, seVeEn, zonaDePueblo } from "../shared/zonas.ts";
 import { dolar } from "./dolar.ts";
 
 export const DATA_DIR = process.env.DATA_DIR ?? join(process.cwd(), "datos");
@@ -110,6 +111,7 @@ for (const [col, def] of [
   ["usuario_id", "INTEGER REFERENCES usuarios(id) ON DELETE SET NULL"],
   ["mejora", "TEXT NOT NULL DEFAULT ''"],
   ["pausado", "INTEGER NOT NULL DEFAULT 0"], // lo pausó el dueño desde su link privado (mio.ts): publicado, pero no se ve
+  ["alcance", "TEXT NOT NULL DEFAULT 'zona'"], // «zona» o «todas»: quién lo ve en las listas (shared/zonas.ts)
   ["primera_publicacion", "TEXT"], // no cambia al renovar: para medir los primeros 7 días de cada aviso
 ] as const) {
   const hay = (db.prepare("PRAGMA table_info(avisos)").all() as { name: string }[]).some((c) => c.name === col);
@@ -280,6 +282,7 @@ function aPublico(f: Fila): AvisoPublico {
     precio,
     moneda: f.moneda === "ARS" ? "ARS" : "USD",
     pueblo: str(f.pueblo),
+    alcance: f.alcance === "todas" ? "todas" : "zona",
     anunciante: str(f.anunciante),
     quien: quienDe(str(f.quien)),
     publica: nombrePublico(str(f.quien), str(f.anunciante), str(f.nombre)),
@@ -420,6 +423,9 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
     : "destacado DESC, publicado_en DESC, id DESC";
 
   let filas = db.prepare(`SELECT * FROM avisos WHERE ${where.join(" AND ")} ORDER BY ${orden}`).all(...args) as Fila[];
+  // La zona se mira acá y no en SQL: un pueblo escrito a mano («rosario», «perez») también cuenta.
+  const zona = filtros.zona ?? "chabas", deLaZona = (f: Fila): boolean => seVeEn({ pueblo: str(f.pueblo), rubro: str(f.rubro), alcance: str(f.alcance) }, zona);
+  filas = filas.filter(deLaZona);
   // Búsqueda por palabras sin tildes (se hace acá para no depender de extensiones de SQLite)
   if (filtros.buscar2) {
     // Buscador nuevo (en prueba): sinónimos, plurales, palabras vacías, venta/alquiler y categoría.
@@ -434,14 +440,17 @@ export function listarPublicos(filtros: Filtros, limite: number, desde: number):
       });
     }
   }
+  if (!filtros.orden) filas = propiosPrimero(filas as (Fila & { pueblo: string })[], zona);
+  let deRosario = 0;
   const conteo = { inmuebles: 0, vehiculos: 0, agro: 0, vacaciones: 0, usados: 0 } as Record<RubroId, number>;
   if (reales) {
-    for (const f of db.prepare(`SELECT rubro, COUNT(*) AS n FROM avisos WHERE ${VIGENTE} AND ejemplo = 0 GROUP BY rubro`).all() as Fila[]) {
+    for (const f of db.prepare(`SELECT rubro, pueblo, alcance FROM avisos WHERE ${VIGENTE} AND ejemplo = 0`).all() as Fila[]) {
       const r = str(f.rubro) as RubroId;
-      if (r in RUBROS) conteo[r] = num(f.n);
+      if (r in RUBROS && deLaZona(f)) conteo[r]++;
+      if (r !== "usados" && r !== "vacaciones" && zonaDePueblo(str(f.pueblo)) === "rosario") deRosario++;
     }
   }
-  return { avisos: filas.slice(desde, desde + limite).map(aPublico), total: filas.length, soloEjemplos: !reales, conteo, dolar: usd };
+  return { avisos: filas.slice(desde, desde + limite).map(aPublico), total: filas.length, soloEjemplos: !reales, conteo, dolar: usd, deRosario };
 }
 
 /** Un aviso publicado y vigente, como lo ve un visitante (sin teléfono). Las visitas se cuentan aparte (estad.ts). */
@@ -481,13 +490,13 @@ export function crearAviso(a: NuevoAviso, archivos: string[], opciones: { confir
   db.exec("BEGIN");
   try {
     const r = db
-      .prepare(`INSERT INTO avisos (estado, rubro, tipo, operacion, titulo, precio, moneda, pueblo, anunciante, zona, descripcion, datos, permuta, financia, nombre, telefono, ejemplo, publicado_en, condiciones, lat, lng, quien, foco, calendario)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .prepare(`INSERT INTO avisos (estado, rubro, tipo, operacion, titulo, precio, moneda, pueblo, anunciante, zona, descripcion, datos, permuta, financia, nombre, telefono, ejemplo, publicado_en, condiciones, lat, lng, quien, foco, calendario, alcance)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(
         opciones.estado, a.rubro, a.tipo, a.operacion, a.titulo, a.precio, a.moneda, a.pueblo, a.anunciante, a.zona, a.descripcion, JSON.stringify(a.datos),
         a.permuta ? 1 : 0, a.financia ? 1 : 0, a.nombre, a.telefono, opciones.ejemplo ? 1 : 0,
         opciones.estado === "publicado" ? (opciones.publicadoEn ?? new Date().toISOString()) : null,
-        a.condiciones ? JSON.stringify(a.condiciones) : "", a.lat, a.lng, a.quien, textoFoco(a.foco), textoCalendario(a.calendario),
+        a.condiciones ? JSON.stringify(a.condiciones) : "", a.lat, a.lng, a.quien, textoFoco(a.foco), textoCalendario(a.calendario), a.alcance ?? "zona",
       );
     const id = Number(r.lastInsertRowid);
     if (opciones.confirmarWA) encolarConfirmacion(db,id,a.telefono);
@@ -581,8 +590,8 @@ export function editarAviso(id: number, a: NuevoAviso, archivosFinal: string[]):
   try {
     db.prepare(
       `UPDATE avisos SET rubro = ?, tipo = ?, operacion = ?, titulo = ?, precio = ?, moneda = ?, pueblo = ?, anunciante = ?, zona = ?, descripcion = ?, datos = ?,
-         permuta = ?, financia = ?, nombre = ?, telefono = ?, condiciones = ?, lat = ?, lng = ?, quien = ?, foco = ?, calendario = ?, actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
-    ).run(a.rubro, a.tipo, a.operacion, a.titulo, a.precio, a.moneda, a.pueblo, a.anunciante, a.zona, a.descripcion, JSON.stringify(a.datos), a.permuta ? 1 : 0, a.financia ? 1 : 0, a.nombre, a.telefono, a.condiciones ? JSON.stringify(a.condiciones) : "", a.lat, a.lng, a.quien, a.foco === undefined ? textoFoco(actual.foco) : textoFoco(a.foco), a.calendario === undefined ? textoCalendario(actual.calendario) : textoCalendario(a.calendario), id);
+         permuta = ?, financia = ?, nombre = ?, telefono = ?, condiciones = ?, lat = ?, lng = ?, quien = ?, foco = ?, calendario = ?, alcance = ?, actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`,
+    ).run(a.rubro, a.tipo, a.operacion, a.titulo, a.precio, a.moneda, a.pueblo, a.anunciante, a.zona, a.descripcion, JSON.stringify(a.datos), a.permuta ? 1 : 0, a.financia ? 1 : 0, a.nombre, a.telefono, a.condiciones ? JSON.stringify(a.condiciones) : "", a.lat, a.lng, a.quien, a.foco === undefined ? textoFoco(actual.foco) : textoFoco(a.foco), a.calendario === undefined ? textoCalendario(actual.calendario) : textoCalendario(a.calendario), a.alcance ?? actual.alcance ?? "zona", id);
     if (numeroWA(actual.telefono) !== numeroWA(a.telefono) && actual.confirmacionWA) {
       db.prepare("UPDATE confirmaciones_wa SET estado='contacto modificado: revisar', referencia=lower(hex(randomblob(16))), mensaje=NULL WHERE aviso=?").run(id);
     }

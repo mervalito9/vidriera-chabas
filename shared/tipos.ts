@@ -1,5 +1,6 @@
 // Tipos compartidos entre el backend (server/) y la web (web/).
 // Solo sintaxis "borrable" de TypeScript: Node 24 los ejecuta sin compilar.
+import type { Alcance, ZonaId } from "./zonas.ts";
 import type { CondicionesAlquiler } from "./alquiler.ts";
 import type { Calendario } from "./vacaciones.ts";
 
@@ -18,6 +19,8 @@ export interface Foco {
 }
 
 export interface AvisoPublico {
+  /** Quién lo ve en las listas (shared/zonas.ts) */
+  alcance?: Alcance;
   id: number;
   rubro: RubroId;
   tipo: string;
@@ -242,6 +245,8 @@ export interface ListaAvisos {
   conteo: Record<RubroId, number>;
   /** pesos por dólar con que se comparan precios en USD y en $ (al ordenar o filtrar por precio) */
   dolar: number;
+  /** cuántos avisos reales publicados son de la zona Rosario (para ofrecerla o no) */
+  deRosario?: number;
 }
 
 /** Datos que manda el formulario de publicar (y el panel al cargar un aviso). */
@@ -276,6 +281,8 @@ export interface NuevoAviso {
   foco?: Foco | null;
   /** Vacaciones: días ocupados (opcional; sin esto, se deja como estaba). */
   calendario?: Calendario | null;
+  /** Quién lo ve en las listas (shared/zonas.ts). Sin esto, queda como estaba («zona» si es nuevo). */
+  alcance?: Alcance;
 }
 
 export interface NuevaBusqueda {
@@ -333,6 +340,8 @@ export interface Filtros {
   orden: "" | "barato" | "caro";
   /** Buscador nuevo (sinónimos, plurales, venta/alquiler). En prueba: solo lo pide quien entró con ?mejoras-p3=1. */
   buscar2?: boolean;
+  /** De qué zona es quien mira (shared/zonas.ts). Sin esto, Chabás. */
+  zona?: ZonaId;
 }
 
 export interface Rubro {

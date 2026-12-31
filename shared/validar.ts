@@ -5,6 +5,7 @@ import { limpiarCondiciones } from "./alquiler.ts";
 import { RUBROS, LIMITES, PUEBLOS, OTRO_PUEBLO } from "./config.ts";
 import type { BusquedaPublica, ErrorCampo, Foco, NuevaBusqueda, NuevoAviso, RubroId } from "./tipos.ts";
 import { recortar, slug, soloDigitos } from "./texto.ts";
+import { PUEBLOS_ROSARIO } from "./zonas.ts";
 import { telefonoArgentino } from "./whatsapp.ts";
 
 const MSG_TELEFONO = "Escribí tu WhatsApp con código de área, por ejemplo 3464 40-1234.";
@@ -17,7 +18,7 @@ const msgTelefono = (t: unknown): string => {
 /** Pueblo de un aviso: si coincide con uno de la lista (aunque esté escrito sin tilde), queda con el nombre de la lista. */
 export function normalizarPueblo(texto: unknown): string {
   const t = recortar(texto, 40);
-  return PUEBLOS.find((p) => slug(p) === slug(t)) ?? t;
+  return [...PUEBLOS, ...PUEBLOS_ROSARIO].find((p) => slug(p) === slug(t)) ?? t;
 }
 
 const esObjeto = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -91,7 +92,7 @@ export function validarAviso(entrada: unknown, opciones: { exigirFotos: boolean 
   return {
     ok: errores.length === 0,
     errores,
-    valor: { rubro: (rubro || "inmuebles") as RubroId, tipo, operacion, titulo, precio, moneda, pueblo, anunciante, quien, zona, descripcion, datos, permuta: e.permuta === true, financia: e.financia === true, nombre, telefono, fotos, condiciones, lat, lng, ...(foco !== undefined ? { foco } : {}), ...(calendario !== undefined ? { calendario } : {}) },
+    valor: { rubro: (rubro || "inmuebles") as RubroId, tipo, operacion, titulo, precio, moneda, pueblo, anunciante, quien, zona, descripcion, datos, permuta: e.permuta === true, financia: e.financia === true, nombre, telefono, fotos, condiciones, lat, lng, ...(foco !== undefined ? { foco } : {}), ...(calendario !== undefined ? { calendario } : {}), ...(e.alcance === "zona" || e.alcance === "todas" ? { alcance: e.alcance } : {}) },
   };
 }
 

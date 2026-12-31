@@ -13,6 +13,7 @@ import type { AvisoPublico, ListaAvisos } from "../shared/tipos.ts";
 import { datosVisibles, sufijoPrecio } from "../shared/vacaciones.ts";
 import { linkWA } from "../shared/whatsapp.ts";
 import { BING_VERIFICACION, GOOGLE_VERIFICACION, WEB_DIR, sitioDe } from "./config.ts";
+import { seVeEn } from "../shared/zonas.ts";
 import * as datos from "./db.ts";
 import { esAdmin } from "./auth.ts";
 import { esRobot, registrarPagina } from "./estad.ts";
@@ -108,7 +109,8 @@ function tarjetaMini(a: AvisoPublico, liviana = false): string {
 export function paginaAviso(req: IncomingMessage, res: ServerResponse, id: number): void {
   const sitio = sitioDe(req), a = datos.obtenerPublico(id);
   if (!a) return avisoQueNoEsta(res, sitio, id);
-  const cat = categoriaDeAviso(a);
+  // Un aviso que es solo para la otra zona no está en las páginas de categoría de Chabás: sin link a una que no existe.
+  const cat = seVeEn(a, "chabas") ? categoriaDeAviso(a) : null;
   const suf = sufijoPrecio(a), op = a.rubro === "vacaciones" ? "Alquiler temporario" : a.operacion === "alquiler" ? "Alquiler" : "Venta";
   // El pueblo y el precio en el título: es lo que la gente escribe y lo que hace tocar el resultado.
   const titulo = tituloAviso(a, precioTexto(a));

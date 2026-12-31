@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { OTRO_PUEBLO, PUEBLOS, RUBROS } from "../../shared/config.ts";
 import { recortar, soloDigitos } from "../../shared/texto.ts";
 import type { Filtros, RubroId } from "../../shared/tipos.ts";
+import { PUEBLOS_ROSARIO } from "../../shared/zonas.ts";
 import { ErrorHttp } from "../http.ts";
 
 /** Un pedido a la API ya desarmado: /api/<recurso>/<a1>/<a2>/… */
@@ -35,7 +36,7 @@ export function filtrosDe(q: URLSearchParams): Filtros {
   const pueblo = q.get("pueblo") ?? "";
   return {
     rubro: rubro in RUBROS ? (rubro as RubroId) : "",
-    pueblo: pueblo === OTRO_PUEBLO || PUEBLOS.includes(pueblo) ? pueblo : "",
+    pueblo: pueblo === OTRO_PUEBLO || PUEBLOS.includes(pueblo) || PUEBLOS_ROSARIO.includes(pueblo) ? pueblo : "",
     q: recortar(q.get("q"), 60),
     tipo: recortar(q.get("tipo"), 40),
     op: op === "venta" || op === "alquiler" ? op : "",
@@ -45,6 +46,7 @@ export function filtrosDe(q: URLSearchParams): Filtros {
     financia: q.get("financia") === "1",
     orden: orden === "barato" || orden === "caro" ? orden : "",
     buscar2: q.get("b2") === "1",
+    zona: q.get("zona") === "rosario" ? "rosario" : "chabas",
   };
 }
 

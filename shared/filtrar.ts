@@ -3,6 +3,7 @@ import { OTRO_PUEBLO, PUEBLOS } from "./config.ts";
 import type { AvisoPublico, Filtros } from "./tipos.ts";
 import { buscarEn, textoBuscable } from "./buscar.ts";
 import { slug } from "./texto.ts";
+import { propiosPrimero, seVeEn } from "./zonas.ts";
 
 /** Pesos por dólar que usa la vista previa (el servidor usa el oficial del día, ver server/dolar.ts). */
 export const DOLAR_VISTA_PREVIA = 1550;
@@ -15,7 +16,9 @@ export function filtrarAvisos(avisos: AvisoPublico[], f: Filtros, dolar = DOLAR_
   // El buscador nuevo solo con buscar2 (en prueba); si no, el de siempre: cada palabra en cualquier parte.
   const palabras = f.buscar2 ? [] : slug(f.q).split("-").filter(Boolean);
   const max = Number(f.max) * (f.moneda === "USD" ? dolar : 1);
+  const zona = f.zona ?? "chabas";
   let res = avisos.filter((a) => {
+    if (!seVeEn(a, zona)) return false;
     if (f.rubro && a.rubro !== f.rubro) return false;
     if (f.pueblo === OTRO_PUEBLO ? PUEBLOS.includes(a.pueblo) : f.pueblo && a.pueblo !== f.pueblo) return false;
     if (f.tipo && a.tipo !== f.tipo) return false;
@@ -39,6 +42,6 @@ export function filtrarAvisos(avisos: AvisoPublico[], f: Filtros, dolar = DOLAR_
       if (px === null || py === null) return (px === null ? 1 : 0) - (py === null ? 1 : 0);
       return f.orden === "barato" ? px - py : py - px;
     });
-  }
+  } else res = propiosPrimero(res, zona);
   return res;
 }

@@ -17,6 +17,7 @@ import { ErrorHttp, crearLimitador, json, leerJson } from "../http.ts";
 import { guardarFotos } from "../imagenes.ts";
 import "../mejoras.ts"; // conecta lo que pasa al confirmar el número
 import { notificar } from "../notificar.ts";
+import { ZONAS, esZona } from "../../shared/zonas.ts";
 import { filtrosDe, idDe, type Rutas } from "./comun.ts";
 
 const limiteContacto = crearLimitador(30, 10 * 60_000);
@@ -25,10 +26,10 @@ const limiteSeguimiento = crearLimitador(1500, 10 * 60_000); // varios vecinos p
 const limiteBusqueda = crearLimitador(10, 60 * 60_000);
 
 /** El mensaje que le llega al vendedor: qué aviso es (con precio y link, por si tiene varios) y una pregunta concreta. */
-function mensajeContacto(titulo: string, a: AvisoPublico | null, clave: string, link: string): string {
+function mensajeContacto(titulo: string, a: AvisoPublico | null, clave: string, link: string, zona?: unknown): string {
   const precio = a?.precio ? ` (${a.moneda === "ARS" ? "$" : "USD"} ${fmtNum(a.precio)})` : "";
   const pregunta = (Object.hasOwn(PREGUNTAS, clave) && PREGUNTAS[clave as Pregunta][1]) || (a?.reservado ? "Vi que está reservado: si se cae, ¿me avisás?" : "¿Sigue disponible?");
-  return `Hola! Vi tu aviso «${titulo}»${precio} en Vidriera Chabás. ${pregunta}\n${link}`;
+  return `Hola! Vi tu aviso «${titulo}»${precio} en Vidriera Chabás. ${pregunta}${esZona(zona) ? ` ${ZONAS[zona].soy}` : ""}\n${link}`;
 }
 
 let subidasEnCurso = 0;
@@ -83,8 +84,8 @@ export const rutasPublicas: Rutas = async ({ req, res, url, metodo, ip, recurso,
       if (!c) throw new ErrorHttp(404, "Este aviso no se puede contactar.");
       // Contar no puede frenar la consulta: si la base falla, el visitante igual recibe el WhatsApp.
       try { if (!esAdmin(req) && !estad.esRobot(req) && estad.registrarContacto(req, id, limpiarMarca((url.searchParams.get("de") ?? "").slice(0, 60)))) datos.sumarContacto(id); } catch (e) { console.error("contar contacto:", e instanceof Error ? e.message : e); }
-      const cuerpo = (await leerJson(req, 200).catch(() => null)) as { p?: unknown } | null;
-      json(res, 200, { url: linkWA(c.telefono, mensajeContacto(c.titulo, datos.obtenerPublico(id), typeof cuerpo?.p === "string" ? cuerpo.p : "", `${sitioDe(req)}/a/${id}`)) });
+      const cuerpo = (await leerJson(req, 200).catch(() => null)) as { p?: unknown; z?: unknown } | null;
+      json(res, 200, { url: linkWA(c.telefono, mensajeContacto(c.titulo, datos.obtenerPublico(id), typeof cuerpo?.p === "string" ? cuerpo.p : "", `${sitioDe(req)}/a/${id}`, cuerpo?.z)) });
       return true;
     }
   }
