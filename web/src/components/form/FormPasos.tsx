@@ -3,7 +3,7 @@
 // sigue en el panel). El «atrás» del celular vuelve al paso anterior.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { renglonesCondiciones } from "../../../../shared/alquiler.ts";
-import { DESTINOS, LIMITES, OTRO_PUEBLO, PUEBLOS, WA_NUMERO } from "../../../../shared/config.ts";
+import { DESTINOS, LIMITES, OTRO_PUEBLO, WA_NUMERO } from "../../../../shared/config.ts";
 import { CAMPOS_GUIADOS, escribirGuiado, leerGuiados, type CampoGuiado } from "../../../../shared/datosGuiados.ts";
 import { claveDemanda, type ClaveDemanda, type Demanda } from "../../../../shared/demanda.ts";
 import { fmtNum, soloDigitos, tieneTelefono } from "../../../../shared/texto.ts";
@@ -19,13 +19,14 @@ import { IconoRubro } from "../Iconos.tsx";
 import { Tarjeta } from "../Tarjeta.tsx";
 import { CampoPrecio } from "./CampoPrecio.tsx";
 import { CondicionesAlquiler } from "./CondicionesAlquiler.tsx";
+import { Alcance, pueblosParaElegir } from "./Alcance.tsx";
 import { ElegirFotos } from "./ElegirFotos.tsx";
 import {
   OPCIONES, PASOS, anioDelTitulo, conTitulo, elegir, escribeTitulo, faltaEn, fichaDe, fraseDemanda, guiaFotos, mensajeParaFelipe, opcionDe,
   pasoDe, primerPaso, quienes, revisar, sugerencias, telefonoCompleto, tituloSugerido, vistaDelAviso, type OpcionId,
 } from "./asistente.ts";
 import { sinEnter } from "./FormAviso.tsx";
-import { NO_VIVIENDA, listaDatos, type ValoresForm } from "./valores.ts";
+import { NO_VIVIENDA, listaDatos, puebloElegido, type ValoresForm } from "./valores.ts";
 
 interface Props {
   valores: ValoresForm;
@@ -298,10 +299,11 @@ function Donde({ v, poner, error }: { v: ValoresForm; poner: (c: Partial<Valores
     </div>
   );
   return (
+    <>
     <fieldset className="donde">
       <legend id="puebloL">¿Dónde está?</legend>
       <div className="pueblo-pick" role="radiogroup" aria-labelledby="puebloL">
-        {[...PUEBLOS, OTRO_PUEBLO].map((p, i) => (
+        {pueblosParaElegir().map((p, i) => (
           <label key={p}><input type="radio" name="pueblo" id={i === 0 ? "f-pueblo" : undefined} checked={v.pueblo === p} onChange={() => poner({ pueblo: p })} /><span>{p === OTRO_PUEBLO ? "Otro" : p}</span></label>
         ))}
       </div>
@@ -313,6 +315,8 @@ function Donde({ v, poner, error }: { v: ValoresForm; poner: (c: Partial<Valores
       )}
       <Err msg={error} />
     </fieldset>
+    <Alcance valor={v.alcance} pueblo={puebloElegido(v)} onCambio={(alcance) => poner({ alcance })} />
+    </>
   );
 }
 

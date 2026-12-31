@@ -92,3 +92,15 @@ test("WhatsApp: dice de dónde es solo si lo eligió", async () => {
   assert.match(await pedir({ z: "chabas" }), /Soy de la zona de Chabás\./);
   assert.doesNotMatch(await pedir({ z: "x" }), /Soy de/);
 });
+
+test("el dueño lo cambia desde su link; Felipe lo ve y lo puede deshacer", async () => {
+  const mio = await import("../server/mio.ts"), id = ids.rosario!;
+  assert.match(mio.cambiarMio(id, { accion: "alcance", valor: "todas" })!, /cambió quién lo ve[\s\S]*Antes: solo su zona\nAhora: las dos zonas/);
+  assert.equal(mio.cambiarMio(id, { accion: "alcance", valor: "todas" }), null);
+  assert.equal(mio.verMiAviso(id).alcance, "todas");
+  assert.ok(titulos(await lista()).includes("rosario"));
+  assert.throws(() => mio.cambiarMio(id, { accion: "alcance", valor: "x" }));
+  assert.throws(() => mio.cambiarMio(ids.playa!, { accion: "alcance", valor: "todas" }), /dos zonas/);
+  mio.deshacerCambio(mio.panelDuenos().cambios[0]!.id);
+  assert.equal(datos.obtenerAdmin(id)!.alcance, "zona");
+});

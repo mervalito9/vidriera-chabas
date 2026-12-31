@@ -12,15 +12,18 @@ import { ir } from "../router.ts";
 import { CargarVarios } from "./CargarVarios.tsx";
 import { PanelMejora, conPropuesta, useMejora } from "./Mejora.tsx";
 import { Titulo, mensajeError, type Accion } from "./comunes.tsx";
+import { PUEBLOS_ROSARIO } from "../../../shared/zonas.ts";
 import { faltaNumero } from "../../../shared/confirmacion.ts";
 import { EstadoNumero, Recordarle } from "./Confirmar.tsx";
 import { Semaforo } from "./Revision.tsx";
 
+const DE_LISTA = [...PUEBLOS, ...PUEBLOS_ROSARIO];
 export const valoresDe = (a: AvisoAdmin): ValoresForm => ({
   rubro: a.rubro, tipo: a.tipo, operacion: a.operacion, titulo: a.titulo, precio: a.precio === null ? "" : String(a.precio), moneda: a.moneda, monedaElegida: true,
   permuta: a.permuta, financia: a.financia, descripcion: a.descripcion, nombre: a.nombre, telefono: a.telefono, fotos: a.fotos, zona: a.zona, datos: a.datos.join(", "), anunciante: a.anunciante, quien: a.quien || (a.anunciante ? "inmobiliaria" : "dueno"),
   condiciones: a.condiciones ?? CONDICIONES_VACIAS, lat: a.lat, lng: a.lng, foco: a.foco, calendario: a.calendario,
-  pueblo: PUEBLOS.includes(a.pueblo) ? a.pueblo : OTRO_PUEBLO, puebloOtro: PUEBLOS.includes(a.pueblo) ? "" : a.pueblo,
+  alcance: a.alcance ?? "zona",
+  pueblo: DE_LISTA.includes(a.pueblo) ? a.pueblo : OTRO_PUEBLO, puebloOtro: DE_LISTA.includes(a.pueblo) ? "" : a.pueblo,
 });
 
 /** Lo que el formulario tiene ahora, como lo vería alguien en el sitio. */

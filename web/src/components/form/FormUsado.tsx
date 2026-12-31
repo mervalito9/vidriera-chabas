@@ -1,14 +1,16 @@
 // Formulario corto para la Feria de usados: primero la foto (una cosa usada sin foto no se vende), después qué es,
 // el precio en pesos y el WhatsApp. Categoría y estado son opcionales. Usa la misma validación que el resto.
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { LIMITES, OTRO_PUEBLO, PUEBLOS, RUBROS } from "../../../../shared/config.ts";
+import { LIMITES, OTRO_PUEBLO, RUBROS } from "../../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso } from "../../../../shared/tipos.ts";
 import { validarAviso } from "../../../../shared/validar.ts";
 import { nombreCorto } from "../../pages/Feria.tsx";
+import { Alcance, pueblosParaElegir } from "./Alcance.tsx";
+import { NUEVO } from "../../pruebas.ts";
 import { ElegirFotos } from "./ElegirFotos.tsx";
 import { CampoPrecio } from "./CampoPrecio.tsx";
 import { sinEnter } from "./FormAviso.tsx";
-import { aNuevoAviso, type ValoresForm } from "./valores.ts";
+import { aNuevoAviso, puebloElegido, type ValoresForm } from "./valores.ts";
 
 const ESTADOS = ["Nuevo sin usar", "Como nuevo", "Usado", "Para arreglar"] as const;
 
@@ -88,7 +90,7 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
       <fieldset className="donde">
         <legend id="puebloL">¿Dónde está?</legend>
         <div className="pueblo-pick chico" role="radiogroup" aria-labelledby="puebloL" aria-invalid={!!err("pueblo") || undefined}>
-          {[...PUEBLOS, OTRO_PUEBLO].map((p, i) => (
+          {pueblosParaElegir().map((p, i) => (
             <label key={p}><input type="radio" name="pueblo" id={i === 0 ? "f-pueblo" : undefined} checked={v.pueblo === p} onChange={() => set("pueblo", p)} /><span>{p === OTRO_PUEBLO ? "Otro" : p}</span></label>
           ))}
         </div>
@@ -100,6 +102,7 @@ export function FormUsado({ valores: v, onCambio, onEnviar, exigirFotos, enviand
         )}
         {err("pueblo") && <p className="err">{err("pueblo")}</p>}
       </fieldset>
+      {NUEVO && <Alcance valor={v.alcance} pueblo={puebloElegido(v)} onCambio={(a) => set("alcance", a)} />}
 
       <fieldset>
         <legend>4. Tus datos</legend>

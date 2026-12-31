@@ -1,7 +1,7 @@
 // Formulario de aviso: lo usan "Publicá gratis" (el vecino) y el panel (Felipe, con más campos: avanzado).
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { USADOS_VISIBLE } from "../../pruebas.ts";
-import { DESTINOS, LIMITES, OTRO_PUEBLO, PUEBLOS, RUBRO_IDS, RUBROS } from "../../../../shared/config.ts";
+import { NUEVO, USADOS_VISIBLE } from "../../pruebas.ts";
+import { DESTINOS, LIMITES, OTRO_PUEBLO, RUBRO_IDS, RUBROS } from "../../../../shared/config.ts";
 import type { ErrorCampo, NuevoAviso } from "../../../../shared/tipos.ts";
 import { validarAviso } from "../../../../shared/validar.ts";
 import { IconoRubro } from "../Iconos.tsx";
@@ -10,11 +10,12 @@ import { MarcarUbicacion } from "../../mapa/MarcarUbicacion.tsx";
 import { ElegirCliente, QUIENES, textoPublica, type Cliente } from "./Cliente.tsx";
 import { CondicionesAlquiler } from "./CondicionesAlquiler.tsx";
 import { DatosGuiados } from "./DatosGuiados.tsx";
+import { Alcance, pueblosParaElegir } from "./Alcance.tsx";
 import { ElegirFotos } from "./ElegirFotos.tsx";
 import { Encuadre } from "./Encuadre.tsx";
 import { EditorCalendario } from "../Calendario.tsx";
 import { CampoPrecio } from "./CampoPrecio.tsx";
-import { NO_VIVIENDA, aNuevoAviso, listaDatos, monedaSugerida, type ValoresForm } from "./valores.ts";
+import { NO_VIVIENDA, aNuevoAviso, listaDatos, monedaSugerida, puebloElegido, type ValoresForm } from "./valores.ts";
 import { tieneTelefono } from "../../../../shared/texto.ts";
 import { leerGuiados } from "../../../../shared/datosGuiados.ts";
 
@@ -140,7 +141,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
         <legend id="puebloL">¿Dónde está?</legend>
         <p className="small">El pueblo donde está lo que publicás, aunque vos vivas en otro.</p>
         <div className="pueblo-pick" role="radiogroup" aria-labelledby="puebloL" aria-invalid={!!err("pueblo") || undefined}>
-          {[...PUEBLOS, OTRO_PUEBLO].map((p, i) => (
+          {pueblosParaElegir(avanzado).map((p, i) => (
             <label key={p}>
               <input type="radio" name="pueblo" id={i === 0 ? "f-pueblo" : undefined} value={p} checked={v.pueblo === p} onChange={() => set("pueblo", p)} />
               <span>{p === OTRO_PUEBLO ? "Otro (escribilo)" : p}</span>
@@ -157,6 +158,7 @@ export function FormAviso({ valores: v, onCambio, onEnviar, exigirFotos, enviand
         {err("pueblo") && <p className="err">{err("pueblo")}</p>}
       </fieldset>
       )}
+      {(avanzado || NUEVO) && v.rubro !== "vacaciones" && <Alcance valor={v.alcance} pueblo={puebloElegido(v)} onCambio={(a) => set("alcance", a)} />}
 
       <div className="dos-col">
         <div>

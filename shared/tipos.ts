@@ -219,6 +219,7 @@ export interface MiAviso {
   precio: number | null; moneda: "USD" | "ARS";
   estado: "publicado" | "vendido" | "revision";
   reservado: boolean; pausado: boolean; vencido: boolean;
+  pueblo: string; alcance: Alcance;
   /** null si no está publicado */
   venceEn: string | null;
   puedeRenovar: boolean;
@@ -231,7 +232,7 @@ export interface MiAviso {
   quedanPrecios: number; quedanPedidos: number;
   pedidos: { texto: string; fecha: string }[];
 }
-export type AccionDueno = "precio" | "reservado" | "pausado" | "vendido" | "volver" | "renovar" | "pedido";
+export type AccionDueno = "precio" | "reservado" | "pausado" | "vendido" | "volver" | "renovar" | "pedido" | "alcance";
 /** Un cambio o un pedido del dueño, como lo ve Felipe. */
 export interface CambioDueno { id: number; avisoId: number; titulo: string; accion: AccionDueno; antes: string; ahora: string; fecha: string; deshecho: boolean; pendiente: boolean }
 export interface PanelDuenos { links: Record<number, { creado: string; usado: string | null }>; cambios: CambioDueno[] }

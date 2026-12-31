@@ -3,6 +3,7 @@ import { CONDICIONES_VACIAS, renglonesCondiciones, limpiarCondiciones, type Cond
 import { OTRO_PUEBLO, RUBROS } from "../../../../shared/config.ts";
 import { fmtNum, soloDigitos } from "../../../../shared/texto.ts";
 import type { Calendario } from "../../../../shared/vacaciones.ts";
+import type { Alcance } from "../../../../shared/zonas.ts";
 import type { Foco, Quien, RubroId } from "../../../../shared/tipos.ts";
 
 export interface ValoresForm {
@@ -39,10 +40,12 @@ export interface ValoresForm {
   foco: Foco | null;
   /** Vacaciones: días ocupados */
   calendario: Calendario | null;
+  /** Quién lo ve: solo su zona o también la otra */
+  alcance?: Alcance;
 }
 
 const base = (rubro: RubroId | ""): ValoresForm => ({
-  rubro, tipo: "", operacion: "venta", titulo: "", precio: "", moneda: "USD", permuta: false, financia: false, descripcion: "", nombre: "", telefono: "", fotos: [], pueblo: "", puebloOtro: "", zona: "", datos: "", anunciante: "", quien: "dueno", condiciones: CONDICIONES_VACIAS, lat: null, lng: null, foco: null, calendario: null,
+  rubro, tipo: "", operacion: "venta", titulo: "", precio: "", moneda: "USD", permuta: false, financia: false, descripcion: "", nombre: "", telefono: "", fotos: [], pueblo: "", puebloOtro: "", zona: "", datos: "", anunciante: "", quien: "dueno", condiciones: CONDICIONES_VACIAS, lat: null, lng: null, foco: null, calendario: null, alcance: "zona",
 });
 export const valoresIniciales = (rubro: RubroId | ""): ValoresForm => {
   const v = base(rubro);
@@ -80,6 +83,7 @@ export function mensajeWhatsApp(v: ValoresForm): string {
   L.push(`Rubro: ${r?.nombre ?? "-"}`, `Tipo: ${v.tipo || "-"}`);
   if (v.rubro === "inmuebles") L.push(`Operación: ${v.operacion === "alquiler" ? "Alquiler" : "Venta"}`);
   L.push(`Título: ${v.titulo.trim() || "-"}`, `Dónde está: ${puebloElegido(v) || "-"}`);
+  if (v.alcance === "todas") L.push("Que lo vea también la otra zona: Sí");
   const p = soloDigitos(v.precio);
   L.push(`Precio: ${p ? `${fmtNum(Number(p))} ${v.moneda === "ARS" ? "Pesos ($)" : "Dólares (USD)"}${v.operacion === "alquiler" && v.rubro === "inmuebles" ? " por mes" : ""}` : "A consultar"}`);
   if (v.datos.trim()) L.push(`Datos: ${listaDatos(v.datos).join(", ")}`);

@@ -84,7 +84,7 @@ export function FaltaAvisarles({ avisos, accion }: { avisos: AvisoAdmin[]; accio
   );
 }
 
-const QUE: Record<AccionDueno, string> = { precio: "Precio", reservado: "Reserva", pausado: "Pausa", vendido: "Cerró", volver: "Volvió a publicar", renovar: "Renovó", pedido: "Te pide" };
+const QUE: Record<AccionDueno, string> = { precio: "Precio", reservado: "Reserva", pausado: "Pausa", vendido: "Cerró", volver: "Volvió a publicar", renovar: "Renovó", pedido: "Te pide", alcance: "Quién lo ve" };
 
 /** En Inicio: pedidos sin resolver y lo que cambiaron los dueños. Si no hay nada, no aparece. */
 export function CambiosDuenos({ accion }: { accion: Accion }) {

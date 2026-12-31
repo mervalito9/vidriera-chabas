@@ -182,6 +182,7 @@ export function mensajeParaFelipe(v: ValoresForm): string {
   const falta: string[] = [];
   L.push("Hola Felipe! Quiero publicar esto en Vidriera Chabás y te lo mando por acá.", "");
   L.push(`${v.operacion === "alquiler" ? "Alquilo" : "Vendo"}: ${n.titulo || v.tipo.toLowerCase()}`);
+  if (v.alcance === "todas") L.push("Que lo vea también la otra zona: sí");
   if (n.pueblo && n.pueblo !== OTRO_PUEBLO) L.push(`Dónde: ${n.pueblo}`); else falta.push("dónde está");
   if (n.datos.length) L.push(`Datos: ${n.datos.join(", ")}`);
   if (n.precio) L.push(`Precio: ${n.moneda === "USD" ? "USD" : "$"} ${fmtNum(n.precio)} ${sufijoPrecio(n)}`.trim()); else falta.push("precio");

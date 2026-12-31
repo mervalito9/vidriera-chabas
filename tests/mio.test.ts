@@ -69,7 +69,7 @@ test("con la llave se ve solo lo del aviso: sin nombre, teléfono ni nada intern
   assert.match(r.headers.get("x-robots-tag") ?? "", /noindex/);
   const texto = await r.text(), a = JSON.parse(texto) as Record<string, unknown>;
   assert.equal(a.id, id);
-  assert.deepEqual(Object.keys(a).sort(), ["contactos", "estado", "foto", "id", "moneda", "operacion", "pausado", "pedidos", "precio", "precios", "puedeRenovar", "puedeVolver", "quedanPedidos", "quedanPrecios", "reservado", "rubro", "semana", "titulo", "venceEn", "vencido", "vistas"]);
+  assert.deepEqual(Object.keys(a).sort(), ["alcance", "contactos", "estado", "foto", "id", "moneda", "operacion", "pausado", "pedidos", "precio", "precios", "pueblo", "puedeRenovar", "puedeVolver", "quedanPedidos", "quedanPrecios", "reservado", "rubro", "semana", "titulo", "venceEn", "vencido", "vistas"]);
   assert.doesNotMatch(texto, /555123|Laura|G\u00f3mez|telefono|huella/);
   assert.equal(texto.includes(llave), false);
 });

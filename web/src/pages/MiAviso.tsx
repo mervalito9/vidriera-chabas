@@ -1,4 +1,6 @@
 // «Mi aviso»: lo que ve el dueño con su link privado (server/mio.ts). Sin cuenta ni clave; la llave no queda en la dirección (router.ts).
+import { Alcance } from "../components/form/Alcance.tsx";
+import { NUEVO } from "../pruebas.ts";
 import { linkParaCompartir } from "../../../shared/avisoPublicado.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WA_NUMERO, diasDeVigencia } from "../../../shared/config.ts";
@@ -107,6 +109,8 @@ function Manejar({ llave, inicial, wa }: { llave: string; inicial: Datos; wa: (t
           <p className="small">En pausa no se ve, y lo activás cuando quieras. La fecha de vencimiento no se corre.</p>
         </section>
       )}
+
+      {NUEVO && a.estado === "publicado" && a.rubro !== "vacaciones" && <section><Alcance valor={a.alcance} pueblo={a.pueblo} ocupado={ocupado} onCambio={(x) => void cambiar("alcance", x, x === "todas" ? "Listo, ahora lo ven en las dos zonas." : "Listo, ahora lo ve solo tu zona.")} /></section>}
 
       <Pedido a={a} ocupado={ocupado} cambiar={cambiar} wa={wa} />
       <p className="small">Este link es solo tuyo: quien lo tenga puede cambiar el aviso. Para que otros lo vean, usá «Compartirlo por WhatsApp». Para volver a entrar, tocalo donde lo guardaste.</p>

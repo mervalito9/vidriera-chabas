@@ -52,7 +52,7 @@ END;
 `);
 
 type Fila = Record<string, unknown>;
-type Columnas = Partial<Record<"estado" | "reservado" | "pausado" | "publicado_en" | "precio", string | number | null>>;
+type Columnas = Partial<Record<"estado" | "reservado" | "pausado" | "publicado_en" | "precio" | "alcance", string | number | null>>;
 const ahoraIso = () => new Date().toISOString();
 const huella = (llave: string): string => createHash("sha256").update(`mio|${llave}`).digest("hex");
 const crudo = (id: number): Fila => db.prepare("SELECT * FROM avisos WHERE id = ?").get(id) as Fila;
@@ -118,6 +118,7 @@ export function verMiAviso(id: number): MiAviso {
     id, titulo: a.titulo, rubro: a.rubro, operacion: a.operacion, foto: a.fotos[0] ?? "", precio: a.precio, moneda: a.moneda,
     estado: publicado ? "publicado" : a.estado === "vendido" ? "vendido" : "revision",
     reservado: a.reservado, pausado: a.pausado === true, vencido: publicado && vence <= Date.now(),
+    pueblo: a.pueblo, alcance: a.alcance ?? "zona",
     venceEn: publicado ? new Date(vence).toISOString() : null,
     puedeRenovar: publicado && vence - Date.now() <= DIAS_PARA_RENOVAR * DIA,
     puedeVolver: vendidoPorDueno(a) !== null,
@@ -157,6 +158,8 @@ function precioParaFelipe(a: AvisoAdmin, n: number): boolean {
   return !base || n < Number(base) * 0.7 || n > Number(base) * 1.5 || motivoDePrecio({ ...a, precio: n }, dolar()) !== "";
 }
 
+const VE: Record<string, string> = { zona: "solo su zona", todas: "las dos zonas" };
+
 /** Aplica un cambio del dueño. Devuelve el texto para avisarle a Felipe, o null si no cambió nada (tocó dos veces). */
 export function cambiarMio(id: number, c: { accion?: unknown; valor?: unknown; confirmo?: unknown }): string | null {
   const a = obtenerAdmin(id);
@@ -188,6 +191,12 @@ export function cambiarMio(id: number, c: { accion?: unknown; valor?: unknown; c
     titulo = accion === "reservado" ? (c.valor ? "lo marcó reservado" : "le sacó «Reservado»") : c.valor ? "lo pausó" : "le sacó la pausa";
     dice = accion === "reservado" ? ["disponible", "reservado"] : ["a la vista", "en pausa (no se ve)"];
     if (!c.valor) dice.reverse();
+  } else if (accion === "alcance") {
+    if (c.valor !== "zona" && c.valor !== "todas") throw new ErrorHttp(400, "Pedido inválido.");
+    if (a.rubro === "vacaciones") throw new ErrorHttp(409, "Los de vacaciones ya se ven en las dos zonas.");
+    if (c.valor === a.alcance) return null;
+    antes = { alcance: a.alcance ?? "zona" }; ahora = { alcance: c.valor };
+    titulo = "cambió quién lo ve"; dice = [VE[antes.alcance as string]!, VE[c.valor]!];
   } else if (accion === "vendido") {
     antes = { estado: "publicado", reservado: Number(f.reservado), pausado: Number(f.pausado), desde: String(f.publicado_en) };
     ahora = { estado: "vendido", reservado: 0, pausado: 0 };
@@ -233,6 +242,7 @@ const TEXTO: Record<string, (c: Columnas & { texto?: string }, moneda: string) =
   vendido: (c) => String(c.estado),
   volver: (c) => String(c.estado),
   renovar: (c) => (c.publicado_en ? `publicado el ${new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric" }).format(Date.parse(String(c.publicado_en)))}` : ""),
+  alcance: (c) => VE[String(c.alcance)] ?? "",
   pedido: (c) => c.texto ?? "",
 };
 
